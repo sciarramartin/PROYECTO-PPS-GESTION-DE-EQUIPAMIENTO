@@ -1,10 +1,12 @@
 import React from 'react';
-import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck, HelpCircle } from 'lucide-react';
 import { AuthUser } from '../../types';
 
+export type AppTab = 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin' | 'ayuda';
+
 interface NavbarProps {
-  activeTab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin';
-  setActiveTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin') => void;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   onSearchSubmit: () => void;
@@ -13,6 +15,7 @@ interface NavbarProps {
   currentUser?: AuthUser | null;
   onOpenLogin?: () => void;
   onLogout?: () => void;
+  onOpenHelp?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -26,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   onOpenLogin,
   onLogout,
+  onOpenHelp,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -42,12 +46,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Barra Superior con Sesión de Usuario (Color Oficial #07599b) */}
         <div className="bg-cpvs-blue text-white text-xs px-3 sm:px-8 py-1 flex justify-between sm:justify-end items-center gap-3 overflow-hidden">
           <span className="text-[10px] text-blue-100 sm:hidden font-medium truncate">Clínica Privada Vélez Sarsfield</span>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Botón Campana de Alertas y Notificaciones Push */}
             <button
               type="button"
+              data-tour="tour-notifications"
               onClick={onOpenNotifications}
-              className="relative p-1 px-2 rounded-md bg-white/10 hover:bg-white/20 text-white transition-all flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer active:scale-95"
+              className="relative px-2 py-1 min-h-[32px] rounded-md bg-white/10 hover:bg-white/20 text-white transition-all flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer active:scale-95"
               title="Centro de Alertas de Guardia y Stock"
             >
               <Bell className="w-3.5 h-3.5 text-amber-300" />
@@ -64,7 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenLogin}
-                  className="flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer"
+                  className="flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 px-2 py-1 min-h-[32px] rounded text-[11px] transition-colors cursor-pointer"
                   title="Cambiar de operador"
                 >
                   <span className="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -82,7 +87,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="button"
                     onClick={onLogout}
-                    className="p-1 rounded bg-white/10 hover:bg-rose-500/80 text-blue-100 hover:text-white transition-colors cursor-pointer"
+                    className="p-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center rounded bg-white/10 hover:bg-rose-500/80 text-blue-100 hover:text-white transition-colors cursor-pointer"
                     title="Cerrar sesión"
                   >
                     <LogOut className="w-3 h-3" />
@@ -93,13 +98,30 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-2.5 py-0.5 rounded text-[11px] font-semibold text-white transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-2.5 py-1 min-h-[32px] rounded text-[11px] font-semibold text-white transition-colors cursor-pointer"
                 title="Iniciar sesión para operar y administrar Backoffice"
               >
                 <LogIn className="w-3 h-3 text-amber-300" />
                 <span>Iniciar Sesión</span>
               </button>
             )}
+
+            {/* Botón de Ayuda (?) junto al Login -> Manual, Preguntas Frecuentes y Links */}
+            <button
+              type="button"
+              data-tour="tour-help"
+              onClick={() => (onOpenHelp ? onOpenHelp() : setActiveTab('ayuda'))}
+              aria-label="Ayuda, manual y preguntas frecuentes"
+              title="Ayuda, manual de uso y preguntas frecuentes"
+              className={`min-h-[32px] min-w-[32px] px-2 py-1 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer active:scale-95 ${
+                activeTab === 'ayuda'
+                  ? 'bg-amber-400 text-slate-950 shadow-xs'
+                  : 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
+              }`}
+            >
+              <HelpCircle className={`w-3.5 h-3.5 ${activeTab === 'ayuda' ? 'text-slate-950' : 'text-amber-300'}`} />
+              <span className="hidden sm:inline">Ayuda</span>
+            </button>
           </div>
         </div>
 
@@ -130,7 +152,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Buscador Rápido Desktop (US-06) */}
-            <div className="flex-1 max-w-xs xl:max-w-md hidden md:block min-w-0 mx-2 lg:mx-4">
+            <div data-tour="tour-search-desktop" className="flex-1 max-w-xs xl:max-w-md hidden md:block min-w-0 mx-2 lg:mx-4">
               <div className="relative">
                 <input
                   type="text"
@@ -159,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Navegación por Pestañas Desktop (Segmented Control moderno) */}
-            <nav className="hidden md:flex bg-slate-100/90 p-1 rounded-xl items-center gap-1 border border-slate-200/80 shadow-2xs shrink-0">
+            <nav data-tour="tour-nav-desktop" className="hidden md:flex bg-slate-100/90 p-1 rounded-xl items-center gap-1 border border-slate-200/80 shadow-2xs shrink-0">
               <button
                 onClick={() => setActiveTab('dashboard')}
                 className={`px-2.5 lg:px-3 py-1.5 rounded-lg text-xs lg:text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
@@ -225,7 +247,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Buscador Rápido Mobile (Visible solo en smartphones) */}
-          <div className="pb-2.5 md:hidden">
+          <div data-tour="tour-search-mobile" className="pb-2.5 md:hidden">
             <div className="relative">
               <input
                 type="text"
@@ -254,6 +276,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* (Patrón móvil estilo iOS / Android con área táctil 56px) */}
       {/* ======================================================== */}
       <nav
+        data-tour="tour-nav-mobile"
         className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl pt-1 px-1 grid ${
           currentUser?.rol === 'ADMIN' ? 'grid-cols-5' : 'grid-cols-4'
         } items-center safe-bottom`}

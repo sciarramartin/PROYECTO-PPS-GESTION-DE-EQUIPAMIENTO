@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Navbar } from './components/layout/Navbar';
+import { Navbar, AppTab } from './components/layout/Navbar';
 import { MetricCards } from './components/dashboard/MetricCards';
 import { ServiceStockBreakdownView } from './components/dashboard/ServiceStockBreakdown';
 import { EquipmentTable } from './components/equipment/EquipmentTable';
@@ -19,10 +19,13 @@ import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { LocationFormModal } from './components/locations/LocationFormModal';
 import { BackofficeView } from './components/admin/BackofficeView';
+import { HelpCenterView } from './components/help/HelpCenterView';
+import { GuidedTourOverlay } from './components/help/GuidedTourOverlay';
 import { RefreshCw, AlertCircle, Zap, Camera } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin'>('dashboard');
+  const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [isGuidedTourOpen, setIsGuidedTourOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
   const [loginReason, setLoginReason] = useState<string | undefined>(undefined);
@@ -308,6 +311,7 @@ export const App: React.FC = () => {
         currentUser={currentUser}
         onOpenLogin={() => handleOpenLogin()}
         onLogout={handleLogout}
+        onOpenHelp={() => setActiveTab('ayuda')}
       />
 
       {/* Contenido Principal */}
@@ -329,6 +333,7 @@ export const App: React.FC = () => {
                activeTab === 'equipos' ? 'Inventario de Equipos Biomédicos' :
                activeTab === 'traslados' ? 'Traslados y Préstamos a Salas' :
                activeTab === 'ubicaciones' ? 'Catálogo de Sectores y Camas' :
+               activeTab === 'ayuda' ? 'Manual, Preguntas Frecuentes y Ayuda' :
                'Administración Backoffice'}
             </h1>
           </div>
@@ -336,6 +341,7 @@ export const App: React.FC = () => {
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             {/* Botón Principal Destacado: Asignar Equipo a Sala */}
             <button
+              data-tour="tour-action-loan"
               onClick={() => handleOpenLoan()}
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
               title="Asignar y trasladar equipo a una habitación o cama"
@@ -346,6 +352,7 @@ export const App: React.FC = () => {
 
             {/* Sincronización */}
             <button
+              data-tour="tour-sync"
               onClick={loadData}
               disabled={loading}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue transition-all shadow-2xs active:scale-95 cursor-pointer shrink-0"
@@ -468,22 +475,38 @@ export const App: React.FC = () => {
             onGlobalDataChanged={loadData}
           />
         )}
+
+        {/* Vista: Centro de Ayuda, Manual y Preguntas Frecuentes */}
+        {activeTab === 'ayuda' && (
+          <HelpCenterView
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onOpenLoan={() => handleOpenLoan()}
+            onOpenScanner={() => setIsMobileScannerOpen(true)}
+            onOpenNotifications={() => setIsNotificationCenterOpen(true)}
+            onOpenLogin={() => handleOpenLogin()}
+            onStartGuidedTour={() => setIsGuidedTourOpen(true)}
+            isAdmin={currentUser?.rol === 'ADMIN'}
+          />
+        )}
       </main>
 
       {/* Footer Oficial */}
       <Footer />
 
       {/* BOTÓN FLOTANTE (FAB) PARA MÓVIL: ESCÁNER CON CÁMARA */}
-      <div className="md:hidden fixed bottom-[76px] right-4 z-40">
-        <button
-          onClick={() => setIsMobileScannerOpen(true)}
-          className="flex items-center gap-2 px-4 py-3 min-h-[48px] bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan text-white font-bold text-xs rounded-full shadow-2xl active:scale-90 transition-all border-2 border-white cursor-pointer ring-4 ring-cpvs-blue/20"
-          title="Escanear sticker o código con la cámara del celular"
-        >
-          <Camera className="w-4 h-4 text-amber-300 animate-pulse" />
-          <span>Escanear QR</span>
-        </button>
-      </div>
+      {activeTab !== 'ayuda' && (
+        <div className="md:hidden fixed bottom-[76px] right-4 z-40">
+          <button
+            data-tour="tour-scanner"
+            onClick={() => setIsMobileScannerOpen(true)}
+            className="flex items-center gap-2 px-4 py-3 min-h-[48px] bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan text-white font-bold text-xs rounded-full shadow-2xl active:scale-90 transition-all border-2 border-white cursor-pointer ring-4 ring-cpvs-blue/20"
+            title="Escanear sticker o código con la cámara del celular"
+          >
+            <Camera className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span>Escanear QR</span>
+          </button>
+        </div>
+      )}
 
       {/* Escáner Móvil de Cámara (Cámara Trasera + Retícula Láser) */}
       <MobileScannerModal
@@ -579,6 +602,13 @@ export const App: React.FC = () => {
           setCurrentUser(user);
           showToast('success', `Bienvenido/a ${user.nombre.split(' - ')[0]}`, `Sesión iniciada con rol ${user.rol}.`);
         }}
+      />
+
+      {/* Recorrido Guiado Interactivo (desde Centro de Ayuda) */}
+      <GuidedTourOverlay
+        isOpen={isGuidedTourOpen}
+        onClose={() => setIsGuidedTourOpen(false)}
+        onNavigateTab={(tab) => setActiveTab(tab)}
       />
 
       {/* Sistema de Notificaciones Reactivas Toast */}
