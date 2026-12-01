@@ -18,10 +18,11 @@ import { DashboardSummary, Equipment, Location, AppNotification, AuthUser } from
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { LocationFormModal } from './components/locations/LocationFormModal';
+import { BackofficeView } from './components/admin/BackofficeView';
 import { RefreshCw, AlertCircle, Zap, Camera } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'equipos' | 'traslados' | 'ubicaciones'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin'>('dashboard');
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
   const [loginReason, setLoginReason] = useState<string | undefined>(undefined);
@@ -32,6 +33,7 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [dataVersion, setDataVersion] = useState<number>(0);
 
   // Modales de Acción (US-05, US-07, US-03)
   const [isLoanModalOpen, setIsLoanModalOpen] = useState<boolean>(false);
@@ -220,6 +222,7 @@ export const App: React.FC = () => {
       setSummary(summaryData);
       setEquipment(equipmentData);
       setLocations(locationData);
+      setDataVersion((v) => v + 1);
     } catch (err: any) {
       console.error('Error al cargar datos:', err);
       setError('No se pudo conectar con el servidor de base de datos. Verifica que el backend esté corriendo en http://localhost:3001.');
@@ -243,6 +246,9 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     api.logout();
     setCurrentUser(null);
+    if (activeTab === 'admin') {
+      setActiveTab('dashboard');
+    }
     showToast('info', 'Sesión Cerrada', 'Operando en modo consulta pública.');
   };
 
@@ -322,7 +328,8 @@ export const App: React.FC = () => {
               {activeTab === 'dashboard' ? 'Tablero General' :
                activeTab === 'equipos' ? 'Inventario de Equipos Biomédicos' :
                activeTab === 'traslados' ? 'Traslados y Préstamos a Salas' :
-               'Catálogo de Sectores y Camas'}
+               activeTab === 'ubicaciones' ? 'Catálogo de Sectores y Camas' :
+               'Administración Backoffice'}
             </h1>
           </div>
 
@@ -435,6 +442,31 @@ export const App: React.FC = () => {
               }}
             />
           </div>
+        )}
+
+        {/* Vista: Hub Backoffice Unificado (US-23, solo ADMIN) */}
+        {activeTab === 'admin' && currentUser?.rol === 'ADMIN' && (
+          <BackofficeView
+            refreshKey={dataVersion}
+            onOpenCreateEquipment={() => {
+              setEditingEquipment(null);
+              setIsEquipmentDrawerOpen(true);
+            }}
+            onOpenEditEquipment={(eq) => {
+              setEditingEquipment(eq);
+              setIsEquipmentDrawerOpen(true);
+            }}
+            onOpenCreateLocation={() => {
+              setEditingLocation(null);
+              setIsLocationModalOpen(true);
+            }}
+            onOpenEditLocation={(loc) => {
+              setEditingLocation(loc);
+              setIsLocationModalOpen(true);
+            }}
+            onNotify={showToast}
+            onGlobalDataChanged={loadData}
+          />
         )}
       </main>
 

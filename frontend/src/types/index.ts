@@ -243,7 +243,7 @@ export interface AppNotification {
   read: boolean;
   actionType: NotificationActionType;
   actionPayload?: {
-    tab?: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones';
+    tab?: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin';
     equipmentId?: number;
     equipmentCode?: string;
     locationName?: string;

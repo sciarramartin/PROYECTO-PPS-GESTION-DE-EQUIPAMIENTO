@@ -3,8 +3,8 @@ import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn
 import { AuthUser } from '../../types';
 
 interface NavbarProps {
-  activeTab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones';
-  setActiveTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones') => void;
+  activeTab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin';
+  setActiveTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin') => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   onSearchSubmit: () => void;
@@ -207,6 +207,20 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Building2 className="w-4 h-4 text-cpvs-blue shrink-0" />
                 <span>Sectores</span>
               </button>
+
+              {currentUser?.rol === 'ADMIN' && (
+                <button
+                  onClick={() => setActiveTab('admin')}
+                  className={`px-2.5 lg:px-3 py-1.5 rounded-lg text-xs lg:text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    activeTab === 'admin'
+                      ? 'bg-cpvs-blue text-white shadow-xs'
+                      : 'text-cpvs-blue hover:bg-blue-50'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Admin</span>
+                </button>
+              )}
             </nav>
           </div>
 
@@ -287,6 +301,20 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Building2 className={`w-5 h-5 ${activeTab === 'ubicaciones' ? 'stroke-[2.5]' : ''}`} />
           <span className="text-[10px] mt-0.5">Sectores</span>
         </button>
+
+        {currentUser?.rol === 'ADMIN' && (
+          <button
+            onClick={() => setActiveTab('admin')}
+            className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+              activeTab === 'admin'
+                ? 'text-cpvs-blue font-bold'
+                : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <ShieldCheck className={`w-5 h-5 ${activeTab === 'admin' ? 'stroke-[2.5]' : ''}`} />
+            <span className="text-[10px] mt-0.5">Admin</span>
+          </button>
+        )}
       </nav>
     </>
   );

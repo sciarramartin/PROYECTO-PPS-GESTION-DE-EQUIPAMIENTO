@@ -1,0 +1,917 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  ShieldCheck,
+  Monitor,
+  Boxes,
+  Building2,
+  Users,
+  History,
+  Plus,
+  Pencil,
+  RotateCcw,
+  Archive,
+  Trash2,
+  Power,
+  Search,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  X,
+  Save,
+} from 'lucide-react';
+import { api } from '../../services/api';
+import { Article, AuditEntry, AuthUser, Equipment, Location, UserRole } from '../../types';
+
+interface BackofficeViewProps {
+  refreshKey?: number;
+  onOpenCreateEquipment: () => void;
+  onOpenEditEquipment: (eq: Equipment) => void;
+  onOpenCreateLocation: () => void;
+  onOpenEditLocation: (loc: Location) => void;
+  onNotify: (type: 'success' | 'error' | 'info', title: string, message: string) => void;
+  onGlobalDataChanged: () => void;
+}
+
+type SubTab = 'equipos' | 'articulos' | 'ubicaciones' | 'usuarios' | 'auditoria';
+
+const CATEGORIA_OPTIONS = [
+  { value: 'BOMBA_INFUSION', label: 'Bomba de Infusión' },
+  { value: 'RESPIRADOR', label: 'Respirador Volumétrico' },
+  { value: 'MONITOR', label: 'Monitor Multiparamétrico' },
+  { value: 'DESFIBRILADOR', label: 'Desfibrilador' },
+  { value: 'OTRO', label: 'Otro Equipamiento' },
+];
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  ADMIN: 'ADMIN (Control Total)',
+  SUPERVISOR_GENERAL: 'SUPERVISOR_GENERAL (24/7)',
+  SUPERVISOR_AREA: 'SUPERVISOR_AREA',
+  TECNICO: 'TECNICO (Taller)',
+};
+
+export const BackofficeView: React.FC<BackofficeViewProps> = ({
+  refreshKey = 0,
+  onOpenCreateEquipment,
+  onOpenEditEquipment,
+  onOpenCreateLocation,
+  onOpenEditLocation,
+  onNotify,
+  onGlobalDataChanged,
+}) => {
+  const [subTab, setSubTab] = useState<SubTab>('equipos');
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+
+  // Datos Backoffice
+  const [allEquipment, setAllEquipment] = useState<Equipment[]>([]);
+  const [eqFilter, setEqFilter] = useState<'ALL' | 'ACTIVOS' | 'DE_BAJA'>('ALL');
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [allLocations, setAllLocations] = useState<Location[]>([]);
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [auditEntityFilter, setAuditEntityFilter] = useState<string>('ALL');
+
+  // Modal Artículo
+  const [articleModalOpen, setArticleModalOpen] = useState(false);
+  const [editingArticle, setEditingArticle] = useState<Article | null>(null);
+  const [artNombre, setArtNombre] = useState('');
+  const [artCategoria, setArtCategoria] = useState('BOMBA_INFUSION');
+
+  // Modal Usuario
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<AuthUser | null>(null);
+  const [uLogin, setULogin] = useState('');
+  const [uNombre, setUNombre] = useState('');
+  const [uEmail, setUEmail] = useState('');
+  const [uRol, setURol] = useState<UserRole>('SUPERVISOR_AREA');
+  const [uPassword, setUPassword] = useState('');
+
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const loadSectionData = useCallback(async () => {
+    setLoading(true);
+    try {
+      if (subTab === 'equipos') {
+        const list = await api.getAllEquipment({ incluir_baja: true });
+        setAllEquipment(list);
+      } else if (subTab === 'articulos') {
+        const list = await api.getArticles(true);
+        setArticles(list);
+      } else if (subTab === 'ubicaciones') {
+        const list = await api.getAllLocations({ incluir_inactivos: true });
+        setAllLocations(list);
+      } else if (subTab === 'usuarios') {
+        const list = await api.getUsers();
+        setUsers(list);
+      } else if (subTab === 'auditoria') {
+        const list = await api.getAuditLogs({
+          entidad: auditEntityFilter === 'ALL' ? undefined : auditEntityFilter,
+          limit: 150,
+        });
+        setAuditLogs(list);
+      }
+    } catch (err: any) {
+      onNotify('error', 'Error en Backoffice', err.message || 'No se pudo cargar la sección.');
+    } finally {
+      setLoading(false);
+    }
+  }, [subTab, auditEntityFilter, onNotify]);
+
+  useEffect(() => {
+    loadSectionData();
+  }, [loadSectionData, refreshKey]);
+
+  const handleRestoreEquipment = async (eq: Equipment) => {
+    try {
+      const res = await api.restoreEquipment(eq.id_equipo);
+      onNotify('success', 'Equipo Reactivado', res.message);
+      await loadSectionData();
+      onGlobalDataChanged();
+    } catch (err: any) {
+      onNotify('error', 'Error al Reactivar', err.message);
+    }
+  };
+
+  // --- Handlers Artículos ---
+  const openCreateArticle = () => {
+    setEditingArticle(null);
+    setArtNombre('');
+    setArtCategoria('BOMBA_INFUSION');
+    setFormError(null);
+    setArticleModalOpen(true);
+  };
+
+  const openEditArticle = (art: Article) => {
+    setEditingArticle(art);
+    setArtNombre(art.nombre);
+    setArtCategoria(art.categoria || 'OTRO');
+    setFormError(null);
+    setArticleModalOpen(true);
+  };
+
+  const submitArticle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      const res = editingArticle
+        ? await api.updateArticle(editingArticle.articulo, { nombre: artNombre, categoria: artCategoria })
+        : await api.createArticle({ nombre: artNombre, categoria: artCategoria });
+      onNotify('success', 'Catálogo Actualizado', res.message);
+      setArticleModalOpen(false);
+      await loadSectionData();
+      onGlobalDataChanged();
+    } catch (err: any) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleArticle = async (art: Article) => {
+    try {
+      const res = await api.toggleArticleStatus(art.articulo, !art.activo);
+      onNotify('success', 'Estado Actualizado', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'Operación Bloqueada', err.message);
+    }
+  };
+
+  const deleteArticle = async (art: Article) => {
+    try {
+      const res = await api.hardDeleteArticle(art.articulo);
+      onNotify('success', 'Modelo Eliminado', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'No se pudo eliminar', err.message);
+    }
+  };
+
+  // --- Handlers Usuarios ---
+  const openCreateUser = () => {
+    setEditingUser(null);
+    setULogin('');
+    setUNombre('');
+    setUEmail('');
+    setURol('SUPERVISOR_AREA');
+    setUPassword('');
+    setFormError(null);
+    setUserModalOpen(true);
+  };
+
+  const openEditUser = (u: AuthUser) => {
+    setEditingUser(u);
+    setULogin(u.login_name);
+    setUNombre(u.nombre);
+    setUEmail(u.email || '');
+    setURol(u.rol);
+    setUPassword('');
+    setFormError(null);
+    setUserModalOpen(true);
+  };
+
+  const submitUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      const res = editingUser
+        ? await api.updateUser(editingUser.id_usuarios, {
+            nombre: uNombre,
+            email: uEmail || null,
+            rol: uRol,
+            ...(uPassword.trim() ? { password: uPassword } : {}),
+          })
+        : await api.createUser({
+            login_name: uLogin,
+            password: uPassword,
+            nombre: uNombre,
+            email: uEmail || null,
+            rol: uRol,
+          });
+      onNotify('success', 'Operadores Actualizados', res.message);
+      setUserModalOpen(false);
+      await loadSectionData();
+    } catch (err: any) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleUser = async (u: AuthUser) => {
+    try {
+      const res = await api.toggleUserStatus(u.id_usuarios, u.activo !== 'S');
+      onNotify('success', 'Cuenta Actualizada', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'Operación Protegida', err.message);
+    }
+  };
+
+  const q = search.trim().toLowerCase();
+
+  const filteredEquipment = allEquipment.filter((e) => {
+    if (eqFilter === 'ACTIVOS' && e.estado_operativo === 'DE_BAJA') return false;
+    if (eqFilter === 'DE_BAJA' && e.estado_operativo !== 'DE_BAJA') return false;
+    if (!q) return true;
+    return (
+      e.numero_serie.toLowerCase().includes(q) ||
+      (e.numero_sticker && e.numero_sticker.toLowerCase().includes(q)) ||
+      e.nombre_articulo.toLowerCase().includes(q) ||
+      e.nombre_servicio_propietario.toLowerCase().includes(q)
+    );
+  });
+
+  const filteredArticles = articles.filter(
+    (a) => !q || a.nombre.toLowerCase().includes(q) || a.categoria.toLowerCase().includes(q)
+  );
+
+  const filteredLocations = allLocations.filter(
+    (l) => !q || l.nombre.toLowerCase().includes(q) || (l.sector_piso && l.sector_piso.toLowerCase().includes(q))
+  );
+
+  const filteredUsers = users.filter(
+    (u) => !q || u.login_name.toLowerCase().includes(q) || u.nombre.toLowerCase().includes(q)
+  );
+
+  const bajasCount = allEquipment.filter((e) => e.estado_operativo === 'DE_BAJA').length;
+
+  return (
+    <div className="space-y-5">
+      {/* Encabezado Hub Backoffice */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200/80 text-cpvs-blue shrink-0">
+            <ShieldCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+              Panel de Administración y Backoffice CPVS
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Gestión integral (Alta, Edición, Baja Patrimonial Segura) de inventario, catálogos, sectores, usuarios y auditoría.
+            </p>
+          </div>
+        </div>
+
+        <div className="relative w-full lg:w-64 shrink-0">
+          <input
+            type="text"
+            placeholder="Filtrar en esta vista..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cpvs-blue/20 focus:border-cpvs-blue"
+          />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+        </div>
+      </div>
+
+      {/* Sub-Tabs de Navegación */}
+      <div className="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl border border-slate-200 overflow-x-auto">
+        {[
+          { id: 'equipos', label: 'Equipos y Archivo de Bajas', icon: Monitor },
+          { id: 'articulos', label: 'Modelos / Artículos', icon: Boxes },
+          { id: 'ubicaciones', label: 'Sectores y Camas', icon: Building2 },
+          { id: 'usuarios', label: 'Usuarios y Roles', icon: Users },
+          { id: 'auditoria', label: 'Log de Auditoría', icon: History },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setSubTab(tab.id as SubTab);
+                setSearch('');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                active
+                  ? 'bg-white text-cpvs-blue shadow-xs border border-slate-200/70'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Contenido por Sub-Tab */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        {loading ? (
+          <div className="py-16 text-center text-xs text-slate-400">Cargando registros administrativos...</div>
+        ) : (
+          <>
+            {/* 1. EQUIPOS Y ARCHIVO DE BAJAS */}
+            {subTab === 'equipos' && (
+              <div>
+                <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                    {[
+                      { id: 'ALL', label: `Todos (${allEquipment.length})` },
+                      { id: 'ACTIVOS', label: `Operativos (${allEquipment.length - bajasCount})` },
+                      { id: 'DE_BAJA', label: `Archivo Bajas (${bajasCount})` },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setEqFilter(f.id as any)}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                          eqFilter === f.id ? 'bg-white text-cpvs-blue shadow-2xs' : 'text-slate-600'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onOpenCreateEquipment}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nuevo Equipo</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px] whitespace-nowrap">
+                        <th className="py-3 px-4">Sticker / Serie</th>
+                        <th className="py-3 px-4">Modelo</th>
+                        <th className="py-3 px-4">Servicio Base</th>
+                        <th className="py-3 px-4">Estado / Propiedad</th>
+                        <th className="py-3 px-4">Observación / Baja</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredEquipment.map((eq) => (
+                        <tr key={eq.id_equipo} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono">
+                            <span className="font-bold text-slate-900">
+                              {eq.numero_sticker ? `#${eq.numero_sticker}` : 'S/N'}
+                            </span>
+                            <span className="block text-[11px] text-slate-500">{eq.numero_serie}</span>
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-slate-800">{eq.nombre_articulo}</td>
+                          <td className="py-3 px-4 text-slate-600">{eq.nombre_servicio_propietario}</td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                eq.estado_operativo === 'DE_BAJA'
+                                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  : eq.estado_operativo === 'DISPONIBLE'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : eq.estado_operativo === 'EN_USO'
+                                      ? 'bg-blue-50 text-cpvs-blue border border-blue-200'
+                                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              }`}
+                            >
+                              {eq.estado_operativo}
+                            </span>
+                            <span className="ml-1.5 text-[10px] text-slate-500">
+                              {eq.es_propio ? 'Propio' : `Tercero${eq.propietario_tercero ? ` (${eq.propietario_tercero})` : ''}`}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-[11px] text-slate-500 max-w-xs truncate">
+                            {eq.estado_operativo === 'DE_BAJA'
+                              ? eq.motivo_baja || 'Baja patrimonial'
+                              : eq.habilitado_ministerio
+                                ? 'Habilitado Ministerio'
+                                : 'No declarado'}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                            {eq.estado_operativo === 'DE_BAJA' && (
+                              <button
+                                type="button"
+                                onClick={() => handleRestoreEquipment(eq)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Reactivar</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onOpenEditEquipment(eq)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white border border-blue-200 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Gestionar</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 2. MODELOS / ARTÍCULOS */}
+            {subTab === 'articulos' && (
+              <div>
+                <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-600">
+                    {filteredArticles.length} modelos electromédicos en catálogo
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openCreateArticle}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nuevo Modelo</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
+                        <th className="py-3 px-4">ID</th>
+                        <th className="py-3 px-4">Nombre del Modelo / Marca</th>
+                        <th className="py-3 px-4">Categoría</th>
+                        <th className="py-3 px-4 text-center">Equipos Activos</th>
+                        <th className="py-3 px-4 text-center">Estado</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredArticles.map((art) => (
+                        <tr key={art.articulo} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono text-slate-500">#{art.articulo}</td>
+                          <td className="py-3 px-4 font-bold text-slate-900">{art.nombre}</td>
+                          <td className="py-3 px-4">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold">
+                              {art.categoria}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-center font-mono font-bold text-cpvs-blue">
+                            {art.equipos_count ?? 0}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {art.activo ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[11px]">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Activo
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-slate-400 font-bold text-[11px]">
+                                <XCircle className="w-3.5 h-3.5" /> Inactivo
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditArticle(art)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" /> Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleArticle(art)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <Power className="w-3 h-3" /> {art.activo ? 'Desactivar' : 'Activar'}
+                            </button>
+                            {(art.equipos_count || 0) === 0 && (
+                              <button
+                                type="button"
+                                onClick={() => deleteArticle(art)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white cursor-pointer"
+                                title="Eliminar si no tiene equipos asociados"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 3. SECTORES Y CAMAS */}
+            {subTab === 'ubicaciones' && (
+              <div>
+                <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-600">
+                    {filteredLocations.length} ubicaciones totales (incluyendo inactivas)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenCreateLocation}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nuevo Sector / Cama</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
+                        <th className="py-3 px-4">ID</th>
+                        <th className="py-3 px-4">Nombre</th>
+                        <th className="py-3 px-4">Tipo</th>
+                        <th className="py-3 px-4">Piso / Sector</th>
+                        <th className="py-3 px-4">Sede</th>
+                        <th className="py-3 px-4 text-center">Estado</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredLocations.map((loc) => (
+                        <tr key={loc.id_ubicacion} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono text-slate-500">#{loc.id_ubicacion}</td>
+                          <td className="py-3 px-4 font-bold text-slate-900">{loc.nombre}</td>
+                          <td className="py-3 px-4 font-mono text-[11px]">{loc.tipo_ubicacion}</td>
+                          <td className="py-3 px-4 text-slate-600">{loc.sector_piso || '—'}</td>
+                          <td className="py-3 px-4 text-slate-600">{loc.nombre_sucursal || 'Sede Central'}</td>
+                          <td className="py-3 px-4 text-center">
+                            {loc.activo ? (
+                              <span className="text-emerald-700 font-bold text-[11px]">Activa</span>
+                            ) : (
+                              <span className="text-rose-600 font-bold text-[11px]">Inactiva</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => onOpenEditLocation(loc)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" /> Gestionar
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 4. USUARIOS Y ROLES */}
+            {subTab === 'usuarios' && (
+              <div>
+                <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-600">{filteredUsers.length} operadores registrados</span>
+                  <button
+                    type="button"
+                    onClick={openCreateUser}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nuevo Operador</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
+                        <th className="py-3 px-4">Usuario</th>
+                        <th className="py-3 px-4">Nombre</th>
+                        <th className="py-3 px-4">Email</th>
+                        <th className="py-3 px-4">Rol</th>
+                        <th className="py-3 px-4 text-center">Cuenta</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredUsers.map((u) => (
+                        <tr key={u.id_usuarios} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono font-bold text-slate-900">{u.login_name}</td>
+                          <td className="py-3 px-4 font-semibold text-slate-800">{u.nombre}</td>
+                          <td className="py-3 px-4 text-slate-500">{u.email || '—'}</td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                u.rol === 'ADMIN'
+                                  ? 'bg-blue-50 text-cpvs-blue border border-blue-200'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {u.rol}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {u.activo === 'S' ? (
+                              <span className="text-emerald-700 font-bold text-[11px]">Habilitada</span>
+                            ) : (
+                              <span className="text-rose-600 font-bold text-[11px]">Bloqueada</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditUser(u)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" /> Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleUser(u)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                                u.activo === 'S'
+                                  ? 'text-rose-700 bg-rose-50 hover:bg-rose-100'
+                                  : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                              }`}
+                            >
+                              <Power className="w-3 h-3" /> {u.activo === 'S' ? 'Bloquear' : 'Habilitar'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 5. LOG DE AUDITORÍA */}
+            {subTab === 'auditoria' && (
+              <div>
+                <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-slate-600">
+                    Registro inmutable de cambios administrativos ({auditLogs.length} eventos recientes)
+                  </span>
+                  <select
+                    value={auditEntityFilter}
+                    onChange={(e) => setAuditEntityFilter(e.target.value)}
+                    className="px-3 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl"
+                  >
+                    <option value="ALL">Todas las Entidades</option>
+                    <option value="equipos_biomedicos">Equipos Biomédicos</option>
+                    <option value="ubicaciones">Ubicaciones</option>
+                    <option value="articulos">Modelos / Artículos</option>
+                    <option value="usuarios">Usuarios y Sesiones</option>
+                  </select>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
+                        <th className="py-3 px-4">Fecha / Hora</th>
+                        <th className="py-3 px-4">Operador</th>
+                        <th className="py-3 px-4">Acción</th>
+                        <th className="py-3 px-4">Entidad</th>
+                        <th className="py-3 px-4">Detalle / Motivo</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {auditLogs.map((log) => (
+                        <tr key={log.id_auditoria} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            {log.creado_el}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">
+                            {log.usuario_nombre || 'Sistema'}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-100 text-slate-700">
+                              {log.accion}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[11px] text-cpvs-blue whitespace-nowrap">
+                            {log.entidad} {log.entidad_id ? `#${log.entidad_id}` : ''}
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">{log.motivo || '—'}</td>
+                        </tr>
+                      ))}
+                      {auditLogs.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-10 text-center text-slate-400">
+                            Aún no hay eventos registrados para este filtro.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* MODAL ARTÍCULO */}
+      {articleModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold">{editingArticle ? 'Editar Modelo' : 'Nuevo Modelo Electromédico'}</h3>
+              <button type="button" onClick={() => setArticleModalOpen(false)} className="p-1 hover:bg-white/15 rounded cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitArticle} className="p-5 space-y-4">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre Completo *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Monitor Multiparamétrico Mindray uMEC12"
+                  value={artNombre}
+                  onChange={(e) => setArtNombre(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Categoría Operativa</label>
+                <select
+                  value={artCategoria}
+                  onChange={(e) => setArtCategoria(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                >
+                  {CATEGORIA_OPTIONS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setArticleModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Guardando...' : 'Guardar Modelo'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL USUARIO */}
+      {userModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold">{editingUser ? `Editar Operador (${editingUser.login_name})` : 'Nuevo Operador'}</h3>
+              <button type="button" onClick={() => setUserModalOpen(false)} className="p-1 hover:bg-white/15 rounded cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitUser} className="p-5 space-y-3.5">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+              {!editingUser && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Usuario (login) *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej. sup_neo"
+                    value={uLogin}
+                    onChange={(e) => setULogin(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre Completo *</label>
+                <input
+                  type="text"
+                  required
+                  value={uNombre}
+                  onChange={(e) => setUNombre(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Email institucional (opcional)</label>
+                <input
+                  type="email"
+                  value={uEmail}
+                  onChange={(e) => setUEmail(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Rol de Acceso</label>
+                <select
+                  value={uRol}
+                  onChange={(e) => setURol(e.target.value as UserRole)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {editingUser ? 'Nueva Contraseña (dejar vacía para mantener actual)' : 'Contraseña *'}
+                </label>
+                <input
+                  type="password"
+                  required={!editingUser}
+                  placeholder="Mínimo 4 caracteres"
+                  value={uPassword}
+                  onChange={(e) => setUPassword(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setUserModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Guardando...' : 'Guardar Operador'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
