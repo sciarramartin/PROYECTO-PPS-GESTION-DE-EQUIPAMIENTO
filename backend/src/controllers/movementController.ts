@@ -1,19 +1,16 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { MovementService } from '../services/movementService';
+import { BadRequestError } from '../errors/AppError';
 
 export class MovementController {
   private service = new MovementService();
 
-  createLoan = (req: Request, res: Response): void => {
+  createLoan = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const { id_equipo, ubicacion_destino_id, usuario_id, observaciones, horas_retorno_estimado } = req.body;
 
       if (!id_equipo || !ubicacion_destino_id) {
-        res.status(400).json({
-          success: false,
-          message: 'Debe especificar el equipo y la ubicación de destino.'
-        });
-        return;
+        throw BadRequestError('Debe especificar el equipo y la ubicación de destino.');
       }
 
       const movement = this.service.registerLoan({
@@ -21,79 +18,71 @@ export class MovementController {
         ubicacion_destino_id: Number(ubicacion_destino_id),
         usuario_id: usuario_id ? Number(usuario_id) : undefined,
         observaciones: observaciones ? String(observaciones) : undefined,
-        horas_retorno_estimado: horas_retorno_estimado ? Number(horas_retorno_estimado) : undefined
+        horas_retorno_estimado: horas_retorno_estimado ? Number(horas_retorno_estimado) : undefined,
       });
 
       res.status(201).json({
         success: true,
         message: 'Préstamo de equipo registrado exitosamente.',
-        data: movement
+        correlationId: req.correlationId,
+        data: movement,
       });
-    } catch (error: any) {
-      res.status(400).json({
-        success: false,
-        message: error.message || 'Error al registrar el préstamo del equipo.'
-      });
+    } catch (error) {
+      next(error);
     }
   };
 
-  createReturn = (req: Request, res: Response): void => {
+  createReturn = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const { id_equipo, desinfeccion_realizada, usuario_id, observaciones } = req.body;
 
       if (!id_equipo) {
-        res.status(400).json({
-          success: false,
-          message: 'Debe especificar el ID de equipo a reingresar.'
-        });
-        return;
+        throw BadRequestError('Debe especificar el ID de equipo a reingresar.');
       }
 
-      if (desinfeccion_realizada !== true && desinfeccion_realizada !== 1 && desinfeccion_realizada !== '1' && desinfeccion_realizada !== 'true') {
-        res.status(400).json({
-          success: false,
-          message: 'Protocolo de Bioseguridad: Se debe certificar la desinfección con producto LT8 (5 min).'
-        });
-        return;
+      if (
+        desinfeccion_realizada !== true &&
+        desinfeccion_realizada !== 1 &&
+        desinfeccion_realizada !== '1' &&
+        desinfeccion_realizada !== 'true'
+      ) {
+        throw BadRequestError(
+          'Protocolo de Bioseguridad: Se debe certificar la desinfección con producto LT8 (5 min).'
+        );
       }
 
       const movement = this.service.registerReturn({
         id_equipo: Number(id_equipo),
         desinfeccion_realizada: true,
         usuario_id: usuario_id ? Number(usuario_id) : undefined,
-        observaciones: observaciones ? String(observaciones) : undefined
+        observaciones: observaciones ? String(observaciones) : undefined,
       });
 
       res.status(200).json({
         success: true,
         message: 'Reingreso de equipo y certificación LT8 registrados exitosamente.',
-        data: movement
+        correlationId: req.correlationId,
+        data: movement,
       });
-    } catch (error: any) {
-      res.status(400).json({
-        success: false,
-        message: error.message || 'Error al registrar el reingreso del equipo.'
-      });
+    } catch (error) {
+      next(error);
     }
   };
 
-  getActive = (_req: Request, res: Response): void => {
+  getActive = (_req: Request, res: Response, next: NextFunction): void => {
     try {
       const movements = this.service.getActiveMovements();
       res.json({
         success: true,
         count: movements.length,
-        data: movements
+        data: movements,
       });
-    } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error.message || 'Error al obtener los préstamos activos.'
-      });
+    } catch (error) {
+      next(error);
     }
   };
 
-  getHistory = (req: Request, res: Response): void => {
+  getHistory = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const { id_equipo, limit } = req.query;
       const history = this.service.getHistory(
@@ -103,29 +92,23 @@ export class MovementController {
       res.json({
         success: true,
         count: history.length,
-        data: history
+        data: history,
       });
-    } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error.message || 'Error al obtener el historial de movimientos.'
-      });
+    } catch (error) {
+      next(error);
     }
   };
 
-  getByEquipment = (req: Request, res: Response): void => {
+  getByEquipment = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const id = Number(req.params.id);
       const active = this.service.getActiveLoanByEquipment(id);
       res.json({
         success: true,
-        data: active
+        data: active,
       });
-    } catch (error: any) {
-      res.status(500).json({
-        success: false,
-        message: error.message || 'Error al consultar el préstamo activo del equipo.'
-      });
+    } catch (error) {
+      next(error);
     }
   };
 }

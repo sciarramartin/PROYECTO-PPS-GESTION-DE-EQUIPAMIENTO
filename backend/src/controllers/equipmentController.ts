@@ -1,10 +1,11 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { EquipmentService } from '../services/equipmentService';
+import { NotFoundError } from '../errors/AppError';
 
 export class EquipmentController {
   private service = new EquipmentService();
 
-  getAll = (req: Request, res: Response): void => {
+  getAll = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const { estado, categoria, deposito_id } = req.query;
       const filters = {
@@ -14,32 +15,31 @@ export class EquipmentController {
       };
       const equipment = this.service.getAllEquipment(filters);
       res.json({ success: true, count: equipment.length, data: equipment });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error.message });
+    } catch (error) {
+      next(error);
     }
   };
 
-  getById = (req: Request, res: Response): void => {
+  getById = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const id = Number(req.params.id);
       const item = this.service.getEquipmentById(id);
       if (!item) {
-        res.status(404).json({ success: false, message: 'Equipo biomédico no encontrado' });
-        return;
+        throw NotFoundError('Equipo biomédico no encontrado');
       }
       res.json({ success: true, data: item });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error.message });
+    } catch (error) {
+      next(error);
     }
   };
 
-  search = (req: Request, res: Response): void => {
+  search = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const query = (req.query.q as string) || '';
       const results = this.service.searchEquipment(query);
       res.json({ success: true, count: results.length, data: results });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error.message });
+    } catch (error) {
+      next(error);
     }
   };
 }

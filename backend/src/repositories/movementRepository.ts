@@ -1,5 +1,6 @@
 import { db } from '../config/database';
 import { Movement, CreateLoanDTO, CreateReturnDTO } from '../models/types';
+import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 
 export class MovementRepository {
   private baseSelect = `
@@ -73,173 +74,187 @@ export class MovementRepository {
   }
 
   createLoan(dto: CreateLoanDTO): Movement {
-    // 1. Obtener datos actuales del equipo
-    const eq = db.queryOne<{
-      id_equipo: number;
-      estado_operativo: string;
-      deposito_propietario_id: number;
-      ubicacion_actual_id: number;
-    }>('SELECT id_equipo, estado_operativo, deposito_propietario_id, ubicacion_actual_id FROM equipos_biomedicos WHERE id_equipo = ?', [dto.id_equipo]);
+    return db.transaction(() => {
+      // 1. Obtener datos actuales del equipo
+      const eq = db.queryOne<{
+        id_equipo: number;
+        estado_operativo: string;
+        deposito_propietario_id: number;
+        ubicacion_actual_id: number;
+      }>('SELECT id_equipo, estado_operativo, deposito_propietario_id, ubicacion_actual_id FROM equipos_biomedicos WHERE id_equipo = ?', [dto.id_equipo]);
 
-    if (!eq) {
-      throw new Error(`Equipo con ID ${dto.id_equipo} no encontrado.`);
-    }
+      if (!eq) {
+        throw NotFoundError(`Equipo con ID ${dto.id_equipo} no encontrado.`);
+      }
 
-    if (eq.estado_operativo === 'EN_USO') {
-      throw new Error(`El equipo ya se encuentra registrado EN_USO.`);
-    }
+      if (eq.estado_operativo === 'EN_USO') {
+        throw ConflictError('El equipo ya se encuentra registrado EN_USO.', { id_equipo: dto.id_equipo });
+      }
 
-    if (eq.estado_operativo === 'EN_MANTENIMIENTO') {
-      throw new Error(`El equipo está EN_MANTENIMIENTO y no puede ser prestado.`);
-    }
+      if (eq.estado_operativo === 'EN_MANTENIMIENTO') {
+        throw ConflictError('El equipo está EN_MANTENIMIENTO y no puede ser prestado.', { id_equipo: dto.id_equipo });
+      }
 
-    if (eq.estado_operativo === 'DE_BAJA') {
-      throw new Error(`El equipo está dado de baja.`);
-    }
+      if (eq.estado_operativo === 'DE_BAJA') {
+        throw ConflictError('El equipo está dado de baja patrimonial.', { id_equipo: dto.id_equipo });
+      }
 
-    const origenId = eq.ubicacion_actual_id;
-    const usuarioEnviaId = dto.usuario_id || 2; // Por defecto: Supervisor de Guardia
-    const horasEstimadas = dto.horas_retorno_estimado || 48;
+      const destLoc = db.queryOne<{ id_ubicacion: number; activo: number }>(
+        'SELECT id_ubicacion, activo FROM ubicaciones WHERE id_ubicacion = ?',
+        [dto.ubicacion_destino_id]
+      );
+      if (!destLoc || destLoc.activo !== 1) {
+        throw NotFoundError(`Ubicación de destino ${dto.ubicacion_destino_id} inexistente o inactiva.`);
+      }
 
-    // 2. Insertar movimiento
-    const insertSql = `
-      INSERT INTO movimientos_equipos (
-        id_equipo,
-        ubicacion_origen_id,
-        ubicacion_destino_id,
-        fecha_salida,
-        fecha_retorno_estimada,
-        desinfeccion_realizada,
-        usuario_envia_id,
-        estado_movimiento,
-        observaciones
-      ) VALUES (
-        ?,
-        ?,
-        ?,
-        datetime('now'),
-        datetime('now', '+' || ? || ' hours'),
-        0,
-        ?,
-        'EN_CURSO',
-        ?
-      )
-    `;
+      const origenId = eq.ubicacion_actual_id;
+      const usuarioEnviaId = dto.usuario_id || 2; // Por defecto: Supervisor de Guardia
+      const horasEstimadas = dto.horas_retorno_estimado || 48;
 
-    const res = db.execute(insertSql, [
-      dto.id_equipo,
-      origenId,
-      dto.ubicacion_destino_id,
-      horasEstimadas,
-      usuarioEnviaId,
-      dto.observaciones || 'Préstamo operativo rápido'
-    ]);
-
-    // 3. Actualizar estado y ubicación actual del equipo
-    db.execute(`
-      UPDATE equipos_biomedicos
-      SET estado_operativo = 'EN_USO',
-          ubicacion_actual_id = ?,
-          actualizado_el = datetime('now')
-      WHERE id_equipo = ?
-    `, [dto.ubicacion_destino_id, dto.id_equipo]);
-
-    // 4. Retornar el movimiento creado
-    const movimientoCreado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [res.lastInsertRowid]);
-    if (!movimientoCreado) {
-      throw new Error('Error al recuperar el movimiento recién registrado.');
-    }
-    return movimientoCreado;
-  }
-
-  createReturn(dto: CreateReturnDTO): Movement {
-    if (!dto.desinfeccion_realizada) {
-      throw new Error('Bioseguridad obligatoria: Se requiere certificar la desinfección con producto LT8 (Protocolo 5 min).');
-    }
-
-    // 1. Obtener datos actuales del equipo
-    const eq = db.queryOne<{
-      id_equipo: number;
-      estado_operativo: string;
-      deposito_propietario_id: number;
-      ubicacion_actual_id: number;
-    }>('SELECT id_equipo, estado_operativo, deposito_propietario_id, ubicacion_actual_id FROM equipos_biomedicos WHERE id_equipo = ?', [dto.id_equipo]);
-
-    if (!eq) {
-      throw new Error(`Equipo con ID ${dto.id_equipo} no encontrado.`);
-    }
-
-    // 2. Buscar movimiento activo
-    const activo = this.findActiveByEquipmentId(dto.id_equipo);
-    const usuarioRecibeId = dto.usuario_id || 1; // Por defecto: Alejandra o Supervisor receptor
-
-    if (activo) {
-      // Cerrar movimiento existente
-      db.execute(`
-        UPDATE movimientos_equipos
-        SET fecha_retorno_real = datetime('now'),
-            desinfeccion_realizada = 1,
-            usuario_recibe_id = ?,
-            estado_movimiento = 'DEVUELTO',
-            observaciones = CASE 
-              WHEN ? IS NOT NULL AND ? != '' THEN COALESCE(observaciones || ' | ', '') || ?
-              ELSE observaciones 
-            END
-        WHERE id_movimiento = ?
-      `, [
-        usuarioRecibeId,
-        dto.observaciones || null,
-        dto.observaciones || null,
-        `Retorno con LT8: ${dto.observaciones || 'Conforme'}`,
-        activo.id_movimiento
-      ]);
-    } else {
-      // Si por alguna razón no había movimiento registrado (ej. legacy), creamos el registro de retorno/cierre
-      db.execute(`
+      // 2. Insertar movimiento
+      const insertSql = `
         INSERT INTO movimientos_equipos (
           id_equipo,
           ubicacion_origen_id,
           ubicacion_destino_id,
           fecha_salida,
-          fecha_retorno_real,
+          fecha_retorno_estimada,
           desinfeccion_realizada,
           usuario_envia_id,
-          usuario_recibe_id,
           estado_movimiento,
           observaciones
         ) VALUES (
           ?,
           ?,
           ?,
-          datetime('now', '-1 hour'),
           datetime('now'),
-          1,
-          2,
+          datetime('now', '+' || ? || ' hours'),
+          0,
           ?,
-          'DEVUELTO',
+          'EN_CURSO',
           ?
         )
-      `, [
+      `;
+
+      const res = db.execute(insertSql, [
         dto.id_equipo,
-        eq.ubicacion_actual_id,
-        eq.deposito_propietario_id,
-        usuarioRecibeId,
-        `Reingreso directo con desinfección LT8. ${dto.observaciones || ''}`
+        origenId,
+        dto.ubicacion_destino_id,
+        horasEstimadas,
+        usuarioEnviaId,
+        dto.observaciones || 'Préstamo operativo rápido'
       ]);
+
+      // 3. Actualizar estado y ubicación actual del equipo
+      db.execute(`
+        UPDATE equipos_biomedicos
+        SET estado_operativo = 'EN_USO',
+            ubicacion_actual_id = ?,
+            actualizado_el = datetime('now')
+        WHERE id_equipo = ?
+      `, [dto.ubicacion_destino_id, dto.id_equipo]);
+
+      // 4. Retornar el movimiento creado
+      const movimientoCreado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [res.lastInsertRowid]);
+      if (!movimientoCreado) {
+        throw new Error('Error al recuperar el movimiento recién registrado.');
+      }
+      return movimientoCreado;
+    });
+  }
+
+  createReturn(dto: CreateReturnDTO): Movement {
+    if (!dto.desinfeccion_realizada) {
+      throw BadRequestError('Bioseguridad obligatoria: Se requiere certificar la desinfección con producto LT8 (Protocolo 5 min).');
     }
 
-    // 3. Restaurar equipo a DISPONIBLE en su depósito/servicio propietario patrimonial
-    db.execute(`
-      UPDATE equipos_biomedicos
-      SET estado_operativo = 'DISPONIBLE',
-          ubicacion_actual_id = deposito_propietario_id,
-          actualizado_el = datetime('now')
-      WHERE id_equipo = ?
-    `, [dto.id_equipo]);
+    return db.transaction(() => {
+      // 1. Obtener datos actuales del equipo
+      const eq = db.queryOne<{
+        id_equipo: number;
+        estado_operativo: string;
+        deposito_propietario_id: number;
+        ubicacion_actual_id: number;
+      }>('SELECT id_equipo, estado_operativo, deposito_propietario_id, ubicacion_actual_id FROM equipos_biomedicos WHERE id_equipo = ?', [dto.id_equipo]);
 
-    // 4. Retornar movimiento cerrado
-    const movId = activo ? activo.id_movimiento : db.queryOne<{ id: number }>('SELECT last_insert_rowid() AS id')?.id;
-    const movimientoActualizado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [movId]);
-    return movimientoActualizado!;
+      if (!eq) {
+        throw NotFoundError(`Equipo con ID ${dto.id_equipo} no encontrado.`);
+      }
+
+      // 2. Buscar movimiento activo
+      const activo = this.findActiveByEquipmentId(dto.id_equipo);
+      const usuarioRecibeId = dto.usuario_id || 1; // Por defecto: Alejandra o Supervisor receptor
+
+      let movId: number | bigint;
+      if (activo) {
+        // Cerrar movimiento existente
+        db.execute(`
+          UPDATE movimientos_equipos
+          SET fecha_retorno_real = datetime('now'),
+              desinfeccion_realizada = 1,
+              usuario_recibe_id = ?,
+              estado_movimiento = 'DEVUELTO',
+              observaciones = CASE 
+                WHEN ? IS NOT NULL AND ? != '' THEN COALESCE(observaciones || ' | ', '') || ?
+                ELSE observaciones 
+              END
+          WHERE id_movimiento = ?
+        `, [
+          usuarioRecibeId,
+          dto.observaciones || null,
+          dto.observaciones || null,
+          `Retorno con LT8: ${dto.observaciones || 'Conforme'}`,
+          activo.id_movimiento
+        ]);
+        movId = activo.id_movimiento;
+      } else {
+        // Si por alguna razón no había movimiento registrado (ej. legacy), creamos el registro de retorno/cierre
+        const insertRes = db.execute(`
+          INSERT INTO movimientos_equipos (
+            id_equipo,
+            ubicacion_origen_id,
+            ubicacion_destino_id,
+            fecha_salida,
+            fecha_retorno_real,
+            desinfeccion_realizada,
+            usuario_envia_id,
+            usuario_recibe_id,
+            estado_movimiento,
+            observaciones
+          ) VALUES (
+            ?,
+            ?,
+            ?,
+            datetime('now', '-1 hour'),
+            datetime('now'),
+            1,
+            2,
+            ?,
+            'DEVUELTO',
+            ?
+          )
+        `, [
+          dto.id_equipo,
+          eq.ubicacion_actual_id,
+          eq.deposito_propietario_id,
+          usuarioRecibeId,
+          `Reingreso directo con desinfección LT8. ${dto.observaciones || ''}`
+        ]);
+        movId = insertRes.lastInsertRowid;
+      }
+
+      // 3. Restaurar equipo a DISPONIBLE en su depósito/servicio propietario patrimonial
+      db.execute(`
+        UPDATE equipos_biomedicos
+        SET estado_operativo = 'DISPONIBLE',
+            ubicacion_actual_id = deposito_propietario_id,
+            actualizado_el = datetime('now')
+        WHERE id_equipo = ?
+      `, [dto.id_equipo]);
+
+      // 4. Retornar movimiento cerrado
+      const movimientoActualizado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [movId]);
+      return movimientoActualizado!;
+    });
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "cpvs-biomedico-backend",
   "version": "1.0.0",
-  "description": "API REST - Sistema de Gesti\u00f3n y Trazabilidad de Equipamiento Biom\u00e9dico (Cl\u00ednica Privada V\u00e9lez Sarsfield)",
+  "description": "API REST - Sistema de Gestión y Trazabilidad de Equipamiento Biomédico (Clínica Privada Vélez Sarsfield)",
   "main": "src/server.ts",
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -11,7 +11,8 @@
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "pino": "^10.4.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

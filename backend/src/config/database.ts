@@ -1,27 +1,58 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
+import { logger } from './logger';
 
 export interface IDatabase {
   query<T = any>(sql: string, params?: any[]): T[];
   queryOne<T = any>(sql: string, params?: any[]): T | null;
   execute(sql: string, params?: any[]): { changes: number; lastInsertRowid: number | bigint };
+  transaction<T>(fn: () => T): T;
+  execRaw(sql: string): void;
+  close(): void;
 }
 
-class SqliteDatabase implements IDatabase {
-  private db: DatabaseSync;
+export function ensureAuditSchema(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS auditoria_cambios (
+      id_auditoria INTEGER PRIMARY KEY AUTOINCREMENT,
+      entidad TEXT NOT NULL,
+      entidad_id INTEGER,
+      accion TEXT NOT NULL CHECK (accion IN ('INSERT', 'UPDATE', 'SOFT_DELETE', 'RESTORE', 'DELETE', 'STATUS_CHANGE', 'LOGIN')),
+      usuario_id INTEGER,
+      usuario_nombre TEXT,
+      datos_anteriores TEXT,
+      datos_nuevos TEXT,
+      motivo TEXT,
+      correlation_id TEXT,
+      creado_el TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+}
 
-  constructor() {
-    // Buscar la BD local en database/clinica_biomedico.sqlite
-    const dbPath = process.env.DB_PATH || path.resolve(__dirname, '../../../database/clinica_biomedico.sqlite');
-    
-    if (!fs.existsSync(dbPath)) {
-      console.warn(`[DB] Archivo SQLite no encontrado en: ${dbPath}. Creando directorio si no existe.`);
+export class SqliteDatabase implements IDatabase {
+  private db: DatabaseSync;
+  private txDepth = 0;
+
+  constructor(customPath?: string) {
+    const dbPath =
+      customPath ||
+      process.env.DB_PATH ||
+      path.resolve(__dirname, '../../../database/clinica_biomedico.sqlite');
+
+    if (dbPath !== ':memory:' && !fs.existsSync(dbPath)) {
+      logger.warn({ dbPath }, '[DB] Archivo SQLite no encontrado. Creando directorio si no existe.');
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     }
 
     this.db = new DatabaseSync(dbPath);
-    console.log(`[DB] Conectado exitosamente a SQLite: ${dbPath}`);
+    this.db.exec('PRAGMA foreign_keys = ON;');
+    if (dbPath !== ':memory:') {
+      this.db.exec('PRAGMA journal_mode = WAL;');
+    }
+    ensureAuditSchema(this.db);
+
+    logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');
   }
 
   query<T = any>(sql: string, params: any[] = []): T[] {
@@ -40,12 +71,57 @@ class SqliteDatabase implements IDatabase {
     const result = stmt.run(...params);
     return {
       changes: Number(result.changes),
-      lastInsertRowid: result.lastInsertRowid
+      lastInsertRowid: result.lastInsertRowid,
     };
+  }
+
+  transaction<T>(fn: () => T): T {
+    const isTopLevel = this.txDepth === 0;
+    const savepointName = `sp_${this.txDepth}`;
+
+    if (isTopLevel) {
+      this.db.exec('BEGIN IMMEDIATE;');
+    } else {
+      this.db.exec(`SAVEPOINT ${savepointName};`);
+    }
+
+    this.txDepth++;
+    try {
+      const result = fn();
+      if (isTopLevel) {
+        this.db.exec('COMMIT;');
+      } else {
+        this.db.exec(`RELEASE SAVEPOINT ${savepointName};`);
+      }
+      return result;
+    } catch (error) {
+      if (isTopLevel) {
+        try {
+          this.db.exec('ROLLBACK;');
+        } catch {
+          // ignore if already rolled back
+        }
+      } else {
+        try {
+          this.db.exec(`ROLLBACK TO SAVEPOINT ${savepointName};`);
+        } catch {
+          // ignore
+        }
+      }
+      throw error;
+    } finally {
+      this.txDepth--;
+    }
+  }
+
+  execRaw(sql: string): void {
+    this.db.exec(sql);
+  }
+
+  close(): void {
+    this.db.close();
   }
 }
 
-// Instancia singleton de Base de Datos
-// Arquitectura preparada: Para conectar a Microsoft SQL Server (selfcontrol)
-// solo se requiere instanciar una clase MssqlDatabase que implemente IDatabase.
+// Instancia singleton de Base de Datos (arquitectura preparada para MssqlDatabase)
 export const db: IDatabase = new SqliteDatabase();
