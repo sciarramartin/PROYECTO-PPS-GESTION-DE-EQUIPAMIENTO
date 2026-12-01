@@ -35,45 +35,57 @@ const SquareMinimalLabel: React.FC<{
 
   return (
     <div
-      className={`cpvs-square-label bg-white text-black aspect-square flex flex-col justify-between p-2.5 box-border select-none ${
+      className={`cpvs-square-label bg-white text-black aspect-square flex flex-col justify-between p-3 box-border select-none ${
         cutGuides
           ? 'border border-dashed border-slate-500 print:border-black'
           : 'border-2 border-black'
       } rounded-lg print:rounded-none ${isPrint ? 'cpvs-square-label-print' : 'shadow-xs'}`}
     >
-      {/* Cabecera minimalista */}
-      <div className="flex items-center justify-between gap-1 border-b border-black/20 pb-1">
-        <span className="text-[9px] font-black tracking-wider uppercase text-black">CPVS</span>
-        <span className="text-[9px] font-bold text-slate-700 truncate max-w-[72%] text-right">
+      {/* Cabecera clara y legible */}
+      <div className="flex items-center justify-between gap-1.5 border-b border-black pb-1.5 cpvs-lbl-header">
+        <span className="text-[11px] font-black tracking-wider uppercase text-black shrink-0">
+          CPVS
+        </span>
+        <span className="text-[11px] font-extrabold text-black truncate text-right">
           {shortService}
         </span>
       </div>
 
-      {/* Centro protagonista: Número grande + QR limpio */}
-      <div className="flex-1 flex flex-col items-center justify-center py-1 gap-1 min-h-0">
-        <div className="font-mono font-black text-xl sm:text-2xl leading-none tracking-tight text-black">
-          {formatEquipmentCode(item.numero_sticker)}
+      {/* Centro aprovechando todo el ancho: Código gigante + QR grande */}
+      <div className="flex-1 grid grid-cols-2 items-center gap-2 py-1.5 min-h-0">
+        <div className="flex flex-col items-center justify-center text-center min-w-0">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-600 cpvs-lbl-micro">
+            EQUIPO
+          </span>
+          <div className="font-mono font-black text-3xl sm:text-[34px] leading-none tracking-tight text-black my-0.5 cpvs-lbl-code break-all">
+            {formatEquipmentCode(item.numero_sticker)}
+          </div>
+          <span className="text-[8.5px] font-bold uppercase tracking-wide text-slate-600 cpvs-lbl-micro">
+            Escanear QR
+          </span>
         </div>
 
-        <div className="bg-white p-0.5 flex items-center justify-center">
+        <div className="flex items-center justify-center bg-white">
           {item.qrDataUrl ? (
             <img
               src={item.qrDataUrl}
               alt={`QR ${item.codigo_qr}`}
-              className="w-20 h-20 sm:w-24 sm:h-24 cpvs-qr-img object-contain"
+              className="w-full max-w-[96px] aspect-square cpvs-qr-img object-contain"
             />
           ) : (
-            <div className="w-20 h-20 bg-slate-100 flex items-center justify-center text-[10px] text-slate-400">
+            <div className="w-20 h-20 bg-slate-100 flex items-center justify-center text-xs text-slate-400">
               QR
             </div>
           )}
         </div>
       </div>
 
-      {/* Pie esencial para identificar y escanear */}
-      <div className="border-t border-black/20 pt-1 text-center leading-tight">
-        <p className="text-[9px] font-bold text-black truncate">{shortModel}</p>
-        <p className="text-[8px] font-mono text-slate-700 truncate">SN: {item.numero_serie}</p>
+      {/* Pie grande y nítido: Modelo + Serie */}
+      <div className="border-t border-black pt-1.5 text-center leading-snug cpvs-lbl-footer">
+        <p className="text-[11px] font-extrabold text-black truncate cpvs-lbl-model">{shortModel}</p>
+        <p className="text-[10px] font-mono font-bold text-slate-800 truncate cpvs-lbl-sn">
+          SN: {item.numero_serie}
+        </p>
       </div>
     </div>
   );
@@ -253,8 +265,32 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
             border: ${cutGuides ? '0.6pt dashed #64748b' : '1pt solid #000000'} !important;
           }
           .cpvs-square-label-print .cpvs-qr-img {
-            width: ${labelSize === 'standard' ? '24mm' : '18mm'} !important;
-            height: ${labelSize === 'standard' ? '24mm' : '18mm'} !important;
+            width: ${labelSize === 'standard' ? '22mm' : '17mm'} !important;
+            height: ${labelSize === 'standard' ? '22mm' : '17mm'} !important;
+            max-width: none !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-header {
+            font-size: ${labelSize === 'standard' ? '7.5pt' : '6pt'} !important;
+            padding-bottom: 1mm !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-header span {
+            font-size: ${labelSize === 'standard' ? '7.5pt' : '6pt'} !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-code {
+            font-size: ${labelSize === 'standard' ? '20pt' : '15pt'} !important;
+            line-height: 1 !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-micro {
+            font-size: ${labelSize === 'standard' ? '5.5pt' : '4.5pt'} !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-footer {
+            padding-top: 1mm !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-model {
+            font-size: ${labelSize === 'standard' ? '7.5pt' : '6pt'} !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-sn {
+            font-size: ${labelSize === 'standard' ? '7pt' : '5.5pt'} !important;
           }
         }
       `}</style>
@@ -536,14 +572,14 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
               <div
                 className={`grid gap-4 justify-items-center ${
                   labelsWithQR.length === 1
-                    ? 'grid-cols-1 max-w-[230px] mx-auto'
+                    ? 'grid-cols-1 max-w-[260px] mx-auto'
                     : labelSize === 'standard'
-                      ? 'grid-cols-2 sm:grid-cols-3'
+                      ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'
                       : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'
                 }`}
               >
                 {labelsWithQR.map((item) => (
-                  <div key={item.id_equipo} className={labelSize === 'standard' ? 'w-full max-w-[210px]' : 'w-full max-w-[180px]'}>
+                  <div key={item.id_equipo} className={labelSize === 'standard' ? 'w-full max-w-[235px]' : 'w-full max-w-[195px]'}>
                     <SquareMinimalLabel item={item} cutGuides={cutGuides} />
                   </div>
                 ))}
