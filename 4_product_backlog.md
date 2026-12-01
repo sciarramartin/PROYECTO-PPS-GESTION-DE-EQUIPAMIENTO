@@ -29,13 +29,22 @@
 | **US-14** | Gestión y Filtro de Habilitación Ministerial | Media (P3) | 3 SP | **MVP 3** | ✅ **Completada** | [#14](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/14) |
 | **US-15** | Exportación de Planilla Oficial para Regulación Sanitaria | Alta (P2) | 5 SP | **MVP 3** | ✅ **Completada** | [#15](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/15) |
 | **US-16** | Auditoría Completa e Historial Inmutable de Movimientos | Media (P3) | 3 SP | **MVP 3** | ✅ **Completada** | [#16](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/16) |
-| **TOTAL** | **16 Historias de Usuario Refinadas** | — | **61 SP** | **3 Sprints** | **61 SP Listos (100%)** | **16 Cerradas / 0 Abiertas** |
+| **US-17** | Hardening Backend: Transacciones ACID, FK, RFC 7807 y Auditoría | Crítica (P1) | 3 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#17](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/17) |
+| **US-18** | Autenticación Local JWT y Control de Acceso por Roles (RBAC) | Crítica (P1) | 5 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#18](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/18) |
+| **US-19** | CRUD Completo de Equipos Biomédicos y Baja Patrimonial Segura | Crítica (P1) | 5 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#19](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/19) |
+| **US-20** | ABM de Ubicaciones, Servicios Clínicos y Camas Unificadas | Alta (P2) | 3 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#20](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/20) |
+| **US-21** | Catálogo Maestro de Artículos / Modelos Electromédicos | Alta (P2) | 3 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#21](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/21) |
+| **US-22** | Gestión de Usuarios, Roles y Bloqueo de Cuentas | Alta (P2) | 3 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#22](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/22) |
+| **US-23** | Hub de Backoffice Unificado, Papelera Lógica y Auditoría Visual | Alta (P2) | 5 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#23](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/23) |
+| **US-24** | Contrato OpenAPI (/docs), Tests de Integración y Deploy Ligero | Media (P3) | 3 SP | **MVP 4** | 🚧 *En Curso (Sprint 4)* | [#24](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/24) |
+| **TOTAL** | **24 Historias de Usuario Refinadas** | — | **91 SP** | **4 Sprints** | **61 SP Listos (67%)** | **16 Cerradas / 8 Abiertas** |
 
 * **Distribución de Carga por Iteración:**
   * **MVP 1 (Semanas 1 a 3):** 28 Story Points (Núcleo Operativo y Trazabilidad Base) - ✅ **100% Completado**.
   * **MVP 2 (Semanas 4 a 6):** 19 Story Points (Blindaje de Taller y Control Anti-Fuga) - ✅ **100% Completado**.
   * **MVP 3 (Semanas 7 a 9):** 14 Story Points (Auditoría Ministerial, Alertas y Despliegue Piloto) - ✅ **100% Completado**.
-  * **Total Consolidado:** 61 Story Points (16 de 16 User Stories cerradas).
+  * **MVP 4 (Backoffice, Seguridad y Calidad):** 30 Story Points (CRUD integral, JWT/RBAC, Auditoría, OpenAPI y Tests) - 🚧 **En Progreso**.
+  * **Total Consolidado:** 91 Story Points (24 User Stories).
 
 ---
 
@@ -304,3 +313,96 @@ FASE 3: MVP 3 - AUDITORÍA MINISTERIAL, ALERTAS Y DESPLIEGUE PILOTO (SEMANAS 7 A
   1. La vista histórica muestra la línea de tiempo completa del activo: cada origen, destino, fecha/hora exacta y usuario interviniente.
   2. Muestra fehacientemente si cada retorno cumplió con el protocolo de desinfección LT8.
   3. Los registros históricos son de solo lectura y no pueden ser alterados ni borrados por ningún perfil de usuario.
+
+---
+
+```
+================================================================================
+FASE 4: MVP 4 - BACKOFFICE INTEGRAL, SEGURIDAD Y CALIDAD OPERATIVA
+================================================================================
+```
+
+### US-17: Hardening Backend: Transacciones ACID, FK, RFC 7807 y Auditoría
+* **Prioridad:** Crítica (P1)  
+* **Estimación:** 3 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. `PRAGMA foreign_keys = ON` y helper `db.transaction(fn)` (`BEGIN IMMEDIATE / COMMIT / ROLLBACK`).
+  2. Respuestas de error estructuradas RFC 7807 (`code`, `message`, `retryable`, `correlationId`, `details`).
+  3. Logger estructurado JSON con `pino` + header `x-correlation-id`.
+  4. Tabla `auditoria_cambios` y endpoint `GET /api/auditoria`.
+
+---
+
+### US-18: Autenticación Local JWT y Control de Acceso por Roles (RBAC)
+* **Prioridad:** Crítica (P1)  
+* **Estimación:** 5 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Endpoints `POST /api/auth/login` y `GET /api/auth/me` con `bcryptjs` y JWT HS256 local.
+  2. Middleware `authenticate` y `requireRole(['ADMIN'])` protegiendo el Backoffice.
+  3. Reemplazo del usuario fijo en `Navbar.tsx` por sesión real e identidad en préstamos/retornos.
+
+---
+
+### US-19: CRUD Completo de Equipos Biomédicos y Baja Patrimonial Segura
+* **Prioridad:** Crítica (P1)  
+* **Estimación:** 5 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Endpoints `POST /api/equipos`, `PUT /api/equipos/:id`, `PATCH /api/equipos/:id/baja` y `DELETE /api/equipos/:id` (bloqueado con `409 Conflict` si posee historial).
+  2. Validación de unicidad de `numero_serie` y `codigo_qr`.
+  3. Drawer contextual de Alta/Edición y Baja Patrimonial en `EquipmentTable.tsx`.
+
+---
+
+### US-20: ABM de Ubicaciones, Servicios Clínicos y Camas Unificadas
+* **Prioridad:** Alta (P2)  
+* **Estimación:** 3 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Endpoints `POST /api/ubicaciones`, `PUT /api/ubicaciones/:id`, `PATCH /api/ubicaciones/:id/estado` y `DELETE /api/ubicaciones/:id`.
+  2. Bloqueo con `409 Conflict` si hay equipos asignados o traslados activos.
+  3. Alta y edición contextual desde `LocationList.tsx`.
+
+---
+
+### US-21: Catálogo Maestro de Artículos / Modelos Electromédicos
+* **Prioridad:** Alta (P2)  
+* **Estimación:** 3 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Columna `categoria` en `articulos` sin depender de filtros hardcodeados por nombre.
+  2. Endpoints `GET/POST/PUT/PATCH/DELETE` en `/api/articulos`.
+  3. Selectores dinámicos en formularios de equipos.
+
+---
+
+### US-22: Gestión de Usuarios, Roles y Bloqueo de Cuentas
+* **Prioridad:** Alta (P2)  
+* **Estimación:** 3 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Endpoints `/api/usuarios` protegidos por `ADMIN` sin exponer claves ni hashes.
+  2. Bloqueo para evitar desactivar o degradar al último `ADMIN` activo.
+
+---
+
+### US-23: Hub de Backoffice Unificado, Papelera Lógica y Auditoría Visual
+* **Prioridad:** Alta (P2)  
+* **Estimación:** 5 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Pestaña `Administración` exclusiva para `ADMIN` con sub-solapas de gestión ABM, Archivo de Bajas y Auditoría.
+  2. Modales de confirmación segura diferenciando Baja Patrimonial de Borrado definitivo.
+
+---
+
+### US-24: Contrato OpenAPI (/docs), Tests de Integración y Deploy Ligero
+* **Prioridad:** Media (P3)  
+* **Estimación:** 3 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Swagger UI en `/docs` con OpenAPI 3.1.
+  2. Suite automatizada de tests de integración en backend sobre SQLite aislada.
+  3. `Dockerfile` + `docker-compose.yml` ligero (2 servicios) y ADRs en `docs/adr/`.
