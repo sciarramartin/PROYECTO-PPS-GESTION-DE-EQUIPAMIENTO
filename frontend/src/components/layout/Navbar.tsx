@@ -73,10 +73,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ) : (
                     <User className="w-3.5 h-3.5 text-blue-200" />
                   )}
-                  <span className="font-semibold text-white tracking-wide max-w-[140px] truncate">
+                  <span className="font-semibold text-white tracking-wide max-w-[95px] sm:max-w-[150px] truncate">
                     {currentUser.nombre.split(' - ')[0]}
                   </span>
-                  <span className="text-blue-200 text-[10px] hidden sm:inline">({currentUser.rol})</span>
+                  <span className="text-blue-200 text-[10px] hidden sm:inline whitespace-nowrap">({currentUser.rol})</span>
                 </button>
                 {onLogout && (
                   <button
@@ -253,66 +253,70 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* BARRA DE NAVEGACIÓN INFERIOR NATIVA PARA MÓVILES (F12)   */}
       {/* (Patrón móvil estilo iOS / Android con área táctil 56px) */}
       {/* ======================================================== */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl py-1 px-2 flex items-center justify-around safe-bottom">
+      <nav
+        className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl py-1 px-1 grid ${
+          currentUser?.rol === 'ADMIN' ? 'grid-cols-5' : 'grid-cols-4'
+        } items-center safe-bottom`}
+      >
         <button
           onClick={() => setActiveTab('dashboard')}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'dashboard'
               ? 'text-cpvs-blue font-bold'
               : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <Activity className={`w-5 h-5 ${activeTab === 'dashboard' ? 'stroke-[2.5]' : ''}`} />
-          <span className="text-[10px] mt-0.5">Tablero</span>
+          <span className="text-[10px] mt-0.5 truncate max-w-full">Tablero</span>
         </button>
 
         <button
           onClick={() => setActiveTab('equipos')}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'equipos'
               ? 'text-cpvs-blue font-bold'
               : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <Monitor className={`w-5 h-5 ${activeTab === 'equipos' ? 'stroke-[2.5]' : ''}`} />
-          <span className="text-[10px] mt-0.5">Inventario</span>
+          <span className="text-[10px] mt-0.5 truncate max-w-full">Inventario</span>
         </button>
 
         <button
           onClick={() => setActiveTab('traslados')}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'traslados'
               ? 'text-cpvs-blue font-bold'
               : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <ArrowLeftRight className={`w-5 h-5 ${activeTab === 'traslados' ? 'stroke-[2.5]' : ''}`} />
-          <span className="text-[10px] mt-0.5">Traslados</span>
+          <span className="text-[10px] mt-0.5 truncate max-w-full">Traslados</span>
         </button>
 
         <button
           onClick={() => setActiveTab('ubicaciones')}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'ubicaciones'
               ? 'text-cpvs-blue font-bold'
               : 'text-slate-400 hover:text-slate-600'
           }`}
         >
           <Building2 className={`w-5 h-5 ${activeTab === 'ubicaciones' ? 'stroke-[2.5]' : ''}`} />
-          <span className="text-[10px] mt-0.5">Sectores</span>
+          <span className="text-[10px] mt-0.5 truncate max-w-full">Sectores</span>
         </button>
 
         {currentUser?.rol === 'ADMIN' && (
           <button
             onClick={() => setActiveTab('admin')}
-            className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
               activeTab === 'admin'
                 ? 'text-cpvs-blue font-bold'
                 : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <ShieldCheck className={`w-5 h-5 ${activeTab === 'admin' ? 'stroke-[2.5]' : ''}`} />
-            <span className="text-[10px] mt-0.5">Admin</span>
+            <span className="text-[10px] mt-0.5 truncate max-w-full">Admin</span>
           </button>
         )}
       </nav>

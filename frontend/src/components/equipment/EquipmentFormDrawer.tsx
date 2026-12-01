@@ -335,7 +335,7 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
               </label>
 
               <div className="pt-2 border-t border-slate-200/70">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                     <Building2 className="w-4 h-4 text-cpvs-blue" />
                     Propiedad del Equipo
