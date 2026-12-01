@@ -3,7 +3,7 @@ import { DashboardSummary, ServiceStockBreakdown, CategorySummary } from '../mod
 
 export class DashboardRepository {
   getSummary(): DashboardSummary {
-    // 1. Resumen Dinámico de Categorías (Extensible a cualquier familia de equipos)
+    // 1. Resumen Dinámico de Categorías (Extensible a cualquier familia de equipos desde tipos_equipo)
     const catSql = `
       SELECT 
         COALESCE(
@@ -16,19 +16,23 @@ export class DashboardRepository {
             ELSE 'OTRO'
           END
         ) AS categoria,
-        CASE 
-          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'BOMBA_INFUSION' OR a.nombre LIKE '%Bomba%' THEN 'Bombas de Infusión'
-          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'RESPIRADOR' OR a.nombre LIKE '%Respirador%' THEN 'Respiradores Volumétricos'
-          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'MONITOR' OR a.nombre LIKE '%Monitor%' THEN 'Monitores Multiparamétricos'
-          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'DESFIBRILADOR' OR a.nombre LIKE '%Desfibrilador%' THEN 'Desfibriladores'
-          ELSE a.nombre
-        END AS nombre_display,
+        COALESCE(
+          te.nombre,
+          CASE 
+            WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'BOMBA_INFUSION' OR a.nombre LIKE '%Bomba%' THEN 'Bombas de Infusión'
+            WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'RESPIRADOR' OR a.nombre LIKE '%Respirador%' THEN 'Respiradores Volumétricos'
+            WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'MONITOR' OR a.nombre LIKE '%Monitor%' THEN 'Monitores Multiparamétricos'
+            WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'DESFIBRILADOR' OR a.nombre LIKE '%Desfibrilador%' THEN 'Desfibriladores'
+            ELSE a.nombre
+          END
+        ) AS nombre_display,
         COUNT(*) AS total,
         SUM(CASE WHEN e.estado_operativo = 'DISPONIBLE' THEN 1 ELSE 0 END) AS disponibles,
         SUM(CASE WHEN e.estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
         SUM(CASE WHEN e.estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos e
       INNER JOIN articulos a ON e.articulo_id = a.articulo
+      LEFT JOIN tipos_equipo te ON te.codigo = UPPER(COALESCE(NULLIF(a.categoria, ''), 'OTRO'))
       WHERE e.estado_operativo != 'DE_BAJA'
       GROUP BY categoria, nombre_display
       ORDER BY total DESC

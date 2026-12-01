@@ -16,6 +16,7 @@ export class EquipmentRepository {
           ELSE 'OTRO'
         END
       ) AS categoria,
+      COALESCE(te.nombre, a.categoria, 'Otros Equipos') AS categoria_nombre,
       e.numero_serie,
       e.numero_sticker,
       e.codigo_qr,
@@ -36,6 +37,7 @@ export class EquipmentRepository {
       e.actualizado_el
     FROM equipos_biomedicos e
     INNER JOIN articulos a ON e.articulo_id = a.articulo
+    LEFT JOIN tipos_equipo te ON te.codigo = UPPER(COALESCE(NULLIF(a.categoria, ''), 'OTRO'))
     INNER JOIN depositos d ON e.deposito_propietario_id = d.id_depositos
     INNER JOIN ubicaciones u ON e.ubicacion_actual_id = u.id_ubicacion
   `;

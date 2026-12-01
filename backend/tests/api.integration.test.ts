@@ -197,4 +197,39 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(audit.status).toBe(200);
     expect(audit.body.count).toBeGreaterThan(0);
   });
+
+  it('ABM dinámico de Tipos de Equipo y Sedes funciona y protege integridad', async () => {
+    const typeRes = await request(app)
+      .post('/api/tipos-equipo')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nombre: 'Electrocardiógrafos' });
+    expect(typeRes.status).toBe(201);
+    const code = typeRes.body.data.codigo;
+    expect(code).toBe('ELECTROCARDIOGRAFOS');
+
+    const art = await request(app)
+      .post('/api/articulos')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nombre: 'Electrocardiógrafo Fukuda FX-8100', categoria: code });
+    expect(art.status).toBe(201);
+    expect(art.body.data.categoria_nombre).toBe('Electrocardiógrafos');
+
+    // No permite eliminar tipo en uso por un modelo
+    const blockedTypeDel = await request(app)
+      .delete(`/api/tipos-equipo/${code}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(blockedTypeDel.status).toBe(409);
+
+    // Crear y eliminar sede sin uso
+    const brRes = await request(app)
+      .post('/api/ubicaciones/sucursales')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nombre: 'Sede Anexo Test', direccion: 'Av. Colón 500' });
+    expect(brRes.status).toBe(201);
+
+    const delBr = await request(app)
+      .delete(`/api/ubicaciones/sucursales/${brRes.body.data.id_sucursal}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delBr.status).toBe(200);
+  });
 });

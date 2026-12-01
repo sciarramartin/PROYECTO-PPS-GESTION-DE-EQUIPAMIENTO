@@ -7,12 +7,14 @@ import auditRoutes from './auditRoutes';
 import authRoutes from './authRoutes';
 import articleRoutes from './articleRoutes';
 import userRoutes from './userRoutes';
+import equipmentTypeRoutes from './equipmentTypeRoutes';
 
 const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/equipos', equipmentRoutes);
 router.use('/articulos', articleRoutes);
+router.use('/tipos-equipo', equipmentTypeRoutes);
 router.use('/usuarios', userRoutes);
 router.use('/ubicaciones', locationRoutes);
 router.use('/dashboard', dashboardRoutes);

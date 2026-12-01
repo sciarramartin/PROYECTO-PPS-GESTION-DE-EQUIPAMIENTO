@@ -8,11 +8,13 @@ export class ArticleRepository {
       a.articulo,
       a.nombre,
       COALESCE(a.categoria, 'OTRO') AS categoria,
+      COALESCE(te.nombre, a.categoria, 'Otros Equipos') AS categoria_nombre,
       a.stock,
       a.baja,
       (a.baja IS NULL) = 1 AS activo,
       (SELECT COUNT(*) FROM equipos_biomedicos e WHERE e.articulo_id = a.articulo AND e.estado_operativo != 'DE_BAJA') AS equipos_count
     FROM articulos a
+    LEFT JOIN tipos_equipo te ON te.codigo = UPPER(COALESCE(a.categoria, 'OTRO'))
   `;
 
   findAll(incluirInactivos = false): Article[] {

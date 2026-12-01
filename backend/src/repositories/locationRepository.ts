@@ -1,5 +1,12 @@
 import { db } from '../config/database';
-import { Branch, CreateLocationDTO, Location, UpdateLocationDTO } from '../models/types';
+import {
+  Branch,
+  CreateBranchDTO,
+  CreateLocationDTO,
+  Location,
+  UpdateBranchDTO,
+  UpdateLocationDTO,
+} from '../models/types';
 import { ConflictError, NotFoundError } from '../errors/AppError';
 
 export class LocationRepository {
@@ -52,10 +59,112 @@ export class LocationRepository {
     return db.queryOne<Location>(`${this.baseSelect} WHERE u.id_ubicacion = ?`, [id]);
   }
 
-  getBranches(): Branch[] {
-    return db.query<Branch>(
-      'SELECT id_sucursal, nombre, direccion FROM sucursales WHERE baja IS NULL ORDER BY id_sucursal ASC'
+  getBranches(incluirInactivas = false): Branch[] {
+    let sql = `
+      SELECT
+        s.id_sucursal,
+        s.nombre,
+        s.direccion,
+        (s.baja IS NULL) = 1 AS activo,
+        (SELECT COUNT(*) FROM ubicaciones u WHERE u.id_sucursal = s.id_sucursal AND u.activo = 1) AS ubicaciones_count
+      FROM sucursales s
+    `;
+    if (!incluirInactivas) {
+      sql += ' WHERE s.baja IS NULL';
+    }
+    sql += ' ORDER BY s.baja IS NOT NULL ASC, s.id_sucursal ASC';
+    return db.query<any>(sql).map((r) => ({
+      ...r,
+      activo: Boolean(r.activo),
+      ubicaciones_count: Number(r.ubicaciones_count || 0),
+    }));
+  }
+
+  findBranchById(id: number): Branch | null {
+    const row = db.queryOne<any>(
+      `SELECT
+        s.id_sucursal,
+        s.nombre,
+        s.direccion,
+        (s.baja IS NULL) = 1 AS activo,
+        (SELECT COUNT(*) FROM ubicaciones u WHERE u.id_sucursal = s.id_sucursal AND u.activo = 1) AS ubicaciones_count
+       FROM sucursales s
+       WHERE s.id_sucursal = ?`,
+      [id]
     );
+    if (!row) return null;
+    return {
+      ...row,
+      activo: Boolean(row.activo),
+      ubicaciones_count: Number(row.ubicaciones_count || 0),
+    };
+  }
+
+  createBranch(dto: CreateBranchDTO): Branch {
+    const cleanName = dto.nombre.trim();
+    const dup = db.queryOne<{ id_sucursal: number }>(
+      'SELECT id_sucursal FROM sucursales WHERE LOWER(nombre) = LOWER(?)',
+      [cleanName]
+    );
+    if (dup) {
+      throw ConflictError(`Ya existe una sede llamada "${cleanName}".`);
+    }
+    const maxRow = db.queryOne<{ max_id: number }>('SELECT COALESCE(MAX(id_sucursal), 0) AS max_id FROM sucursales');
+    const nextId = Number(maxRow?.max_id || 0) + 1;
+    db.execute(
+      'INSERT INTO sucursales (id_sucursal, nombre, direccion, internados, baja) VALUES (?, ?, ?, 0, NULL)',
+      [nextId, cleanName, dto.direccion?.trim() || null]
+    );
+    return this.findBranchById(nextId)!;
+  }
+
+  updateBranch(id: number, dto: UpdateBranchDTO): Branch {
+    const current = this.findBranchById(id);
+    if (!current) throw NotFoundError(`Sede con ID ${id} no encontrada.`);
+    const nextName = dto.nombre !== undefined ? dto.nombre.trim() : current.nombre;
+    if (nextName.toLowerCase() !== current.nombre.toLowerCase()) {
+      const dup = db.queryOne<{ id_sucursal: number }>(
+        'SELECT id_sucursal FROM sucursales WHERE LOWER(nombre) = LOWER(?) AND id_sucursal != ?',
+        [nextName, id]
+      );
+      if (dup) throw ConflictError(`Ya existe otra sede llamada "${nextName}".`);
+    }
+    db.execute('UPDATE sucursales SET nombre = ?, direccion = ? WHERE id_sucursal = ?', [
+      nextName,
+      dto.direccion !== undefined ? (dto.direccion ? dto.direccion.trim() : null) : current.direccion,
+      id,
+    ]);
+    return this.findBranchById(id)!;
+  }
+
+  setBranchActive(id: number, activo: boolean): Branch {
+    const current = this.findBranchById(id);
+    if (!current) throw NotFoundError(`Sede con ID ${id} no encontrada.`);
+    if (!activo && (current.ubicaciones_count || 0) > 0) {
+      throw ConflictError(
+        `No se puede desactivar "${current.nombre}" porque posee ${current.ubicaciones_count} ubicaciones activas.`
+      );
+    }
+    db.execute("UPDATE sucursales SET baja = CASE WHEN ? = 1 THEN NULL ELSE 'S' END WHERE id_sucursal = ?", [
+      activo ? 1 : 0,
+      id,
+    ]);
+    return this.findBranchById(id)!;
+  }
+
+  hardDeleteBranch(id: number): void {
+    const current = this.findBranchById(id);
+    if (!current) throw NotFoundError(`Sede con ID ${id} no encontrada.`);
+    const refUb = db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM ubicaciones WHERE id_sucursal = ?', [id]);
+    const refSec = db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM Sector WHERE id_sucursal = ?', [id]);
+    if (Number(refUb?.cnt || 0) > 0 || Number(refSec?.cnt || 0) > 0) {
+      throw ConflictError(
+        'No es posible eliminar físicamente esta sede porque posee ubicaciones o sectores asociados.',
+        { ubicaciones: refUb?.cnt || 0, sectores: refSec?.cnt || 0 },
+        'HISTORY_EXISTS'
+      );
+    }
+    db.execute('DELETE FROM sucursales WHERE id_sucursal = ?', [id]);
   }
 
   create(dto: CreateLocationDTO): Location {

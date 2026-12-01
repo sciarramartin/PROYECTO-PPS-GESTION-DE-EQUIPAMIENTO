@@ -55,6 +55,21 @@ export function ensureAuditSchema(database: DatabaseSync): void {
       END;
     `);
   }
+
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS tipos_equipo (
+      codigo TEXT PRIMARY KEY,
+      nombre TEXT NOT NULL,
+      activo INTEGER NOT NULL DEFAULT 1,
+      creado_el TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT OR IGNORE INTO tipos_equipo (codigo, nombre, activo) VALUES
+      ('BOMBA_INFUSION', 'Bombas de Infusión', 1),
+      ('RESPIRADOR', 'Respiradores Volumétricos', 1),
+      ('MONITOR', 'Monitores Multiparamétricos', 1),
+      ('DESFIBRILADOR', 'Desfibriladores', 1),
+      ('OTRO', 'Otros Equipos', 1);
+  `);
 }
 
 export class SqliteDatabase implements IDatabase {

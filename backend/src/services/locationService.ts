@@ -1,7 +1,15 @@
 import { db } from '../config/database';
 import { LocationRepository } from '../repositories/locationRepository';
 import { AuditRepository } from '../repositories/auditRepository';
-import { AuthUser, Branch, CreateLocationDTO, Location, UpdateLocationDTO } from '../models/types';
+import {
+  AuthUser,
+  Branch,
+  CreateBranchDTO,
+  CreateLocationDTO,
+  Location,
+  UpdateBranchDTO,
+  UpdateLocationDTO,
+} from '../models/types';
 import { BadRequestError, NotFoundError } from '../errors/AppError';
 
 export class LocationService {
@@ -16,8 +24,86 @@ export class LocationService {
     return this.repo.findById(id);
   }
 
-  getBranches(): Branch[] {
-    return this.repo.getBranches();
+  getBranches(incluirInactivas = false): Branch[] {
+    return this.repo.getBranches(incluirInactivas);
+  }
+
+  createBranch(dto: CreateBranchDTO, actor?: AuthUser, correlationId?: string): Branch {
+    if (!dto.nombre || dto.nombre.trim().length < 2) {
+      throw BadRequestError('El nombre de la sede es obligatorio.');
+    }
+    return db.transaction(() => {
+      const created = this.repo.createBranch(dto);
+      this.auditRepo.log({
+        entidad: 'sucursales',
+        entidad_id: created.id_sucursal,
+        accion: 'INSERT',
+        usuario_id: actor?.id_usuarios,
+        usuario_nombre: actor?.nombre,
+        datos_nuevos: created,
+        motivo: `Alta de sede ${created.nombre}`,
+        correlation_id: correlationId,
+      });
+      return created;
+    });
+  }
+
+  updateBranch(id: number, dto: UpdateBranchDTO, actor?: AuthUser, correlationId?: string): Branch {
+    return db.transaction(() => {
+      const before = this.repo.findBranchById(id);
+      if (!before) throw NotFoundError(`Sede con ID ${id} no encontrada.`);
+      const updated = this.repo.updateBranch(id, dto);
+      this.auditRepo.log({
+        entidad: 'sucursales',
+        entidad_id: id,
+        accion: 'UPDATE',
+        usuario_id: actor?.id_usuarios,
+        usuario_nombre: actor?.nombre,
+        datos_anteriores: before,
+        datos_nuevos: updated,
+        motivo: `Edición de sede ${updated.nombre}`,
+        correlation_id: correlationId,
+      });
+      return updated;
+    });
+  }
+
+  toggleBranchStatus(id: number, activo: boolean, actor?: AuthUser, correlationId?: string): Branch {
+    return db.transaction(() => {
+      const before = this.repo.findBranchById(id);
+      if (!before) throw NotFoundError(`Sede con ID ${id} no encontrada.`);
+      const updated = this.repo.setBranchActive(id, activo);
+      this.auditRepo.log({
+        entidad: 'sucursales',
+        entidad_id: id,
+        accion: activo ? 'RESTORE' : 'SOFT_DELETE',
+        usuario_id: actor?.id_usuarios,
+        usuario_nombre: actor?.nombre,
+        datos_anteriores: { activo: before.activo },
+        datos_nuevos: { activo: updated.activo },
+        motivo: activo ? `Reactivación de sede ${updated.nombre}` : `Desactivación de sede ${updated.nombre}`,
+        correlation_id: correlationId,
+      });
+      return updated;
+    });
+  }
+
+  hardDeleteBranch(id: number, actor?: AuthUser, correlationId?: string): void {
+    db.transaction(() => {
+      const before = this.repo.findBranchById(id);
+      if (!before) throw NotFoundError(`Sede con ID ${id} no encontrada.`);
+      this.repo.hardDeleteBranch(id);
+      this.auditRepo.log({
+        entidad: 'sucursales',
+        entidad_id: id,
+        accion: 'DELETE',
+        usuario_id: actor?.id_usuarios,
+        usuario_nombre: actor?.nombre,
+        datos_anteriores: before,
+        motivo: `Eliminación física de sede ${before.nombre}`,
+        correlation_id: correlationId,
+      });
+    });
   }
 
   getServicesAndDeposits(): Location[] {

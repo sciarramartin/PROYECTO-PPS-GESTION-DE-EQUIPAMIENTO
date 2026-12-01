@@ -7,6 +7,10 @@ const controller = new LocationController();
 
 router.get('/', controller.getAll);
 router.get('/sucursales', controller.getBranches);
+router.post('/sucursales', authenticate, requireRole(['ADMIN']), controller.createBranch);
+router.put('/sucursales/:id', authenticate, requireRole(['ADMIN']), controller.updateBranch);
+router.patch('/sucursales/:id/estado', authenticate, requireRole(['ADMIN']), controller.toggleBranchStatus);
+router.delete('/sucursales/:id', authenticate, requireRole(['ADMIN']), controller.hardDeleteBranch);
 router.get('/:id', controller.getById);
 
 router.post('/', authenticate, requireRole(['ADMIN']), controller.create);

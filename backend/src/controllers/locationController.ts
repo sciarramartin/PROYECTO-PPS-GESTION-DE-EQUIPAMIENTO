@@ -19,10 +19,64 @@ export class LocationController {
     }
   };
 
-  getBranches = (_req: Request, res: Response, next: NextFunction): void => {
+  getBranches = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const branches = this.service.getBranches();
+      const incluirInactivas = req.query.incluir_inactivas === 'true' || req.query.incluir_inactivas === '1';
+      const branches = this.service.getBranches(incluirInactivas);
       res.json({ success: true, count: branches.length, data: branches });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  createBranch = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const created = this.service.createBranch(req.body, req.user, req.correlationId);
+      res.status(201).json({
+        success: true,
+        message: `Sede "${created.nombre}" creada correctamente.`,
+        data: created,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateBranch = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const updated = this.service.updateBranch(Number(req.params.id), req.body, req.user, req.correlationId);
+      res.json({
+        success: true,
+        message: `Sede "${updated.nombre}" actualizada.`,
+        data: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  toggleBranchStatus = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const updated = this.service.toggleBranchStatus(
+        Number(req.params.id),
+        Boolean(req.body?.activo),
+        req.user,
+        req.correlationId
+      );
+      res.json({
+        success: true,
+        message: updated.activo ? `Sede "${updated.nombre}" activada.` : `Sede "${updated.nombre}" desactivada.`,
+        data: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  hardDeleteBranch = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      this.service.hardDeleteBranch(Number(req.params.id), req.user, req.correlationId);
+      res.json({ success: true, message: 'Sede eliminada definitivamente.' });
     } catch (error) {
       next(error);
     }
