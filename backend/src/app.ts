@@ -1,21 +1,33 @@
 import express from 'express';
 import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
 import routes from './routes';
 import { requestContext } from './middleware/requestContext';
 import { errorHandler } from './middleware/errorHandler';
 import { db } from './config/database';
+import { openApiSpec } from './docs/openapi';
 
 export function createApp() {
   const app = express();
 
+  const allowedOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+    : '*';
+
   app.use(
     cors({
-      origin: '*',
+      origin: allowedOrigins,
       exposedHeaders: ['x-correlation-id'],
     })
   );
   app.use(express.json());
   app.use(requestContext);
+
+  // Contrato vivo OpenAPI 3.1 y Swagger UI
+  app.get('/docs.json', (_req, res) => {
+    res.json(openApiSpec);
+  });
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   app.use('/api', routes);
 

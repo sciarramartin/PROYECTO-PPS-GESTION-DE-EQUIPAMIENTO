@@ -1,0 +1,200 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import request from 'supertest';
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+
+const sourceDb = path.resolve(__dirname, '../../database/clinica_biomedico.sqlite');
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpvs-test-'));
+const tempDbPath = path.join(tempDir, 'test_clinica.sqlite');
+
+fs.copyFileSync(sourceDb, tempDbPath);
+process.env.DB_PATH = tempDbPath;
+process.env.NODE_ENV = 'test';
+
+let app: any;
+let adminToken = '';
+let guardiaToken = '';
+
+beforeAll(async () => {
+  const mod = await import('../src/app');
+  app = mod.createApp();
+});
+
+afterAll(async () => {
+  const dbMod = await import('../src/config/database');
+  try {
+    dbMod.db.close();
+  } catch {
+    // ignore
+  }
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
+  it('GET /health y /docs.json responden correctamente', async () => {
+    const health = await request(app).get('/health');
+    expect(health.status).toBe(200);
+    expect(health.body.status).toBe('OK');
+    expect(health.body.database).toBe('connected');
+    expect(health.headers['x-correlation-id']).toBeTruthy();
+
+    const docs = await request(app).get('/docs.json');
+    expect(docs.status).toBe(200);
+    expect(docs.body.openapi).toBe('3.1.0');
+  });
+
+  it('POST /api/auth/login autentica ADMIN y SUPERVISOR_GENERAL con JWT y rechaza clave errónea (RFC 7807)', async () => {
+    const bad = await request(app).post('/api/auth/login').send({ login_name: 'alejandra', password: 'wrong' });
+    expect(bad.status).toBe(401);
+    expect(bad.body.code).toBe('UNAUTHORIZED');
+    expect(bad.body.correlationId).toBeTruthy();
+
+    const okAdmin = await request(app).post('/api/auth/login').send({ login_name: 'alejandra', password: '1234' });
+    expect(okAdmin.status).toBe(200);
+    expect(okAdmin.body.data.token).toBeTruthy();
+    expect(okAdmin.body.data.user.rol).toBe('ADMIN');
+    adminToken = okAdmin.body.data.token;
+
+    const okGuardia = await request(app).post('/api/auth/login').send({ login_name: 'guardia24', password: '1234' });
+    expect(okGuardia.status).toBe(200);
+    expect(okGuardia.body.data.user.rol).toBe('SUPERVISOR_GENERAL');
+    guardiaToken = okGuardia.body.data.token;
+  });
+
+  it('RBAC bloquea acceso sin token (401) o sin rol ADMIN (403)', async () => {
+    const unauth = await request(app).post('/api/equipos').send({});
+    expect(unauth.status).toBe(401);
+
+    const forbidden = await request(app)
+      .post('/api/equipos')
+      .set('Authorization', `Bearer ${guardiaToken}`)
+      .send({ articulo_id: 1001, numero_serie: 'TEST-FORBID', deposito_propietario_id: 1 });
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.code).toBe('FORBIDDEN');
+  });
+
+  it('CRUD completo de Equipos: alta De Tercero opcional, 409 serie duplicada, baja patrimonial, reactivación y DELETE condicional', async () => {
+    // 1. Alta como De Tercero sin CUIT ni empresa obligatoria
+    const created = await request(app)
+      .post('/api/equipos')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        articulo_id: 1001,
+        numero_serie: 'TEST-TERCERO-001',
+        numero_sticker: '99',
+        deposito_propietario_id: 1,
+        es_propio: false,
+      });
+    expect(created.status).toBe(201);
+    const idEquipo = created.body.data.id_equipo;
+    expect(created.body.data.es_propio).toBe(0);
+
+    // 2. Serie duplicada -> 409 Conflict RFC 7807
+    const dup = await request(app)
+      .post('/api/equipos')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        articulo_id: 1001,
+        numero_serie: 'TEST-TERCERO-001',
+        deposito_propietario_id: 1,
+      });
+    expect(dup.status).toBe(409);
+
+    // 3. Edición
+    const updated = await request(app)
+      .put(`/api/equipos/${idEquipo}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ propietario_tercero: 'Tecme S.A.' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.propietario_tercero).toBe('Tecme S.A.');
+
+    // 4. Baja patrimonial (soft delete) y reactivación
+    const baja = await request(app)
+      .patch(`/api/equipos/${idEquipo}/baja`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ motivo: 'Fin de préstamo de prueba' });
+    expect(baja.status).toBe(200);
+    expect(baja.body.data.estado_operativo).toBe('DE_BAJA');
+
+    const reactivado = await request(app)
+      .patch(`/api/equipos/${idEquipo}/reactivar`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(reactivado.status).toBe(200);
+    expect(reactivado.body.data.estado_operativo).toBe('DISPONIBLE');
+
+    // 5. Eliminar físicamente equipo SIN historial -> 200 OK
+    const deletedSinHistorial = await request(app)
+      .delete(`/api/equipos/${idEquipo}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(deletedSinHistorial.status).toBe(200);
+
+    // 6. Intentar eliminar equipo CON historial en BD (#12 o #9 tienen movimientos/mantenimiento) -> 409 HISTORY_EXISTS
+    const eqList = await request(app).get('/api/equipos?estado=EN_USO');
+    const eqWithMov = eqList.body.data[0];
+    // Reingresar con LT8 primero para sacarlo de EN_USO
+    const ret = await request(app)
+      .post('/api/movimientos/retorno')
+      .set('Authorization', `Bearer ${guardiaToken}`)
+      .send({ id_equipo: eqWithMov.id_equipo, desinfeccion_realizada: true });
+    expect(ret.status).toBe(200);
+
+    const blockedDelete = await request(app)
+      .delete(`/api/equipos/${eqWithMov.id_equipo}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(blockedDelete.status).toBe(409);
+    expect(blockedDelete.body.code).toBe('HISTORY_EXISTS');
+  });
+
+  it('Bioseguridad LT8 obligatoria y bloqueo de préstamo para equipo EN_MANTENIMIENTO', async () => {
+    const all = await request(app).get('/api/equipos?estado=EN_MANTENIMIENTO');
+    const eqTaller = all.body.data[0];
+
+    const loanBlocked = await request(app)
+      .post('/api/movimientos/prestamo')
+      .send({ id_equipo: eqTaller.id_equipo, ubicacion_destino_id: 8 });
+    expect(loanBlocked.status).toBe(409);
+
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const eqDisp = disp.body.data[0];
+    const retWithoutLt8 = await request(app)
+      .post('/api/movimientos/retorno')
+      .send({ id_equipo: eqDisp.id_equipo, desinfeccion_realizada: false });
+    expect(retWithoutLt8.status).toBe(400);
+  });
+
+  it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
+    // Crear artículo nuevo con categoría MONITOR
+    const art = await request(app)
+      .post('/api/articulos')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nombre: 'Monitor Test Integración', categoria: 'MONITOR' });
+    expect(art.status).toBe(201);
+
+    // Crear ubicación nueva y luego eliminarla (sin uso)
+    const loc = await request(app)
+      .post('/api/ubicaciones')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nombre: 'Hab. Test 999', tipo_ubicacion: 'HABITACION', sector_piso: 'Piso Test' });
+    expect(loc.status).toBe(201);
+
+    const delLoc = await request(app)
+      .delete(`/api/ubicaciones/${loc.body.data.id_ubicacion}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delLoc.status).toBe(200);
+
+    // No se puede bloquear al último ADMIN activo (alejandra id=1)
+    const blockLastAdmin = await request(app)
+      .patch('/api/usuarios/1/estado')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ activo: false });
+    expect(blockLastAdmin.status).toBe(409);
+
+    // Log de auditoría accesible por ADMIN y con eventos registrados
+    const audit = await request(app)
+      .get('/api/auditoria?limit=20')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(audit.status).toBe(200);
+    expect(audit.body.count).toBeGreaterThan(0);
+  });
+});

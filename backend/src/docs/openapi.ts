@@ -1,0 +1,201 @@
+export const openApiSpec = {
+  openapi: '3.1.0',
+  info: {
+    title: 'CPVS - API Gestión y Trazabilidad Biomédica',
+    version: '2.0.0',
+    description:
+      'API REST para la Clínica Privada Vélez Sarsfield. Incluye operación de guardia (préstamos/retornos LT8), Backoffice completo (Equipos, Modelos, Ubicaciones, Usuarios) con autenticación JWT local, errores RFC 7807 y auditoría inmutable.',
+  },
+  servers: [
+    { url: 'http://localhost:3001', description: 'Servidor Local' },
+  ],
+  components: {
+    securitySchemes: {
+      BearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
+    },
+    schemas: {
+      Rfc7807Error: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: false },
+          type: { type: 'string', example: 'https://cpvs.local/errors/CONFLICT' },
+          title: { type: 'string', example: 'Conflicto de integridad' },
+          status: { type: 'integer', example: 409 },
+          detail: { type: 'string' },
+          instance: { type: 'string' },
+          code: { type: 'string', example: 'CONFLICT' },
+          message: { type: 'string' },
+          retryable: { type: 'boolean', example: false },
+          correlationId: { type: 'string' },
+        },
+      },
+    },
+  },
+  paths: {
+    '/health': {
+      get: {
+        tags: ['Sistema'],
+        summary: 'Health check de API y SQLite',
+        responses: { '200': { description: 'Servicio operativo' } },
+      },
+    },
+    '/api/auth/login': {
+      post: {
+        tags: ['Autenticación'],
+        summary: 'Iniciar sesión local con JWT HS256',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['login_name', 'password'],
+                properties: {
+                  login_name: { type: 'string', example: 'alejandra' },
+                  password: { type: 'string', example: '1234' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Token JWT y perfil del operador' },
+          '401': { description: 'Credenciales inválidas (RFC 7807)' },
+        },
+      },
+    },
+    '/api/auth/me': {
+      get: {
+        tags: ['Autenticación'],
+        summary: 'Obtener operador autenticado actual',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Perfil actual' }, '401': { description: 'No autenticado' } },
+      },
+    },
+    '/api/dashboard/resumen': {
+      get: {
+        tags: ['Tablero'],
+        summary: 'Resumen de stock por familia y servicio clínico',
+        responses: { '200': { description: 'Métricas globales y desglose por servicio' } },
+      },
+    },
+    '/api/equipos': {
+      get: {
+        tags: ['Equipos'],
+        summary: 'Listar equipos biomédicos (opcional incluir_baja=true)',
+        responses: { '200': { description: 'Lista de equipos' } },
+      },
+      post: {
+        tags: ['Equipos (Backoffice)'],
+        summary: 'Registrar nuevo equipo biomédico (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        responses: {
+          '201': { description: 'Equipo creado' },
+          '403': { description: 'Requiere rol ADMIN' },
+          '409': { description: 'Número de serie o QR duplicado' },
+        },
+      },
+    },
+    '/api/equipos/{id}': {
+      get: {
+        tags: ['Equipos'],
+        summary: 'Obtener ficha de equipo por ID',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { '200': { description: 'Equipo encontrado' }, '404': { description: 'No encontrado' } },
+      },
+      put: {
+        tags: ['Equipos (Backoffice)'],
+        summary: 'Editar equipo biomédico (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { '200': { description: 'Equipo actualizado' }, '409': { description: 'Serie o QR duplicado' } },
+      },
+      delete: {
+        tags: ['Equipos (Backoffice)'],
+        summary: 'Eliminar físicamente un equipo SIN historial (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          '200': { description: 'Eliminado definitivamente' },
+          '409': { description: 'Bloqueado por trazabilidad histórica (usar Baja Patrimonial)' },
+        },
+      },
+    },
+    '/api/equipos/{id}/baja': {
+      patch: {
+        tags: ['Equipos (Backoffice)'],
+        summary: 'Registrar Baja Patrimonial segura (DE_BAJA)',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { '200': { description: 'Baja registrada' }, '409': { description: 'Equipo EN_USO' } },
+      },
+    },
+    '/api/equipos/{id}/reactivar': {
+      patch: {
+        tags: ['Equipos (Backoffice)'],
+        summary: 'Reactivar equipo dado de baja',
+        security: [{ BearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { '200': { description: 'Equipo reactivado' } },
+      },
+    },
+    '/api/ubicaciones': {
+      get: { tags: ['Ubicaciones'], summary: 'Listar sectores, depósitos y camas', responses: { '200': { description: 'OK' } } },
+      post: {
+        tags: ['Ubicaciones (Backoffice)'],
+        summary: 'Crear sector, depósito o cama (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Ubicación creada' } },
+      },
+    },
+    '/api/articulos': {
+      get: { tags: ['Artículos'], summary: 'Listar modelos electromédicos', responses: { '200': { description: 'OK' } } },
+      post: {
+        tags: ['Artículos (Backoffice)'],
+        summary: 'Crear modelo electromédico con categoría explícita (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Artículo creado' } },
+      },
+    },
+    '/api/usuarios': {
+      get: {
+        tags: ['Usuarios (Backoffice)'],
+        summary: 'Listar operadores (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Lista sin contraseñas' } },
+      },
+      post: {
+        tags: ['Usuarios (Backoffice)'],
+        summary: 'Crear usuario con clave hasheada bcrypt (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        responses: { '201': { description: 'Usuario creado' } },
+      },
+    },
+    '/api/movimientos/prestamo': {
+      post: {
+        tags: ['Operación Guardia'],
+        summary: 'Registrar préstamo rápido a sala/cama (transacción ACID)',
+        responses: { '201': { description: 'Préstamo registrado' }, '409': { description: 'Equipo no disponible' } },
+      },
+    },
+    '/api/movimientos/retorno': {
+      post: {
+        tags: ['Operación Guardia'],
+        summary: 'Registrar reingreso con certificación obligatoria LT8',
+        responses: { '200': { description: 'Reingreso confirmado' }, '400': { description: 'Falta tilde LT8' } },
+      },
+    },
+    '/api/auditoria': {
+      get: {
+        tags: ['Auditoría (Backoffice)'],
+        summary: 'Consultar log inmutable de auditoría administrativa (solo ADMIN)',
+        security: [{ BearerAuth: [] }],
+        responses: { '200': { description: 'Eventos de auditoría' } },
+      },
+    },
+  },
+};
