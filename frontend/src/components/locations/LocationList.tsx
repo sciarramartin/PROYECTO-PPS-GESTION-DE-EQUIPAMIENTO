@@ -1,17 +1,23 @@
 import React, { useState } from 'react';
-import { Building2, Bed, Wrench, CheckCircle, Search, ArrowRight, Zap } from 'lucide-react';
+import { Building2, Bed, Wrench, CheckCircle, Search, ArrowRight, Zap, Plus, Pencil } from 'lucide-react';
 import { Location } from '../../types';
 
 interface LocationListProps {
   locations: Location[];
   onSelectLocation?: (loc: Location) => void;
   onAssignToLocation?: (loc: Location) => void;
+  isAdmin?: boolean;
+  onOpenCreateLocation?: () => void;
+  onOpenEditLocation?: (loc: Location) => void;
 }
 
 export const LocationList: React.FC<LocationListProps> = ({ 
   locations,
   onSelectLocation,
-  onAssignToLocation
+  onAssignToLocation,
+  isAdmin = false,
+  onOpenCreateLocation,
+  onOpenEditLocation,
 }) => {
   const [filterType, setFilterType] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
@@ -60,6 +66,16 @@ export const LocationList: React.FC<LocationListProps> = ({
             </p>
           </div>
         </div>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => onOpenCreateLocation?.()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 shadow-xs shrink-0 cursor-pointer transition-all active:scale-95"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Nuevo Sector / Cama</span>
+          </button>
+        )}
       </div>
 
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -169,17 +185,29 @@ export const LocationList: React.FC<LocationListProps> = ({
                 <ArrowRight className="w-3 h-3" />
               </button>
 
-              {loc.tipo_ubicacion !== 'TALLER' && (
-                <button
-                  type="button"
-                  onClick={() => onAssignToLocation?.(loc)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200/80 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
-                  title={`Asignar un equipo a ${loc.nombre}`}
-                >
-                  <Zap className="w-3 h-3 text-amber-500" />
-                  <span>+ Asignar equipo aquí</span>
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditLocation?.(loc)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-cpvs-blue hover:bg-blue-50 transition-colors cursor-pointer"
+                    title={`Editar ${loc.nombre}`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {loc.tipo_ubicacion !== 'TALLER' && (
+                  <button
+                    type="button"
+                    onClick={() => onAssignToLocation?.(loc)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200/80 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
+                    title={`Asignar un equipo a ${loc.nombre}`}
+                  >
+                    <Zap className="w-3 h-3 text-amber-500" />
+                    <span>+ Asignar equipo aquí</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ))}

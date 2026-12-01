@@ -17,6 +17,7 @@ import { api, getStoredToken } from './services/api';
 import { DashboardSummary, Equipment, Location, AppNotification, AuthUser } from './types';
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
+import { LocationFormModal } from './components/locations/LocationFormModal';
 import { RefreshCw, AlertCircle, Zap, Camera } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -47,6 +48,10 @@ export const App: React.FC = () => {
   // Drawer CRUD Equipos Backoffice (US-19)
   const [isEquipmentDrawerOpen, setIsEquipmentDrawerOpen] = useState<boolean>(false);
   const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null);
+
+  // Modal ABM Ubicaciones Backoffice (US-20)
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState<boolean>(false);
+  const [editingLocation, setEditingLocation] = useState<Location | null>(null);
 
   // Escáner Móvil por Cámara (FAB)
   const [isMobileScannerOpen, setIsMobileScannerOpen] = useState<boolean>(false);
@@ -419,6 +424,15 @@ export const App: React.FC = () => {
               onAssignToLocation={(loc) => {
                 handleOpenLoan(undefined, loc.id_ubicacion);
               }}
+              isAdmin={currentUser?.rol === 'ADMIN'}
+              onOpenCreateLocation={() => {
+                setEditingLocation(null);
+                setIsLocationModalOpen(true);
+              }}
+              onOpenEditLocation={(loc) => {
+                setEditingLocation(loc);
+                setIsLocationModalOpen(true);
+              }}
             />
           </div>
         )}
@@ -505,6 +519,19 @@ export const App: React.FC = () => {
         equipment={editingEquipment}
         onSuccess={(msg) => {
           showToast('success', 'Inventario Actualizado', msg);
+          loadData();
+        }}
+      />
+
+      <LocationFormModal
+        isOpen={isLocationModalOpen}
+        onClose={() => {
+          setIsLocationModalOpen(false);
+          setEditingLocation(null);
+        }}
+        location={editingLocation}
+        onSuccess={(msg) => {
+          showToast('success', 'Sectores Actualizados', msg);
           loadData();
         }}
       />

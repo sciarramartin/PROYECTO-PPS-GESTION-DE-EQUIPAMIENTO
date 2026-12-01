@@ -7,12 +7,22 @@ export class LocationController {
 
   getAll = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { tipo, sucursal_id } = req.query;
+      const { tipo, sucursal_id, incluir_inactivos } = req.query;
       const locations = this.service.getAllLocations({
         tipo: tipo as string | undefined,
         sucursal_id: sucursal_id ? Number(sucursal_id) : undefined,
+        incluir_inactivos: incluir_inactivos === 'true' || incluir_inactivos === '1',
       });
       res.json({ success: true, count: locations.length, data: locations });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getBranches = (_req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const branches = this.service.getBranches();
+      res.json({ success: true, count: branches.length, data: branches });
     } catch (error) {
       next(error);
     }
@@ -26,6 +36,63 @@ export class LocationController {
         throw NotFoundError('Ubicación no encontrada');
       }
       res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  create = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const created = this.service.createLocation(req.body, req.user, req.correlationId);
+      res.status(201).json({
+        success: true,
+        message: `Ubicación "${created.nombre}" creada correctamente.`,
+        data: created,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  update = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const id = Number(req.params.id);
+      const updated = this.service.updateLocation(id, req.body, req.user, req.correlationId);
+      res.json({
+        success: true,
+        message: `Ubicación "${updated.nombre}" actualizada correctamente.`,
+        data: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  toggleStatus = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const id = Number(req.params.id);
+      const activo = Boolean(req.body?.activo);
+      const updated = this.service.toggleLocationStatus(id, activo, req.user, req.correlationId);
+      res.json({
+        success: true,
+        message: updated.activo
+          ? `Ubicación "${updated.nombre}" reactivada.`
+          : `Ubicación "${updated.nombre}" desactivada.`,
+        data: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  hardDelete = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const id = Number(req.params.id);
+      this.service.hardDeleteLocation(id, req.user, req.correlationId);
+      res.json({
+        success: true,
+        message: 'Ubicación eliminada definitivamente.',
+      });
     } catch (error) {
       next(error);
     }

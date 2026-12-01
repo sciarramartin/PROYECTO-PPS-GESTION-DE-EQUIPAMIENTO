@@ -63,6 +63,23 @@ export interface Location {
   activo: boolean;
 }
 
+export interface Branch {
+  id_sucursal: number;
+  nombre: string;
+  direccion: string | null;
+}
+
+export interface CreateLocationDTO {
+  id_sucursal?: number;
+  nombre: string;
+  tipo_ubicacion: TipoUbicacion;
+  sector_piso?: string | null;
+  nro_habitacion_legacy?: number | null;
+  cama_legacy?: string | null;
+}
+
+export interface UpdateLocationDTO extends Partial<CreateLocationDTO> {}
+
 export interface CategorySummary {
   categoria: string;
   nombre_display: string;

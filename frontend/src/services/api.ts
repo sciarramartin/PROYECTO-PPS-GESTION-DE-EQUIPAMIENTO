@@ -9,6 +9,9 @@ import {
   EquipmentMeta,
   CreateEquipmentDTO,
   UpdateEquipmentDTO,
+  Branch,
+  CreateLocationDTO,
+  UpdateLocationDTO,
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
@@ -142,6 +145,38 @@ export const api = {
 
     const json = await apiRequest<{ data: Location[] }>(`/ubicaciones?${params.toString()}`);
     return json.data;
+  },
+
+  async getBranches(): Promise<Branch[]> {
+    const json = await apiRequest<{ data: Branch[] }>('/ubicaciones/sucursales');
+    return json.data;
+  },
+
+  async createLocation(dto: CreateLocationDTO): Promise<{ success: boolean; message: string; data: Location }> {
+    return apiRequest('/ubicaciones', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async updateLocation(id: number, dto: UpdateLocationDTO): Promise<{ success: boolean; message: string; data: Location }> {
+    return apiRequest(`/ubicaciones/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async toggleLocationStatus(id: number, activo: boolean): Promise<{ success: boolean; message: string; data: Location }> {
+    return apiRequest(`/ubicaciones/${id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activo }),
+    });
+  },
+
+  async hardDeleteLocation(id: number): Promise<{ success: boolean; message: string }> {
+    return apiRequest(`/ubicaciones/${id}`, {
+      method: 'DELETE',
+    });
   },
 
   async createLoan(dto: CreateLoanDTO): Promise<{ success: boolean; message: string; data: Movement }> {
