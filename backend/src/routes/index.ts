@@ -4,9 +4,11 @@ import locationRoutes from './locationRoutes';
 import dashboardRoutes from './dashboardRoutes';
 import movementRoutes from './movementRoutes';
 import auditRoutes from './auditRoutes';
+import authRoutes from './authRoutes';
 
 const router = Router();
 
+router.use('/auth', authRoutes);
 router.use('/equipos', equipmentRoutes);
 router.use('/ubicaciones', locationRoutes);
 router.use('/dashboard', dashboardRoutes);

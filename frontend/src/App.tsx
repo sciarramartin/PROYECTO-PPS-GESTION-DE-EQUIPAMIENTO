@@ -13,12 +13,16 @@ import { MobileScannerModal } from './components/scanner/MobileScannerModal';
 import { PushNotificationBanner } from './components/notifications/PushNotificationBanner';
 import { NotificationCenter } from './components/notifications/NotificationCenter';
 import { Toast, ToastMessage } from './components/common/Toast';
-import { api } from './services/api';
-import { DashboardSummary, Equipment, Location, AppNotification } from './types';
+import { api, getStoredToken } from './services/api';
+import { DashboardSummary, Equipment, Location, AppNotification, AuthUser } from './types';
+import { LoginModal } from './components/auth/LoginModal';
 import { RefreshCw, AlertCircle, Zap, Camera } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'equipos' | 'traslados' | 'ubicaciones'>('dashboard');
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
+  const [loginReason, setLoginReason] = useState<string | undefined>(undefined);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -216,7 +220,21 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    if (getStoredToken()) {
+      api.getMe().then(setCurrentUser).catch(() => api.logout());
+    }
   }, []);
+
+  const handleOpenLogin = (reason?: string) => {
+    setLoginReason(reason);
+    setIsLoginModalOpen(true);
+  };
+
+  const handleLogout = () => {
+    api.logout();
+    setCurrentUser(null);
+    showToast('info', 'Sesión Cerrada', 'Operando en modo consulta pública.');
+  };
 
   const handleSearchSubmit = () => {
     if (searchQuery.trim() !== '') {
@@ -271,6 +289,9 @@ export const App: React.FC = () => {
         onSearchSubmit={handleSearchSubmit}
         onOpenNotifications={() => setIsNotificationCenterOpen(true)}
         unreadNotificationsCount={notifications.filter(n => !n.read).length}
+        currentUser={currentUser}
+        onOpenLogin={() => handleOpenLogin()}
+        onLogout={handleLogout}
       />
 
       {/* Contenido Principal */}
@@ -459,6 +480,19 @@ export const App: React.FC = () => {
         equipment={labelEquipment}
         batchEquipment={labelBatchEquipment}
         allEquipment={equipment}
+      />
+
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => {
+          setIsLoginModalOpen(false);
+          setLoginReason(undefined);
+        }}
+        reason={loginReason}
+        onSuccess={(user) => {
+          setCurrentUser(user);
+          showToast('success', `Bienvenido/a ${user.nombre.split(' - ')[0]}`, `Sesión iniciada con rol ${user.rol}.`);
+        }}
       />
 
       {/* Sistema de Notificaciones Reactivas Toast */}

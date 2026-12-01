@@ -122,6 +122,17 @@ export interface CreateLoanDTO {
   horas_retorno_estimado?: number;
 }
 
+export type UserRole = 'ADMIN' | 'SUPERVISOR_GENERAL' | 'SUPERVISOR_AREA' | 'TECNICO';
+
+export interface AuthUser {
+  id_usuarios: number;
+  login_name: string;
+  nombre: string;
+  email: string | null;
+  rol: UserRole;
+  activo: 'S' | 'N';
+}
+
 export interface CreateReturnDTO {
   id_equipo: number;
   desinfeccion_realizada: boolean;

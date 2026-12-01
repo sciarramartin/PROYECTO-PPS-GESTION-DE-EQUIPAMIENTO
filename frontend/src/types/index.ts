@@ -132,6 +132,17 @@ export interface CreateReturnDTO {
 export type NotificationType = 'WARNING' | 'ALERT' | 'INFO' | 'SUCCESS';
 export type NotificationActionType = 'NAVIGATE_TAB' | 'OPEN_RETURN' | 'OPEN_LOAN' | 'VIEW_EQUIPMENT';
 
+export type UserRole = 'ADMIN' | 'SUPERVISOR_GENERAL' | 'SUPERVISOR_AREA' | 'TECNICO';
+
+export interface AuthUser {
+  id_usuarios: number;
+  login_name: string;
+  nombre: string;
+  email: string | null;
+  rol: UserRole;
+  activo: 'S' | 'N';
+}
+
 export interface AppNotification {
   id: string;
   type: NotificationType;

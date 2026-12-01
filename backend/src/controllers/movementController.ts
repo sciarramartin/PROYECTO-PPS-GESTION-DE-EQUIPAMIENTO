@@ -16,7 +16,7 @@ export class MovementController {
       const movement = this.service.registerLoan({
         id_equipo: Number(id_equipo),
         ubicacion_destino_id: Number(ubicacion_destino_id),
-        usuario_id: usuario_id ? Number(usuario_id) : undefined,
+        usuario_id: req.user?.id_usuarios || (usuario_id ? Number(usuario_id) : undefined),
         observaciones: observaciones ? String(observaciones) : undefined,
         horas_retorno_estimado: horas_retorno_estimado ? Number(horas_retorno_estimado) : undefined,
       });
@@ -54,7 +54,7 @@ export class MovementController {
       const movement = this.service.registerReturn({
         id_equipo: Number(id_equipo),
         desinfeccion_realizada: true,
-        usuario_id: usuario_id ? Number(usuario_id) : undefined,
+        usuario_id: req.user?.id_usuarios || (usuario_id ? Number(usuario_id) : undefined),
         observaciones: observaciones ? String(observaciones) : undefined,
       });
 

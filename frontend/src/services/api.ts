@@ -1,91 +1,135 @@
-import { DashboardSummary, Equipment, Location, Movement, CreateLoanDTO, CreateReturnDTO } from '../types';
+import {
+  DashboardSummary,
+  Equipment,
+  Location,
+  Movement,
+  CreateLoanDTO,
+  CreateReturnDTO,
+  AuthUser,
+} from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
+const TOKEN_STORAGE_KEY = 'cpvs_auth_token';
+
+export function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null): void {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  const json = await res.json().catch(() => null);
+
+  if (!res.ok || (json && json.success === false)) {
+    const errMsg = json?.message || json?.detail || `Error HTTP ${res.status}`;
+    throw new Error(errMsg);
+  }
+
+  return json as T;
+}
 
 export const api = {
-  async getDashboardSummary(): Promise<DashboardSummary> {
-    const res = await fetch(`${API_BASE_URL}/dashboard/resumen`);
-    if (!res.ok) throw new Error('Error al obtener métricas del dashboard');
-    const json = await res.json();
+  async login(login_name: string, password: string): Promise<{ token: string; user: AuthUser }> {
+    const json = await apiRequest<{ success: boolean; data: { token: string; user: AuthUser } }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ login_name, password }),
+    });
+    setStoredToken(json.data.token);
     return json.data;
   },
 
-  async getAllEquipment(filters?: { estado?: string; categoria?: string; deposito_id?: number }): Promise<Equipment[]> {
+  async getMe(): Promise<AuthUser> {
+    const json = await apiRequest<{ success: boolean; data: AuthUser }>('/auth/me');
+    return json.data;
+  },
+
+  logout(): void {
+    setStoredToken(null);
+  },
+
+  async getDashboardSummary(): Promise<DashboardSummary> {
+    const json = await apiRequest<{ data: DashboardSummary }>('/dashboard/resumen');
+    return json.data;
+  },
+
+  async getAllEquipment(filters?: { estado?: string; categoria?: string; deposito_id?: number; incluir_baja?: boolean }): Promise<Equipment[]> {
     const params = new URLSearchParams();
     if (filters?.estado) params.append('estado', filters.estado);
     if (filters?.categoria) params.append('categoria', filters.categoria);
     if (filters?.deposito_id) params.append('deposito_id', filters.deposito_id.toString());
+    if (filters?.incluir_baja) params.append('incluir_baja', 'true');
 
-    const res = await fetch(`${API_BASE_URL}/equipos?${params.toString()}`);
-    if (!res.ok) throw new Error('Error al cargar inventario de equipos');
-    const json = await res.json();
+    const json = await apiRequest<{ data: Equipment[] }>(`/equipos?${params.toString()}`);
     return json.data;
   },
 
   async searchEquipment(query: string): Promise<Equipment[]> {
-    const res = await fetch(`${API_BASE_URL}/equipos/buscar?q=${encodeURIComponent(query)}`);
-    if (!res.ok) throw new Error('Error en búsqueda de equipo');
-    const json = await res.json();
+    const json = await apiRequest<{ data: Equipment[] }>(`/equipos/buscar?q=${encodeURIComponent(query)}`);
     return json.data;
   },
 
-  async getAllLocations(filters?: { tipo?: string }): Promise<Location[]> {
+  async getAllLocations(filters?: { tipo?: string; incluir_inactivos?: boolean }): Promise<Location[]> {
     const params = new URLSearchParams();
     if (filters?.tipo) params.append('tipo', filters.tipo);
+    if (filters?.incluir_inactivos) params.append('incluir_inactivos', 'true');
 
-    const res = await fetch(`${API_BASE_URL}/ubicaciones?${params.toString()}`);
-    if (!res.ok) throw new Error('Error al obtener catálogo de ubicaciones');
-    const json = await res.json();
+    const json = await apiRequest<{ data: Location[] }>(`/ubicaciones?${params.toString()}`);
     return json.data;
   },
 
   async createLoan(dto: CreateLoanDTO): Promise<{ success: boolean; message: string; data: Movement }> {
-    const res = await fetch(`${API_BASE_URL}/movimientos/prestamo`, {
+    return apiRequest<{ success: boolean; message: string; data: Movement }>('/movimientos/prestamo', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
     });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      throw new Error(json.message || 'Error al registrar el préstamo del equipo');
-    }
-    return json;
   },
 
   async createReturn(dto: CreateReturnDTO): Promise<{ success: boolean; message: string; data: Movement }> {
-    const res = await fetch(`${API_BASE_URL}/movimientos/retorno`, {
+    return apiRequest<{ success: boolean; message: string; data: Movement }>('/movimientos/retorno', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
     });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      throw new Error(json.message || 'Error al registrar el reingreso con bioseguridad LT8');
-    }
-    return json;
   },
 
   async getActiveMovements(): Promise<Movement[]> {
-    const res = await fetch(`${API_BASE_URL}/movimientos/activos`);
-    if (!res.ok) throw new Error('Error al obtener préstamos activos');
-    const json = await res.json();
+    const json = await apiRequest<{ data: Movement[] }>('/movimientos/activos');
     return json.data;
   },
 
   async getMovementHistory(id_equipo?: number): Promise<Movement[]> {
-    const url = id_equipo 
-      ? `${API_BASE_URL}/movimientos/historial?id_equipo=${id_equipo}`
-      : `${API_BASE_URL}/movimientos/historial`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Error al obtener historial de movimientos');
-    const json = await res.json();
+    const url = id_equipo ? `/movimientos/historial?id_equipo=${id_equipo}` : '/movimientos/historial';
+    const json = await apiRequest<{ data: Movement[] }>(url);
     return json.data;
   },
 
   async getActiveMovementByEquipment(id_equipo: number): Promise<Movement | null> {
-    const res = await fetch(`${API_BASE_URL}/movimientos/equipo/${id_equipo}`);
-    if (!res.ok) throw new Error('Error al consultar estado de préstamo');
-    const json = await res.json();
+    const json = await apiRequest<{ data: Movement | null }>(`/movimientos/equipo/${id_equipo}`);
     return json.data;
-  }
+  },
 };

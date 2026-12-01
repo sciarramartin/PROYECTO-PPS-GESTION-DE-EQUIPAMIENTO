@@ -1,5 +1,6 @@
 import React from 'react';
-import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell } from 'lucide-react';
+import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { AuthUser } from '../../types';
 
 interface NavbarProps {
   activeTab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones';
@@ -9,6 +10,9 @@ interface NavbarProps {
   onSearchSubmit: () => void;
   onOpenNotifications?: () => void;
   unreadNotificationsCount?: number;
+  currentUser?: AuthUser | null;
+  onOpenLogin?: () => void;
+  onLogout?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -18,7 +22,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   setSearchQuery,
   onSearchSubmit,
   onOpenNotifications,
-  unreadNotificationsCount = 0
+  unreadNotificationsCount = 0,
+  currentUser,
+  onOpenLogin,
+  onLogout,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -52,14 +59,47 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            <div className="flex items-center space-x-1.5 bg-white/10 px-2 py-0.5 rounded text-[11px]">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
-              <User className="w-3.5 h-3.5 text-blue-200" />
-              <span className="font-semibold text-white tracking-wide">
-                Alejandra
-              </span>
-              <span className="text-blue-200 text-[10px] hidden sm:inline">(Admin / Guardia 24/7)</span>
-            </div>
+            {currentUser ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded text-[11px] transition-colors cursor-pointer"
+                  title="Cambiar de operador"
+                >
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+                  {currentUser.rol === 'ADMIN' ? (
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
+                  ) : (
+                    <User className="w-3.5 h-3.5 text-blue-200" />
+                  )}
+                  <span className="font-semibold text-white tracking-wide max-w-[140px] truncate">
+                    {currentUser.nombre.split(' - ')[0]}
+                  </span>
+                  <span className="text-blue-200 text-[10px] hidden sm:inline">({currentUser.rol})</span>
+                </button>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="p-1 rounded bg-white/10 hover:bg-rose-500/80 text-blue-100 hover:text-white transition-colors cursor-pointer"
+                    title="Cerrar sesión"
+                  >
+                    <LogOut className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-2.5 py-0.5 rounded text-[11px] font-semibold text-white transition-colors cursor-pointer"
+                title="Iniciar sesión para operar y administrar Backoffice"
+              >
+                <LogIn className="w-3 h-3 text-amber-300" />
+                <span>Iniciar Sesión</span>
+              </button>
+            )}
           </div>
         </div>
 
