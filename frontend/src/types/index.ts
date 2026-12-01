@@ -20,8 +20,33 @@ export interface Equipment {
   es_propio: boolean;
   propietario_tercero?: string | null;
   cuit_tercero?: string | null;
+  motivo_baja?: string | null;
+  fecha_baja?: string | null;
   creado_el: string;
   actualizado_el: string;
+}
+
+export interface EquipmentMeta {
+  articulos: Array<{ articulo: number; nombre: string }>;
+  depositos: Array<{ id_depositos: number; nombre: string; id_ubicacion: number | null }>;
+  terceros: Array<{ propietario_tercero: string; cuit_tercero: string | null }>;
+}
+
+export interface CreateEquipmentDTO {
+  articulo_id: number;
+  numero_serie: string;
+  numero_sticker?: string | null;
+  codigo_qr?: string;
+  estado_operativo?: EstadoOperativo;
+  deposito_propietario_id: number;
+  habilitado_ministerio?: boolean;
+  es_propio?: boolean;
+  propietario_tercero?: string | null;
+  cuit_tercero?: string | null;
+}
+
+export interface UpdateEquipmentDTO extends Partial<CreateEquipmentDTO> {
+  ubicacion_actual_id?: number;
 }
 
 export interface Location {

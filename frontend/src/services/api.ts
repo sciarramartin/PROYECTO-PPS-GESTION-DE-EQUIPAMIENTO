@@ -6,6 +6,9 @@ import {
   CreateLoanDTO,
   CreateReturnDTO,
   AuthUser,
+  EquipmentMeta,
+  CreateEquipmentDTO,
+  UpdateEquipmentDTO,
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
@@ -92,6 +95,44 @@ export const api = {
   async searchEquipment(query: string): Promise<Equipment[]> {
     const json = await apiRequest<{ data: Equipment[] }>(`/equipos/buscar?q=${encodeURIComponent(query)}`);
     return json.data;
+  },
+
+  async getEquipmentMeta(): Promise<EquipmentMeta> {
+    const json = await apiRequest<{ data: EquipmentMeta }>('/equipos/meta');
+    return json.data;
+  },
+
+  async createEquipment(dto: CreateEquipmentDTO): Promise<{ success: boolean; message: string; data: Equipment }> {
+    return apiRequest('/equipos', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async updateEquipment(id: number, dto: UpdateEquipmentDTO): Promise<{ success: boolean; message: string; data: Equipment }> {
+    return apiRequest(`/equipos/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async softDeleteEquipment(id: number, motivo: string): Promise<{ success: boolean; message: string; data: Equipment }> {
+    return apiRequest(`/equipos/${id}/baja`, {
+      method: 'PATCH',
+      body: JSON.stringify({ motivo }),
+    });
+  },
+
+  async restoreEquipment(id: number): Promise<{ success: boolean; message: string; data: Equipment }> {
+    return apiRequest(`/equipos/${id}/reactivar`, {
+      method: 'PATCH',
+    });
+  },
+
+  async hardDeleteEquipment(id: number): Promise<{ success: boolean; message: string }> {
+    return apiRequest(`/equipos/${id}`, {
+      method: 'DELETE',
+    });
   },
 
   async getAllLocations(filters?: { tipo?: string; incluir_inactivos?: boolean }): Promise<Location[]> {

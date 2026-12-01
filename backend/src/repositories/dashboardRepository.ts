@@ -26,6 +26,7 @@ export class DashboardRepository {
         SUM(CASE WHEN e.estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos e
       INNER JOIN articulos a ON e.articulo_id = a.articulo
+      WHERE e.estado_operativo != 'DE_BAJA'
       GROUP BY categoria, nombre_display
       ORDER BY total DESC
     `;
@@ -47,7 +48,7 @@ export class DashboardRepository {
         SUM(CASE WHEN estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
         SUM(CASE WHEN estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos
-      WHERE articulo_id IN (1001, 1002)
+      WHERE articulo_id IN (1001, 1002) AND estado_operativo != 'DE_BAJA'
     `;
     const bombasRaw = db.queryOne<{ total: number; disponibles: number; en_uso: number; en_mantenimiento: number }>(bombasSql);
 
@@ -59,7 +60,7 @@ export class DashboardRepository {
         SUM(CASE WHEN estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
         SUM(CASE WHEN estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos
-      WHERE articulo_id IN (2001, 2002)
+      WHERE articulo_id IN (2001, 2002) AND estado_operativo != 'DE_BAJA'
     `;
     const respRaw = db.queryOne<{ total: number; disponibles: number; en_uso: number; en_mantenimiento: number }>(respSql);
 
@@ -71,6 +72,7 @@ export class DashboardRepository {
         SUM(CASE WHEN estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
         SUM(CASE WHEN estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos
+      WHERE estado_operativo != 'DE_BAJA'
     `;
     const totRaw = db.queryOne<{ total_equipos: number; disponibles: number; en_uso: number; en_mantenimiento: number }>(totSql);
 
@@ -92,7 +94,7 @@ export class DashboardRepository {
         SUM(CASE WHEN e.articulo_id IN (2001, 2002) AND e.estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS respiradores_en_uso,
         SUM(CASE WHEN e.articulo_id IN (2001, 2002) AND e.estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS respiradores_taller
       FROM depositos d
-      LEFT JOIN equipos_biomedicos e ON e.deposito_propietario_id = d.id_depositos
+      LEFT JOIN equipos_biomedicos e ON e.deposito_propietario_id = d.id_depositos AND e.estado_operativo != 'DE_BAJA'
       GROUP BY d.id_depositos, d.nombre
       ORDER BY total_equipos DESC, d.id_depositos ASC
     `;

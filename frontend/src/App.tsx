@@ -16,6 +16,7 @@ import { Toast, ToastMessage } from './components/common/Toast';
 import { api, getStoredToken } from './services/api';
 import { DashboardSummary, Equipment, Location, AppNotification, AuthUser } from './types';
 import { LoginModal } from './components/auth/LoginModal';
+import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { RefreshCw, AlertCircle, Zap, Camera } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -42,6 +43,10 @@ export const App: React.FC = () => {
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
   const [labelBatchEquipment, setLabelBatchEquipment] = useState<Equipment[]>([]);
+
+  // Drawer CRUD Equipos Backoffice (US-19)
+  const [isEquipmentDrawerOpen, setIsEquipmentDrawerOpen] = useState<boolean>(false);
+  const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null);
 
   // Escáner Móvil por Cámara (FAB)
   const [isMobileScannerOpen, setIsMobileScannerOpen] = useState<boolean>(false);
@@ -378,6 +383,15 @@ export const App: React.FC = () => {
               onOpenLoanModal={handleOpenLoan}
               onOpenReturnModal={handleOpenReturn}
               onOpenLabelModal={handleOpenLabel}
+              isAdmin={currentUser?.rol === 'ADMIN'}
+              onOpenCreateEquipment={() => {
+                setEditingEquipment(null);
+                setIsEquipmentDrawerOpen(true);
+              }}
+              onOpenEditEquipment={(eq) => {
+                setEditingEquipment(eq);
+                setIsEquipmentDrawerOpen(true);
+              }}
             />
           </div>
         )}
@@ -480,6 +494,19 @@ export const App: React.FC = () => {
         equipment={labelEquipment}
         batchEquipment={labelBatchEquipment}
         allEquipment={equipment}
+      />
+
+      <EquipmentFormDrawer
+        isOpen={isEquipmentDrawerOpen}
+        onClose={() => {
+          setIsEquipmentDrawerOpen(false);
+          setEditingEquipment(null);
+        }}
+        equipment={editingEquipment}
+        onSuccess={(msg) => {
+          showToast('success', 'Inventario Actualizado', msg);
+          loadData();
+        }}
       />
 
       <LoginModal

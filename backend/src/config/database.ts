@@ -28,6 +28,17 @@ export function ensureAuditSchema(database: DatabaseSync): void {
       creado_el TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  const eqCols = database.prepare("PRAGMA table_info('equipos_biomedicos')").all() as Array<{ name: string }>;
+  const eqColNames = new Set(eqCols.map((c) => c.name));
+  if (eqCols.length > 0) {
+    if (!eqColNames.has('motivo_baja')) {
+      database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN motivo_baja TEXT;');
+    }
+    if (!eqColNames.has('fecha_baja')) {
+      database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN fecha_baja TEXT;');
+    }
+  }
 }
 
 export class SqliteDatabase implements IDatabase {

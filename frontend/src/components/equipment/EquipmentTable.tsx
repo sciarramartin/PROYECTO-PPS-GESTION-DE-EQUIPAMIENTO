@@ -15,7 +15,9 @@ import {
   Sparkles,
   Filter,
   CheckCircle2,
-  CheckCircle
+  CheckCircle,
+  Plus,
+  Pencil
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
 
@@ -35,6 +37,9 @@ interface EquipmentTableProps {
   onOpenLoanModal?: (eq?: Equipment) => void;
   onOpenReturnModal?: (eq: Equipment) => void;
   onOpenLabelModal?: (eq?: Equipment, batch?: Equipment[]) => void;
+  isAdmin?: boolean;
+  onOpenCreateEquipment?: () => void;
+  onOpenEditEquipment?: (eq: Equipment) => void;
 }
 
 export const EquipmentTable: React.FC<EquipmentTableProps> = ({
@@ -46,7 +51,10 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   onSelectEquipment,
   onOpenLoanModal,
   onOpenReturnModal,
-  onOpenLabelModal
+  onOpenLabelModal,
+  isAdmin = false,
+  onOpenCreateEquipment,
+  onOpenEditEquipment,
 }) => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedService, setSelectedService] = useState<string>('ALL');
@@ -172,7 +180,18 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
           </div>
 
           {/* Botones de Acción Global Rápida */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isAdmin && (
+              <button
+                onClick={() => onOpenCreateEquipment?.()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 border border-blue-200 hover:bg-cpvs-blue hover:text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
+                title="Registrar nuevo equipo en inventario"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Nuevo Equipo</span>
+              </button>
+            )}
+
             <button
               onClick={() => onOpenLabelModal?.(undefined, filteredEquipment)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200/90 hover:bg-slate-50 hover:text-cpvs-blue shadow-2xs transition-all active:scale-95 cursor-pointer"
@@ -474,6 +493,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 >
                   <Tag className="w-3.5 h-3.5" />
                 </button>
+                {isAdmin && (
+                  <button
+                    onClick={() => onOpenEditEquipment?.(item)}
+                    className="p-1.5 text-slate-400 hover:text-cpvs-blue hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                    title="Editar ficha / Baja patrimonial"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -517,7 +545,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   </td>
 
                   <td className="py-3 px-4 font-semibold text-slate-900 group-hover:text-cpvs-blue transition-colors">
-                    {item.nombre_articulo}
+                    <span>{item.nombre_articulo}</span>
+                    {!item.es_propio && (
+                      <span
+                        className="ml-2 inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200/80"
+                        title={item.propietario_tercero ? `Tercero: ${item.propietario_tercero}` : 'Equipo de Tercero'}
+                      >
+                        Tercero{item.propietario_tercero ? `: ${item.propietario_tercero}` : ''}
+                      </span>
+                    )}
                   </td>
 
                   <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
@@ -570,15 +606,26 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     )}
                   </td>
 
-                  {/* Icono de Etiqueta y QR */}
-                  <td className="py-3 px-4 text-center">
-                    <button
-                      onClick={() => onOpenLabelModal?.(item)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                      title="Ver / Imprimir etiqueta física autoadhesiva"
-                    >
-                      <Tag className="w-4 h-4" />
-                    </button>
+                  {/* Icono de Etiqueta y QR + Edición Admin */}
+                  <td className="py-3 px-4 text-center whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        onClick={() => onOpenLabelModal?.(item)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                        title="Ver / Imprimir etiqueta física autoadhesiva"
+                      >
+                        <Tag className="w-4 h-4" />
+                      </button>
+                      {isAdmin && (
+                        <button
+                          onClick={() => onOpenEditEquipment?.(item)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-cpvs-blue hover:bg-blue-50 transition-colors cursor-pointer"
+                          title="Editar ficha técnica / Baja patrimonial"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))

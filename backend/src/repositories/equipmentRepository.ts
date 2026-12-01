@@ -1,5 +1,6 @@
 import { db } from '../config/database';
-import { Equipment } from '../models/types';
+import { CreateEquipmentDTO, Equipment, UpdateEquipmentDTO } from '../models/types';
+import { ConflictError, NotFoundError } from '../errors/AppError';
 
 export class EquipmentRepository {
   private baseSelect = `
@@ -8,8 +9,8 @@ export class EquipmentRepository {
       e.articulo_id,
       a.nombre AS nombre_articulo,
       CASE 
-        WHEN e.articulo_id IN (1001, 1002) THEN 'BOMBA_INFUSION'
-        WHEN e.articulo_id IN (2001, 2002) THEN 'RESPIRADOR'
+        WHEN e.articulo_id IN (1001, 1002) OR a.nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION'
+        WHEN e.articulo_id IN (2001, 2002) OR a.nombre LIKE '%Respirador%' THEN 'RESPIRADOR'
         ELSE 'OTRO'
       END AS categoria,
       e.numero_serie,
@@ -26,6 +27,8 @@ export class EquipmentRepository {
       e.es_propio = 1 AS es_propio,
       e.propietario_tercero,
       e.cuit_tercero,
+      e.motivo_baja,
+      e.fecha_baja,
       e.creado_el,
       e.actualizado_el
     FROM equipos_biomedicos e
@@ -34,7 +37,7 @@ export class EquipmentRepository {
     INNER JOIN ubicaciones u ON e.ubicacion_actual_id = u.id_ubicacion
   `;
 
-  findAll(filters?: { estado?: string; categoria?: string; deposito_id?: number }): Equipment[] {
+  findAll(filters?: { estado?: string; categoria?: string; deposito_id?: number; incluir_baja?: boolean }): Equipment[] {
     let sql = this.baseSelect;
     const conditions: string[] = [];
     const params: any[] = [];
@@ -42,6 +45,8 @@ export class EquipmentRepository {
     if (filters?.estado) {
       conditions.push('e.estado_operativo = ?');
       params.push(filters.estado);
+    } else if (!filters?.incluir_baja) {
+      conditions.push("e.estado_operativo != 'DE_BAJA'");
     }
 
     if (filters?.categoria && filters.categoria !== 'ALL') {
@@ -54,7 +59,7 @@ export class EquipmentRepository {
       } else if (filters.categoria === 'DESFIBRILADOR') {
         conditions.push("a.nombre LIKE '%Desfibrilador%'");
       } else {
-        conditions.push("e.articulo_id = ?");
+        conditions.push('e.articulo_id = ?');
         params.push(filters.categoria);
       }
     }
@@ -82,11 +87,288 @@ export class EquipmentRepository {
     const cleanTerm = term.trim();
     const sql = `
       ${this.baseSelect}
-      WHERE e.numero_sticker = ?
+      WHERE (e.numero_sticker = ?
          OR e.numero_serie LIKE ?
-         OR e.codigo_qr = ?
+         OR e.codigo_qr = ?)
+        AND e.estado_operativo != 'DE_BAJA'
       ORDER BY e.numero_sticker ASC
     `;
     return db.query<Equipment>(sql, [cleanTerm, `%${cleanTerm}%`, cleanTerm]);
+  }
+
+  getMeta(): {
+    articulos: Array<{ articulo: number; nombre: string }>;
+    depositos: Array<{ id_depositos: number; nombre: string; id_ubicacion: number | null }>;
+    terceros: Array<{ propietario_tercero: string; cuit_tercero: string | null }>;
+  } {
+    const articulos = db.query<{ articulo: number; nombre: string }>(
+      'SELECT articulo, nombre FROM articulos WHERE baja IS NULL ORDER BY nombre ASC'
+    );
+    const depositos = db.query<{ id_depositos: number; nombre: string; id_ubicacion: number | null }>(
+      `SELECT d.id_depositos, d.nombre, u.id_ubicacion
+       FROM depositos d
+       LEFT JOIN ubicaciones u ON u.id_deposito_legacy = d.id_depositos AND u.activo = 1
+       ORDER BY d.id_depositos ASC`
+    );
+    const terceros = db.query<{ propietario_tercero: string; cuit_tercero: string | null }>(
+      `SELECT DISTINCT propietario_tercero, cuit_tercero
+       FROM equipos_biomedicos
+       WHERE es_propio = 0 AND propietario_tercero IS NOT NULL AND TRIM(propietario_tercero) != ''
+       ORDER BY propietario_tercero ASC`
+    );
+    return { articulos, depositos, terceros };
+  }
+
+  private resolveUbicacionInicial(depositoId: number, explicitUbicacionId?: number): number {
+    if (explicitUbicacionId) {
+      const ub = db.queryOne<{ id_ubicacion: number }>(
+        'SELECT id_ubicacion FROM ubicaciones WHERE id_ubicacion = ? AND activo = 1',
+        [explicitUbicacionId]
+      );
+      if (!ub) {
+        throw NotFoundError(`Ubicación ${explicitUbicacionId} no encontrada o inactiva.`);
+      }
+      return ub.id_ubicacion;
+    }
+
+    const mapped = db.queryOne<{ id_ubicacion: number }>(
+      'SELECT id_ubicacion FROM ubicaciones WHERE id_deposito_legacy = ? AND activo = 1 LIMIT 1',
+      [depositoId]
+    );
+    if (mapped) return mapped.id_ubicacion;
+
+    const fallback = db.queryOne<{ id_ubicacion: number }>(
+      'SELECT id_ubicacion FROM ubicaciones WHERE activo = 1 ORDER BY id_ubicacion ASC LIMIT 1'
+    );
+    if (!fallback) {
+      throw NotFoundError('No hay ubicaciones activas registradas para asignar al equipo.');
+    }
+    return fallback.id_ubicacion;
+  }
+
+  create(dto: CreateEquipmentDTO): Equipment {
+    const cleanSerial = dto.numero_serie.trim();
+    const cleanSticker = dto.numero_sticker ? dto.numero_sticker.trim() : null;
+    const cleanQr =
+      dto.codigo_qr && dto.codigo_qr.trim() !== ''
+        ? dto.codigo_qr.trim()
+        : `QR-${cleanSerial.replace(/[^A-Za-z0-9-]/g, '').toUpperCase()}-CPVS`;
+
+    const existingSerial = db.queryOne<{ id_equipo: number }>(
+      'SELECT id_equipo FROM equipos_biomedicos WHERE LOWER(numero_serie) = LOWER(?)',
+      [cleanSerial]
+    );
+    if (existingSerial) {
+      throw ConflictError(`Ya existe un equipo registrado con el N° de Serie "${cleanSerial}".`, {
+        field: 'numero_serie',
+      });
+    }
+
+    const existingQr = db.queryOne<{ id_equipo: number }>(
+      'SELECT id_equipo FROM equipos_biomedicos WHERE LOWER(codigo_qr) = LOWER(?)',
+      [cleanQr]
+    );
+    if (existingQr) {
+      throw ConflictError(`Ya existe un equipo registrado con el código QR "${cleanQr}".`, {
+        field: 'codigo_qr',
+      });
+    }
+
+    const art = db.queryOne<{ articulo: number }>('SELECT articulo FROM articulos WHERE articulo = ?', [
+      dto.articulo_id,
+    ]);
+    if (!art) throw NotFoundError(`Artículo/Modelo ${dto.articulo_id} no encontrado.`);
+
+    const dep = db.queryOne<{ id_depositos: number }>('SELECT id_depositos FROM depositos WHERE id_depositos = ?', [
+      dto.deposito_propietario_id,
+    ]);
+    if (!dep) throw NotFoundError(`Servicio propietario ${dto.deposito_propietario_id} no encontrado.`);
+
+    const ubicacionId = this.resolveUbicacionInicial(dto.deposito_propietario_id, dto.ubicacion_actual_id);
+    const esPropio = dto.es_propio === false ? 0 : 1;
+
+    const res = db.execute(
+      `INSERT INTO equipos_biomedicos (
+        articulo_id, numero_serie, numero_sticker, codigo_qr,
+        estado_operativo, deposito_propietario_id, ubicacion_actual_id,
+        habilitado_ministerio, es_propio, propietario_tercero, cuit_tercero
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        dto.articulo_id,
+        cleanSerial,
+        cleanSticker,
+        cleanQr,
+        dto.estado_operativo || 'DISPONIBLE',
+        dto.deposito_propietario_id,
+        ubicacionId,
+        dto.habilitado_ministerio === false ? 0 : 1,
+        esPropio,
+        esPropio === 0 ? dto.propietario_tercero || null : null,
+        esPropio === 0 ? dto.cuit_tercero || null : null,
+      ]
+    );
+
+    return this.findById(Number(res.lastInsertRowid))!;
+  }
+
+  update(id: number, dto: UpdateEquipmentDTO): Equipment {
+    const current = this.findById(id);
+    if (!current) {
+      throw NotFoundError(`Equipo con ID ${id} no encontrado.`);
+    }
+
+    const nextSerial = dto.numero_serie !== undefined ? dto.numero_serie.trim() : current.numero_serie;
+    const nextQr = dto.codigo_qr !== undefined ? dto.codigo_qr.trim() : current.codigo_qr;
+
+    if (nextSerial.toLowerCase() !== current.numero_serie.toLowerCase()) {
+      const dup = db.queryOne<{ id_equipo: number }>(
+        'SELECT id_equipo FROM equipos_biomedicos WHERE LOWER(numero_serie) = LOWER(?) AND id_equipo != ?',
+        [nextSerial, id]
+      );
+      if (dup) {
+        throw ConflictError(`El N° de Serie "${nextSerial}" ya pertenece a otro equipo.`, { field: 'numero_serie' });
+      }
+    }
+
+    if (nextQr.toLowerCase() !== current.codigo_qr.toLowerCase()) {
+      const dupQr = db.queryOne<{ id_equipo: number }>(
+        'SELECT id_equipo FROM equipos_biomedicos WHERE LOWER(codigo_qr) = LOWER(?) AND id_equipo != ?',
+        [nextQr, id]
+      );
+      if (dupQr) {
+        throw ConflictError(`El código QR "${nextQr}" ya pertenece a otro equipo.`, { field: 'codigo_qr' });
+      }
+    }
+
+    const nextEsPropio = dto.es_propio !== undefined ? (dto.es_propio ? 1 : 0) : current.es_propio ? 1 : 0;
+
+    db.execute(
+      `UPDATE equipos_biomedicos
+       SET articulo_id = ?,
+           numero_serie = ?,
+           numero_sticker = ?,
+           codigo_qr = ?,
+           estado_operativo = ?,
+           deposito_propietario_id = ?,
+           ubicacion_actual_id = ?,
+           habilitado_ministerio = ?,
+           es_propio = ?,
+           propietario_tercero = ?,
+           cuit_tercero = ?,
+           actualizado_el = datetime('now')
+       WHERE id_equipo = ?`,
+      [
+        dto.articulo_id ?? current.articulo_id,
+        nextSerial,
+        dto.numero_sticker !== undefined ? (dto.numero_sticker ? dto.numero_sticker.trim() : null) : current.numero_sticker,
+        nextQr,
+        dto.estado_operativo ?? current.estado_operativo,
+        dto.deposito_propietario_id ?? current.deposito_propietario_id,
+        dto.ubicacion_actual_id ?? current.ubicacion_actual_id,
+        dto.habilitado_ministerio !== undefined
+          ? dto.habilitado_ministerio
+            ? 1
+            : 0
+          : current.habilitado_ministerio
+            ? 1
+            : 0,
+        nextEsPropio,
+        nextEsPropio === 0
+          ? dto.propietario_tercero !== undefined
+            ? dto.propietario_tercero
+            : current.propietario_tercero || null
+          : null,
+        nextEsPropio === 0
+          ? dto.cuit_tercero !== undefined
+            ? dto.cuit_tercero
+            : current.cuit_tercero || null
+          : null,
+        id,
+      ]
+    );
+
+    return this.findById(id)!;
+  }
+
+  softDelete(id: number, motivo: string): Equipment {
+    const current = this.findById(id);
+    if (!current) {
+      throw NotFoundError(`Equipo con ID ${id} no encontrado.`);
+    }
+    if (current.estado_operativo === 'EN_USO') {
+      throw ConflictError(
+        'No se puede dar de baja un equipo que está EN_USO con paciente. Registre primero el reingreso con LT8.'
+      );
+    }
+
+    db.execute(
+      `UPDATE equipos_biomedicos
+       SET estado_operativo = 'DE_BAJA',
+           motivo_baja = ?,
+           fecha_baja = datetime('now'),
+           actualizado_el = datetime('now')
+       WHERE id_equipo = ?`,
+      [motivo.trim(), id]
+    );
+
+    return this.findById(id)!;
+  }
+
+  restore(id: number): Equipment {
+    const current = this.findById(id);
+    if (!current) {
+      throw NotFoundError(`Equipo con ID ${id} no encontrado.`);
+    }
+    if (current.estado_operativo !== 'DE_BAJA') {
+      throw ConflictError('Solo se pueden reactivar equipos en estado DE_BAJA.');
+    }
+
+    const baseUbicacion = this.resolveUbicacionInicial(current.deposito_propietario_id);
+    db.execute(
+      `UPDATE equipos_biomedicos
+       SET estado_operativo = 'DISPONIBLE',
+           ubicacion_actual_id = ?,
+           motivo_baja = NULL,
+           fecha_baja = NULL,
+           actualizado_el = datetime('now')
+       WHERE id_equipo = ?`,
+      [baseUbicacion, id]
+    );
+
+    return this.findById(id)!;
+  }
+
+  getHistoryCounts(id: number): { movements: number; maintenances: number } {
+    const mov = db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM movimientos_equipos WHERE id_equipo = ?', [
+      id,
+    ]);
+    const maint = db.queryOne<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM mantenimientos_equipos WHERE id_equipo = ?',
+      [id]
+    );
+    return {
+      movements: Number(mov?.cnt || 0),
+      maintenances: Number(maint?.cnt || 0),
+    };
+  }
+
+  hardDelete(id: number): void {
+    const current = this.findById(id);
+    if (!current) {
+      throw NotFoundError(`Equipo con ID ${id} no encontrado.`);
+    }
+    if (current.estado_operativo === 'EN_USO') {
+      throw ConflictError('No se puede eliminar un equipo actualmente EN_USO.');
+    }
+    const counts = this.getHistoryCounts(id);
+    if (counts.movements > 0 || counts.maintenances > 0) {
+      throw ConflictError(
+        'Por trazabilidad ministerial (Regulación Sanitaria), no es posible eliminar físicamente un equipo con historial de movimientos o mantenimiento. Utilice la Baja Patrimonial (DE_BAJA).',
+        counts,
+        'HISTORY_EXISTS'
+      );
+    }
+
+    db.execute('DELETE FROM equipos_biomedicos WHERE id_equipo = ?', [id]);
   }
 }
