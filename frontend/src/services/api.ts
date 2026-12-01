@@ -15,6 +15,9 @@ import {
   Article,
   CreateArticleDTO,
   UpdateArticleDTO,
+  CreateUserDTO,
+  UpdateUserDTO,
+  AuditEntry,
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
@@ -213,6 +216,41 @@ export const api = {
     return apiRequest(`/articulos/${id}`, {
       method: 'DELETE',
     });
+  },
+
+  async getUsers(): Promise<AuthUser[]> {
+    const json = await apiRequest<{ data: AuthUser[] }>('/usuarios');
+    return json.data;
+  },
+
+  async createUser(dto: CreateUserDTO): Promise<{ success: boolean; message: string; data: AuthUser }> {
+    return apiRequest('/usuarios', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async updateUser(id: number, dto: UpdateUserDTO): Promise<{ success: boolean; message: string; data: AuthUser }> {
+    return apiRequest(`/usuarios/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async toggleUserStatus(id: number, activo: boolean): Promise<{ success: boolean; message: string; data: AuthUser }> {
+    return apiRequest(`/usuarios/${id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activo }),
+    });
+  },
+
+  async getAuditLogs(filters?: { entidad?: string; accion?: string; limit?: number }): Promise<AuditEntry[]> {
+    const params = new URLSearchParams();
+    if (filters?.entidad) params.append('entidad', filters.entidad);
+    if (filters?.accion) params.append('accion', filters.accion);
+    if (filters?.limit) params.append('limit', filters.limit.toString());
+    const json = await apiRequest<{ data: AuditEntry[] }>(`/auditoria?${params.toString()}`);
+    return json.data;
   },
 
   async createLoan(dto: CreateLoanDTO): Promise<{ success: boolean; message: string; data: Movement }> {

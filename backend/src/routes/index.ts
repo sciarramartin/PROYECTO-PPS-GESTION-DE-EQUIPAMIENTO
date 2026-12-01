@@ -6,12 +6,14 @@ import movementRoutes from './movementRoutes';
 import auditRoutes from './auditRoutes';
 import authRoutes from './authRoutes';
 import articleRoutes from './articleRoutes';
+import userRoutes from './userRoutes';
 
 const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/equipos', equipmentRoutes);
 router.use('/articulos', articleRoutes);
+router.use('/usuarios', userRoutes);
 router.use('/ubicaciones', locationRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/movimientos', movementRoutes);

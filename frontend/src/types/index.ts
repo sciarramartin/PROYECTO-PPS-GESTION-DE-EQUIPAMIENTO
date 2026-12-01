@@ -205,6 +205,35 @@ export interface AuthUser {
   activo: 'S' | 'N';
 }
 
+export interface CreateUserDTO {
+  login_name: string;
+  password: string;
+  nombre: string;
+  email?: string | null;
+  rol: UserRole;
+}
+
+export interface UpdateUserDTO {
+  nombre?: string;
+  email?: string | null;
+  rol?: UserRole;
+  password?: string;
+}
+
+export interface AuditEntry {
+  id_auditoria: number;
+  entidad: string;
+  entidad_id: number | null;
+  accion: string;
+  usuario_id: number | null;
+  usuario_nombre: string | null;
+  datos_anteriores: any;
+  datos_nuevos: any;
+  motivo: string | null;
+  correlation_id: string | null;
+  creado_el: string;
+}
+
 export interface AppNotification {
   id: string;
   type: NotificationType;
