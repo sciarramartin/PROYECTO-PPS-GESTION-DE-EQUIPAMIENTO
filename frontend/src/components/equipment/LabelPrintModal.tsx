@@ -27,63 +27,47 @@ const SquareMinimalLabel: React.FC<{
     .replace('Bomba de Infusión Volumétrica ', 'Bomba ')
     .replace('Respirador Volumétrico ', 'Resp. ');
 
-  const shortService = item.nombre_servicio_propietario
-    .replace('Terapia Pediátrica (UTIP)', 'UTIP')
-    .replace('Neonatología (UTIN)', 'Neonatología')
-    .replace('Guardia Central y Shockroom', 'Guardia')
-    .replace('Taller / Mantenimiento', 'Taller');
-
   return (
     <div
-      className={`cpvs-square-label bg-white text-black aspect-square flex flex-col justify-between p-3 box-border select-none ${
+      className={`cpvs-square-label bg-white text-black aspect-square flex flex-col justify-between p-2.5 sm:p-3 box-border select-none ${
         cutGuides
           ? 'border border-dashed border-slate-500 print:border-black'
           : 'border-2 border-black'
       } rounded-lg print:rounded-none ${isPrint ? 'cpvs-square-label-print' : 'shadow-xs'}`}
     >
-      {/* Cabecera clara y legible */}
-      <div className="flex items-center justify-between gap-1.5 border-b border-black pb-1.5 cpvs-lbl-header">
-        <span className="text-[11px] font-black tracking-wider uppercase text-black shrink-0">
-          CPVS
-        </span>
-        <span className="text-[11px] font-extrabold text-black truncate text-right">
-          {shortService}
+      {/* Cabecera: CPVS + N° visible grande (sin ubicación fija porque el equipo rota) */}
+      <div className="flex items-center justify-between gap-2 border-b-2 border-black pb-1 cpvs-lbl-header">
+        <div className="leading-tight min-w-0">
+          <span className="text-xs font-black tracking-wider uppercase text-black block cpvs-lbl-brand">
+            CPVS
+          </span>
+          <span className="text-[10px] font-bold text-slate-700 truncate block cpvs-lbl-model">
+            {shortModel}
+          </span>
+        </div>
+        <span className="px-2 py-0.5 rounded bg-black text-white font-mono font-black text-xl sm:text-2xl leading-none tracking-tight shrink-0 cpvs-lbl-code">
+          {formatEquipmentCode(item.numero_sticker)}
         </span>
       </div>
 
-      {/* Centro aprovechando todo el ancho: Código gigante + QR grande */}
-      <div className="flex-1 grid grid-cols-2 items-center gap-2 py-1.5 min-h-0">
-        <div className="flex flex-col items-center justify-center text-center min-w-0">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-600 cpvs-lbl-micro">
-            EQUIPO
-          </span>
-          <div className="font-mono font-black text-3xl sm:text-[34px] leading-none tracking-tight text-black my-0.5 cpvs-lbl-code break-all">
-            {formatEquipmentCode(item.numero_sticker)}
+      {/* Centro absoluto: QR grande y nítido */}
+      <div className="flex-1 flex items-center justify-center py-1 min-h-0">
+        {item.qrDataUrl ? (
+          <img
+            src={item.qrDataUrl}
+            alt={`QR ${item.codigo_qr}`}
+            className="w-28 h-28 sm:w-32 sm:h-32 cpvs-qr-img object-contain"
+          />
+        ) : (
+          <div className="w-28 h-28 bg-slate-100 flex items-center justify-center text-xs text-slate-400">
+            QR
           </div>
-          <span className="text-[8.5px] font-bold uppercase tracking-wide text-slate-600 cpvs-lbl-micro">
-            Escanear QR
-          </span>
-        </div>
-
-        <div className="flex items-center justify-center bg-white">
-          {item.qrDataUrl ? (
-            <img
-              src={item.qrDataUrl}
-              alt={`QR ${item.codigo_qr}`}
-              className="w-full max-w-[96px] aspect-square cpvs-qr-img object-contain"
-            />
-          ) : (
-            <div className="w-20 h-20 bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-              QR
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      {/* Pie grande y nítido: Modelo + Serie */}
-      <div className="border-t border-black pt-1.5 text-center leading-snug cpvs-lbl-footer">
-        <p className="text-[11px] font-extrabold text-black truncate cpvs-lbl-model">{shortModel}</p>
-        <p className="text-[10px] font-mono font-bold text-slate-800 truncate cpvs-lbl-sn">
+      {/* Pie protagonista: Número de Serie grande y claro */}
+      <div className="border-t-2 border-black pt-1 text-center cpvs-lbl-footer">
+        <p className="text-xs sm:text-sm font-mono font-black tracking-tight text-black truncate cpvs-lbl-sn">
           SN: {item.numero_serie}
         </p>
       </div>
@@ -265,32 +249,36 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
             border: ${cutGuides ? '0.6pt dashed #64748b' : '1pt solid #000000'} !important;
           }
           .cpvs-square-label-print .cpvs-qr-img {
-            width: ${labelSize === 'standard' ? '22mm' : '17mm'} !important;
-            height: ${labelSize === 'standard' ? '22mm' : '17mm'} !important;
+            width: ${labelSize === 'standard' ? '26mm' : '20mm'} !important;
+            height: ${labelSize === 'standard' ? '26mm' : '20mm'} !important;
             max-width: none !important;
           }
           .cpvs-square-label-print .cpvs-lbl-header {
-            font-size: ${labelSize === 'standard' ? '7.5pt' : '6pt'} !important;
             padding-bottom: 1mm !important;
+            border-bottom: 1pt solid #000000 !important;
           }
-          .cpvs-square-label-print .cpvs-lbl-header span {
-            font-size: ${labelSize === 'standard' ? '7.5pt' : '6pt'} !important;
+          .cpvs-square-label-print .cpvs-lbl-brand {
+            font-size: ${labelSize === 'standard' ? '8.5pt' : '7pt'} !important;
+          }
+          .cpvs-square-label-print .cpvs-lbl-model {
+            font-size: ${labelSize === 'standard' ? '7pt' : '5.5pt'} !important;
           }
           .cpvs-square-label-print .cpvs-lbl-code {
-            font-size: ${labelSize === 'standard' ? '20pt' : '15pt'} !important;
-            line-height: 1 !important;
-          }
-          .cpvs-square-label-print .cpvs-lbl-micro {
-            font-size: ${labelSize === 'standard' ? '5.5pt' : '4.5pt'} !important;
+            font-size: ${labelSize === 'standard' ? '14pt' : '11pt'} !important;
+            padding: 0.8mm 1.6mm !important;
+            background: #000000 !important;
+            color: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .cpvs-square-label-print .cpvs-lbl-footer {
             padding-top: 1mm !important;
-          }
-          .cpvs-square-label-print .cpvs-lbl-model {
-            font-size: ${labelSize === 'standard' ? '7.5pt' : '6pt'} !important;
+            border-top: 1pt solid #000000 !important;
           }
           .cpvs-square-label-print .cpvs-lbl-sn {
-            font-size: ${labelSize === 'standard' ? '7pt' : '5.5pt'} !important;
+            font-size: ${labelSize === 'standard' ? '9.5pt' : '7.5pt'} !important;
+            font-weight: 900 !important;
+            color: #000000 !important;
           }
         }
       `}</style>
