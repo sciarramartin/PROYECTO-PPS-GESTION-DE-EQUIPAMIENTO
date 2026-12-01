@@ -37,14 +37,15 @@
 | **US-22** | Gestión de Usuarios, Roles y Bloqueo de Cuentas | Alta (P2) | 3 SP | **MVP 4** | ✅ **Completada** | [#22](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/22) |
 | **US-23** | Hub de Backoffice Unificado, Papelera Lógica y Auditoría Visual | Alta (P2) | 5 SP | **MVP 4** | ✅ **Completada** | [#23](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/23) |
 | **US-24** | Contrato OpenAPI (/docs), Tests de Integración y Vercel Readiness | Media (P3) | 3 SP | **MVP 4** | ✅ **Completada** | [#24](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/24) |
-| **TOTAL** | **24 Historias de Usuario Refinadas** | — | **91 SP** | **4 Sprints** | **91 SP Listos (100%)** | **24 Cerradas / 0 Abiertas** |
+| **US-25** | ABM Dinámico de Tipos de Equipos y Sedes + Ergonomía Táctil Mobile/APK | Alta (P2) | 5 SP | **MVP 4** | ✅ **Completada** | [#25](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/25) |
+| **TOTAL** | **25 Historias de Usuario Refinadas** | — | **96 SP** | **4 Sprints** | **96 SP Listos (100%)** | **25 Cerradas / 0 Abiertas** |
 
 * **Distribución de Carga por Iteración:**
   * **MVP 1 (Semanas 1 a 3):** 28 Story Points (Núcleo Operativo y Trazabilidad Base) - ✅ **100% Completado**.
   * **MVP 2 (Semanas 4 a 6):** 19 Story Points (Blindaje de Taller y Control Anti-Fuga) - ✅ **100% Completado**.
   * **MVP 3 (Semanas 7 a 9):** 14 Story Points (Auditoría Ministerial, Alertas y Despliegue Piloto) - ✅ **100% Completado**.
-  * **MVP 4 (Backoffice, Seguridad y Calidad):** 30 Story Points (CRUD integral, JWT/RBAC, Auditoría, OpenAPI, Tests y Vercel) - ✅ **100% Completado**.
-  * **Total Consolidado:** 91 Story Points (24 de 24 User Stories cerradas).
+  * **MVP 4 (Backoffice, Seguridad y Calidad):** 35 Story Points (CRUD integral, Tipos/Sedes dinámicos, JWT/RBAC, Auditoría, OpenAPI, Tests, Vercel y Ergonomía APK) - ✅ **100% Completado**.
+  * **Total Consolidado:** 96 Story Points (25 de 25 User Stories cerradas).
 
 ---
 
@@ -406,3 +407,15 @@ FASE 4: MVP 4 - BACKOFFICE INTEGRAL, SEGURIDAD Y CALIDAD OPERATIVA
   1. Swagger UI en `/docs` con OpenAPI 3.1.
   2. Suite automatizada de tests de integración en backend sobre SQLite aislada.
   3. Configuración lista para Vercel (`frontend/vercel.json`, `CORS_ORIGIN`, `.env.example`) y ADRs en `docs/adr/` (descartando Docker Compose para iteración ágil).
+
+---
+
+### US-25: ABM Dinámico de Tipos de Equipos y Sedes + Ergonomía Táctil Global (Mobile / APK)
+* **Prioridad:** Alta (P2)  
+* **Estimación:** 5 Story Points  
+* **MVP Objetivo:** MVP 4  
+* **Criterios de Aceptación:**
+  1. Tabla `tipos_equipo` y endpoints `/api/tipos-equipo` (Alta, Edición, Baja lógica, Borrado seguro).
+  2. ABM de Sedes (`sucursales`) en `/api/ubicaciones/sucursales`.
+  3. Tablero, Inventario y Modelos leen dinámicamente tipos y nombres desde BD.
+  4. Ergonomía táctil Android/APK global (`viewport-fit=cover`, safe-bottom, tarjetas en Historial de Devoluciones y botones >= 40-50px).

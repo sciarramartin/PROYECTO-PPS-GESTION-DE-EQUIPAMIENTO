@@ -21,6 +21,8 @@ out/
 
 # Databases and Local Storage
 *.sqlite
+*.sqlite-shm
+*.sqlite-wal
 *.sqlite3
 *.db
 *.log
