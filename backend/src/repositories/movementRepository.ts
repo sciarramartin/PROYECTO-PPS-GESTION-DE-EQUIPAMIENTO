@@ -10,11 +10,14 @@ export class MovementRepository {
       e.numero_serie,
       e.numero_sticker,
       a.nombre AS nombre_articulo,
-      CASE 
-        WHEN a.articulo IN (1001, 1002) THEN 'BOMBA_INFUSION'
-        WHEN a.articulo IN (2001, 2002) THEN 'RESPIRADOR'
-        ELSE 'OTRO'
-      END AS categoria,
+      COALESCE(
+        NULLIF(a.categoria, ''),
+        CASE 
+          WHEN a.articulo IN (1001, 1002) THEN 'BOMBA_INFUSION'
+          WHEN a.articulo IN (2001, 2002) THEN 'RESPIRADOR'
+          ELSE 'OTRO'
+        END
+      ) AS categoria,
       m.ubicacion_origen_id,
       uo.nombre AS nombre_ubicacion_origen,
       m.ubicacion_destino_id,

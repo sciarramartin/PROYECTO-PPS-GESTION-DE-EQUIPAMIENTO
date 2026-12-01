@@ -5,11 +5,13 @@ import dashboardRoutes from './dashboardRoutes';
 import movementRoutes from './movementRoutes';
 import auditRoutes from './auditRoutes';
 import authRoutes from './authRoutes';
+import articleRoutes from './articleRoutes';
 
 const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/equipos', equipmentRoutes);
+router.use('/articulos', articleRoutes);
 router.use('/ubicaciones', locationRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/movimientos', movementRoutes);

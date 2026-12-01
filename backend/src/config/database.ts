@@ -39,6 +39,22 @@ export function ensureAuditSchema(database: DatabaseSync): void {
       database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN fecha_baja TEXT;');
     }
   }
+
+  const artCols = database.prepare("PRAGMA table_info('articulos')").all() as Array<{ name: string }>;
+  const artColNames = new Set(artCols.map((c) => c.name));
+  if (artCols.length > 0 && !artColNames.has('categoria')) {
+    database.exec("ALTER TABLE articulos ADD COLUMN categoria TEXT DEFAULT 'OTRO';");
+    database.exec(`
+      UPDATE articulos
+      SET categoria = CASE
+        WHEN nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION'
+        WHEN nombre LIKE '%Respirador%' THEN 'RESPIRADOR'
+        WHEN nombre LIKE '%Monitor%' THEN 'MONITOR'
+        WHEN nombre LIKE '%Desfibrilador%' THEN 'DESFIBRILADOR'
+        ELSE 'OTRO'
+      END;
+    `);
+  }
 }
 
 export class SqliteDatabase implements IDatabase {

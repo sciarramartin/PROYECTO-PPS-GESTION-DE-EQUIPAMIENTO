@@ -8,11 +8,14 @@ export class EquipmentRepository {
       e.id_equipo,
       e.articulo_id,
       a.nombre AS nombre_articulo,
-      CASE 
-        WHEN e.articulo_id IN (1001, 1002) OR a.nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION'
-        WHEN e.articulo_id IN (2001, 2002) OR a.nombre LIKE '%Respirador%' THEN 'RESPIRADOR'
-        ELSE 'OTRO'
-      END AS categoria,
+      COALESCE(
+        NULLIF(a.categoria, ''),
+        CASE 
+          WHEN a.nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION'
+          WHEN a.nombre LIKE '%Respirador%' THEN 'RESPIRADOR'
+          ELSE 'OTRO'
+        END
+      ) AS categoria,
       e.numero_serie,
       e.numero_sticker,
       e.codigo_qr,
@@ -50,18 +53,10 @@ export class EquipmentRepository {
     }
 
     if (filters?.categoria && filters.categoria !== 'ALL') {
-      if (filters.categoria === 'BOMBA_INFUSION') {
-        conditions.push("a.nombre LIKE '%Bomba%'");
-      } else if (filters.categoria === 'RESPIRADOR') {
-        conditions.push("a.nombre LIKE '%Respirador%'");
-      } else if (filters.categoria === 'MONITOR') {
-        conditions.push("a.nombre LIKE '%Monitor%'");
-      } else if (filters.categoria === 'DESFIBRILADOR') {
-        conditions.push("a.nombre LIKE '%Desfibrilador%'");
-      } else {
-        conditions.push('e.articulo_id = ?');
-        params.push(filters.categoria);
-      }
+      conditions.push(
+        "COALESCE(NULLIF(a.categoria, ''), CASE WHEN a.nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION' WHEN a.nombre LIKE '%Respirador%' THEN 'RESPIRADOR' ELSE 'OTRO' END) = ?"
+      );
+      params.push(filters.categoria);
     }
 
     if (filters?.deposito_id) {

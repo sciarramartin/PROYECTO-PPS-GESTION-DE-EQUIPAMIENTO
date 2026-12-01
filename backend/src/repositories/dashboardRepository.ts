@@ -6,18 +6,21 @@ export class DashboardRepository {
     // 1. Resumen Dinámico de Categorías (Extensible a cualquier familia de equipos)
     const catSql = `
       SELECT 
+        COALESCE(
+          NULLIF(a.categoria, ''),
+          CASE 
+            WHEN a.nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION'
+            WHEN a.nombre LIKE '%Respirador%' THEN 'RESPIRADOR'
+            WHEN a.nombre LIKE '%Monitor%' THEN 'MONITOR'
+            WHEN a.nombre LIKE '%Desfibrilador%' THEN 'DESFIBRILADOR'
+            ELSE 'OTRO'
+          END
+        ) AS categoria,
         CASE 
-          WHEN a.nombre LIKE '%Bomba%' THEN 'BOMBA_INFUSION'
-          WHEN a.nombre LIKE '%Respirador%' THEN 'RESPIRADOR'
-          WHEN a.nombre LIKE '%Monitor%' THEN 'MONITOR'
-          WHEN a.nombre LIKE '%Desfibrilador%' THEN 'DESFIBRILADOR'
-          ELSE 'OTRO'
-        END AS categoria,
-        CASE 
-          WHEN a.nombre LIKE '%Bomba%' THEN 'Bombas de Infusión'
-          WHEN a.nombre LIKE '%Respirador%' THEN 'Respiradores Volumétricos'
-          WHEN a.nombre LIKE '%Monitor%' THEN 'Monitores Multiparamétricos'
-          WHEN a.nombre LIKE '%Desfibrilador%' THEN 'Desfibriladores'
+          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'BOMBA_INFUSION' OR a.nombre LIKE '%Bomba%' THEN 'Bombas de Infusión'
+          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'RESPIRADOR' OR a.nombre LIKE '%Respirador%' THEN 'Respiradores Volumétricos'
+          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'MONITOR' OR a.nombre LIKE '%Monitor%' THEN 'Monitores Multiparamétricos'
+          WHEN COALESCE(NULLIF(a.categoria, ''), '') = 'DESFIBRILADOR' OR a.nombre LIKE '%Desfibrilador%' THEN 'Desfibriladores'
           ELSE a.nombre
         END AS nombre_display,
         COUNT(*) AS total,

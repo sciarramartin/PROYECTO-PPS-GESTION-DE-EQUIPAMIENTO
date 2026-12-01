@@ -62,6 +62,26 @@ export interface Branch {
   direccion: string | null;
 }
 
+export interface Article {
+  articulo: number;
+  nombre: string;
+  categoria: string;
+  stock: string;
+  baja: string | null;
+  activo: boolean;
+  equipos_count?: number;
+}
+
+export interface CreateArticleDTO {
+  nombre: string;
+  categoria?: string;
+}
+
+export interface UpdateArticleDTO {
+  nombre?: string;
+  categoria?: string;
+}
+
 export interface CreateLocationDTO {
   id_sucursal?: number;
   nombre: string;

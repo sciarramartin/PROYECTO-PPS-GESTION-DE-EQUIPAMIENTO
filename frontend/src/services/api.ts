@@ -12,6 +12,9 @@ import {
   Branch,
   CreateLocationDTO,
   UpdateLocationDTO,
+  Article,
+  CreateArticleDTO,
+  UpdateArticleDTO,
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
@@ -175,6 +178,39 @@ export const api = {
 
   async hardDeleteLocation(id: number): Promise<{ success: boolean; message: string }> {
     return apiRequest(`/ubicaciones/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getArticles(incluirInactivos = false): Promise<Article[]> {
+    const q = incluirInactivos ? '?incluir_inactivos=true' : '';
+    const json = await apiRequest<{ data: Article[] }>(`/articulos${q}`);
+    return json.data;
+  },
+
+  async createArticle(dto: CreateArticleDTO): Promise<{ success: boolean; message: string; data: Article }> {
+    return apiRequest('/articulos', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async updateArticle(id: number, dto: UpdateArticleDTO): Promise<{ success: boolean; message: string; data: Article }> {
+    return apiRequest(`/articulos/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async toggleArticleStatus(id: number, activo: boolean): Promise<{ success: boolean; message: string; data: Article }> {
+    return apiRequest(`/articulos/${id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activo }),
+    });
+  },
+
+  async hardDeleteArticle(id: number): Promise<{ success: boolean; message: string }> {
+    return apiRequest(`/articulos/${id}`, {
       method: 'DELETE',
     });
   },
