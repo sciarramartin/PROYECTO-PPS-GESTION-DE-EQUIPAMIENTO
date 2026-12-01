@@ -69,9 +69,13 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
     const map = new Map<string, { id: string; label: string; count: number }>();
     equipment.forEach(item => {
       const catId = item.categoria || 'OTRO';
-      const label = catId === 'BOMBA_INFUSION' ? 'Bombas de Infusión' :
-                    catId === 'RESPIRADOR' ? 'Respiradores Volumétricos' :
-                    item.nombre_articulo;
+      const label =
+        item.categoria_nombre ||
+        (catId === 'BOMBA_INFUSION'
+          ? 'Bombas de Infusión'
+          : catId === 'RESPIRADOR'
+            ? 'Respiradores Volumétricos'
+            : item.nombre_articulo);
       const current = map.get(catId) || { id: catId, label, count: 0 };
       current.count += 1;
       map.set(catId, current);
@@ -464,7 +468,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {item.estado_operativo === 'DISPONIBLE' && (
                   <button
                     onClick={() => onOpenLoanModal?.(item)}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Asignar a Sala"
                   >
                     <Zap className="w-3.5 h-3.5 text-amber-300" />
@@ -474,7 +478,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {item.estado_operativo === 'EN_USO' && (
                   <button
                     onClick={() => onOpenReturnModal?.(item)}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200/60 active:scale-95 transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200/60 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Reingreso Sanitario LT8"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
@@ -482,24 +486,24 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   </button>
                 )}
                 {item.estado_operativo === 'EN_MANTENIMIENTO' && (
-                  <span className="px-2 py-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-md">
+                  <span className="px-2.5 py-1.5 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg">
                     Taller
                   </span>
                 )}
                 <button
                   onClick={() => onOpenLabelModal?.(item)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                  className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                   title="Ver Etiqueta y QR"
                 >
-                  <Tag className="w-3.5 h-3.5" />
+                  <Tag className="w-4 h-4" />
                 </button>
                 {isAdmin && (
                   <button
                     onClick={() => onOpenEditEquipment?.(item)}
-                    className="p-1.5 text-slate-400 hover:text-cpvs-blue hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                    className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-cpvs-blue bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors cursor-pointer"
                     title="Editar ficha / Baja patrimonial"
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <Pencil className="w-4 h-4" />
                   </button>
                 )}
               </div>

@@ -18,9 +18,11 @@ import {
   AlertCircle,
   X,
   Save,
+  Layers,
+  MapPin,
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { Article, AuditEntry, AuthUser, Equipment, Location, UserRole } from '../../types';
+import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
 
 interface BackofficeViewProps {
   refreshKey?: number;
@@ -32,15 +34,7 @@ interface BackofficeViewProps {
   onGlobalDataChanged: () => void;
 }
 
-type SubTab = 'equipos' | 'articulos' | 'ubicaciones' | 'usuarios' | 'auditoria';
-
-const CATEGORIA_OPTIONS = [
-  { value: 'BOMBA_INFUSION', label: 'Bomba de Infusión' },
-  { value: 'RESPIRADOR', label: 'Respirador Volumétrico' },
-  { value: 'MONITOR', label: 'Monitor Multiparamétrico' },
-  { value: 'DESFIBRILADOR', label: 'Desfibrilador' },
-  { value: 'OTRO', label: 'Otro Equipamiento' },
-];
+type SubTab = 'equipos' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'auditoria';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'ADMIN (Control Total)',
@@ -66,7 +60,9 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const [allEquipment, setAllEquipment] = useState<Equipment[]>([]);
   const [eqFilter, setEqFilter] = useState<'ALL' | 'ACTIVOS' | 'DE_BAJA'>('ALL');
   const [articles, setArticles] = useState<Article[]>([]);
+  const [equipmentTypes, setEquipmentTypes] = useState<EquipmentType[]>([]);
   const [allLocations, setAllLocations] = useState<Location[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [auditEntityFilter, setAuditEntityFilter] = useState<string>('ALL');
@@ -76,6 +72,18 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const [editingArticle, setEditingArticle] = useState<Article | null>(null);
   const [artNombre, setArtNombre] = useState('');
   const [artCategoria, setArtCategoria] = useState('BOMBA_INFUSION');
+
+  // Modal Tipo de Equipo
+  const [typeModalOpen, setTypeModalOpen] = useState(false);
+  const [editingType, setEditingType] = useState<EquipmentType | null>(null);
+  const [typeNombre, setTypeNombre] = useState('');
+  const [typeCodigo, setTypeCodigo] = useState('');
+
+  // Modal Sede
+  const [branchModalOpen, setBranchModalOpen] = useState(false);
+  const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
+  const [branchNombre, setBranchNombre] = useState('');
+  const [branchDireccion, setBranchDireccion] = useState('');
 
   // Modal Usuario
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -96,11 +104,18 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
         const list = await api.getAllEquipment({ incluir_baja: true });
         setAllEquipment(list);
       } else if (subTab === 'articulos') {
-        const list = await api.getArticles(true);
-        setArticles(list);
+        const [artList, typeList] = await Promise.all([api.getArticles(true), api.getEquipmentTypes(true)]);
+        setArticles(artList);
+        setEquipmentTypes(typeList);
+      } else if (subTab === 'tipos') {
+        const typeList = await api.getEquipmentTypes(true);
+        setEquipmentTypes(typeList);
       } else if (subTab === 'ubicaciones') {
         const list = await api.getAllLocations({ incluir_inactivos: true });
         setAllLocations(list);
+      } else if (subTab === 'sedes') {
+        const list = await api.getBranches(true);
+        setBranches(list);
       } else if (subTab === 'usuarios') {
         const list = await api.getUsers();
         setUsers(list);
@@ -183,6 +198,118 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
     try {
       const res = await api.hardDeleteArticle(art.articulo);
       onNotify('success', 'Modelo Eliminado', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'No se pudo eliminar', err.message);
+    }
+  };
+
+  // --- Handlers Tipos de Equipo ---
+  const openCreateType = () => {
+    setEditingType(null);
+    setTypeNombre('');
+    setTypeCodigo('');
+    setFormError(null);
+    setTypeModalOpen(true);
+  };
+
+  const openEditType = (t: EquipmentType) => {
+    setEditingType(t);
+    setTypeNombre(t.nombre);
+    setTypeCodigo(t.codigo);
+    setFormError(null);
+    setTypeModalOpen(true);
+  };
+
+  const submitType = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      const res = editingType
+        ? await api.updateEquipmentType(editingType.codigo, { nombre: typeNombre })
+        : await api.createEquipmentType({ nombre: typeNombre, codigo: typeCodigo.trim() || undefined });
+      onNotify('success', 'Tipos de Equipo', res.message);
+      setTypeModalOpen(false);
+      await loadSectionData();
+      onGlobalDataChanged();
+    } catch (err: any) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleType = async (t: EquipmentType) => {
+    try {
+      const res = await api.toggleEquipmentTypeStatus(t.codigo, !t.activo);
+      onNotify('success', 'Tipo Actualizado', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'Operación Bloqueada', err.message);
+    }
+  };
+
+  const deleteType = async (t: EquipmentType) => {
+    try {
+      const res = await api.hardDeleteEquipmentType(t.codigo);
+      onNotify('success', 'Tipo Eliminado', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'No se pudo eliminar', err.message);
+    }
+  };
+
+  // --- Handlers Sedes ---
+  const openCreateBranch = () => {
+    setEditingBranch(null);
+    setBranchNombre('');
+    setBranchDireccion('');
+    setFormError(null);
+    setBranchModalOpen(true);
+  };
+
+  const openEditBranch = (b: Branch) => {
+    setEditingBranch(b);
+    setBranchNombre(b.nombre);
+    setBranchDireccion(b.direccion || '');
+    setFormError(null);
+    setBranchModalOpen(true);
+  };
+
+  const submitBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    try {
+      const res = editingBranch
+        ? await api.updateBranch(editingBranch.id_sucursal, { nombre: branchNombre, direccion: branchDireccion || null })
+        : await api.createBranch({ nombre: branchNombre, direccion: branchDireccion || null });
+      onNotify('success', 'Sedes Actualizadas', res.message);
+      setBranchModalOpen(false);
+      await loadSectionData();
+      onGlobalDataChanged();
+    } catch (err: any) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleBranch = async (b: Branch) => {
+    try {
+      const res = await api.toggleBranchStatus(b.id_sucursal, !b.activo);
+      onNotify('success', 'Sede Actualizada', res.message);
+      await loadSectionData();
+    } catch (err: any) {
+      onNotify('error', 'Operación Bloqueada', err.message);
+    }
+  };
+
+  const deleteBranch = async (b: Branch) => {
+    try {
+      const res = await api.hardDeleteBranch(b.id_sucursal);
+      onNotify('success', 'Sede Eliminada', res.message);
       await loadSectionData();
     } catch (err: any) {
       onNotify('error', 'No se pudo eliminar', err.message);
@@ -273,6 +400,14 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
     (l) => !q || l.nombre.toLowerCase().includes(q) || (l.sector_piso && l.sector_piso.toLowerCase().includes(q))
   );
 
+  const filteredTypes = equipmentTypes.filter(
+    (t) => !q || t.nombre.toLowerCase().includes(q) || t.codigo.toLowerCase().includes(q)
+  );
+
+  const filteredBranches = branches.filter(
+    (b) => !q || b.nombre.toLowerCase().includes(q) || (b.direccion && b.direccion.toLowerCase().includes(q))
+  );
+
   const filteredUsers = users.filter(
     (u) => !q || u.login_name.toLowerCase().includes(q) || u.nombre.toLowerCase().includes(q)
   );
@@ -309,14 +444,16 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
         </div>
       </div>
 
-      {/* Sub-Tabs de Navegación */}
+      {/* Sub-Tabs de Navegación (Táctiles 42px+) */}
       <div className="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl border border-slate-200 overflow-x-auto">
         {[
-          { id: 'equipos', label: 'Equipos y Archivo de Bajas', icon: Monitor },
-          { id: 'articulos', label: 'Modelos / Artículos', icon: Boxes },
+          { id: 'equipos', label: 'Equipos y Bajas', icon: Monitor },
+          { id: 'articulos', label: 'Modelos', icon: Boxes },
+          { id: 'tipos', label: 'Tipos de Equipo', icon: Layers },
           { id: 'ubicaciones', label: 'Sectores y Camas', icon: Building2 },
-          { id: 'usuarios', label: 'Usuarios y Roles', icon: Users },
-          { id: 'auditoria', label: 'Log de Auditoría', icon: History },
+          { id: 'sedes', label: 'Sedes', icon: MapPin },
+          { id: 'usuarios', label: 'Usuarios', icon: Users },
+          { id: 'auditoria', label: 'Auditoría', icon: History },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -328,7 +465,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                 setSubTab(tab.id as SubTab);
                 setSearch('');
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
                 active
                   ? 'bg-white text-cpvs-blue shadow-xs border border-slate-200/70'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
@@ -653,6 +790,127 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
               </div>
             )}
 
+            {/* 2B. TIPOS DE EQUIPO */}
+            {subTab === 'tipos' && (
+              <div>
+                <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                  <span className="text-xs font-bold text-slate-600">
+                    {filteredTypes.length} tipos / familias biomédicas configuradas
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openCreateType}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nuevo Tipo de Equipo</span>
+                  </button>
+                </div>
+
+                {/* Vista Mobile/Tablet Tipos */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {filteredTypes.map((t) => (
+                    <div key={t.codigo} className="p-3.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{t.nombre}</p>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap text-[11px]">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 font-mono font-bold text-slate-700">
+                            {t.codigo}
+                          </span>
+                          <span className="text-cpvs-blue font-bold">{t.articulos_count ?? 0} modelos</span>
+                          <span className={t.activo ? 'text-emerald-700 font-bold' : 'text-slate-400 font-bold'}>
+                            {t.activo ? '● Activo' : '● Inactivo'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditType(t)}
+                          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-cpvs-blue bg-blue-50 cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleType(t)}
+                          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-amber-800 bg-amber-50 cursor-pointer"
+                        >
+                          <Power className="w-4 h-4" />
+                        </button>
+                        {(t.articulos_count || 0) === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => deleteType(t)}
+                            className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden lg:block">
+                  <table className="w-full text-left border-collapse text-xs table-fixed">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
+                        <th className="py-3 px-3 w-[24%]">Código</th>
+                        <th className="py-3 px-3 w-[34%]">Nombre Visible (Tablero y Filtros)</th>
+                        <th className="py-3 px-3 w-[12%] text-center">Modelos</th>
+                        <th className="py-3 px-3 w-[10%] text-center">Estado</th>
+                        <th className="py-3 px-3 w-[20%] text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredTypes.map((t) => (
+                        <tr key={t.codigo} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-700 truncate">{t.codigo}</td>
+                          <td className="py-2.5 px-3 font-bold text-slate-900 truncate">{t.nombre}</td>
+                          <td className="py-2.5 px-3 text-center font-mono font-bold text-cpvs-blue">
+                            {t.articulos_count ?? 0}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            {t.activo ? (
+                              <span className="text-emerald-700 font-bold text-[11px]">Activo</span>
+                            ) : (
+                              <span className="text-slate-400 font-bold text-[11px]">Inactivo</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditType(t)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" /> Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleType(t)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <Power className="w-3 h-3" /> {t.activo ? 'Baja' : 'Activar'}
+                            </button>
+                            {(t.articulos_count || 0) === 0 && (
+                              <button
+                                type="button"
+                                onClick={() => deleteType(t)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {/* 3. SECTORES Y CAMAS */}
             {subTab === 'ubicaciones' && (
               <div>
@@ -732,6 +990,127 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             >
                               <Pencil className="w-3 h-3" /> Gestionar
                             </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* 3B. SEDES INSTITUCIONALES */}
+            {subTab === 'sedes' && (
+              <div>
+                <div className="p-3.5 sm:p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                  <span className="text-xs font-bold text-slate-600">
+                    {filteredBranches.length} sedes / sucursales institucionales
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openCreateBranch}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nueva Sede</span>
+                  </button>
+                </div>
+
+                {/* Vista Mobile/Tablet Sedes */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {filteredBranches.map((b) => (
+                    <div key={b.id_sucursal} className="p-3.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{b.nombre}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{b.direccion || 'Sin dirección'}</p>
+                        <div className="flex items-center gap-2 mt-1 text-[11px]">
+                          <span className="text-cpvs-blue font-bold">{b.ubicaciones_count ?? 0} ubicaciones</span>
+                          <span className={b.activo !== false ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}>
+                            {b.activo !== false ? '● Activa' : '● Inactiva'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditBranch(b)}
+                          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-cpvs-blue bg-blue-50 cursor-pointer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleBranch(b)}
+                          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-amber-800 bg-amber-50 cursor-pointer"
+                        >
+                          <Power className="w-4 h-4" />
+                        </button>
+                        {(b.ubicaciones_count || 0) === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => deleteBranch(b)}
+                            className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden lg:block">
+                  <table className="w-full text-left border-collapse text-xs table-fixed">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
+                        <th className="py-3 px-3 w-[8%]">ID</th>
+                        <th className="py-3 px-3 w-[26%]">Nombre de Sede</th>
+                        <th className="py-3 px-3 w-[34%]">Dirección</th>
+                        <th className="py-3 px-3 w-[12%] text-center">Ubicaciones</th>
+                        <th className="py-3 px-3 w-[8%] text-center">Estado</th>
+                        <th className="py-3 px-3 w-[12%] text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredBranches.map((b) => (
+                        <tr key={b.id_sucursal} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-mono text-slate-500">#{b.id_sucursal}</td>
+                          <td className="py-2.5 px-3 font-bold text-slate-900 truncate">{b.nombre}</td>
+                          <td className="py-2.5 px-3 text-slate-600 truncate">{b.direccion || '—'}</td>
+                          <td className="py-2.5 px-3 text-center font-mono font-bold text-cpvs-blue">
+                            {b.ubicaciones_count ?? 0}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            {b.activo !== false ? (
+                              <span className="text-emerald-700 font-bold text-[11px]">Activa</span>
+                            ) : (
+                              <span className="text-rose-600 font-bold text-[11px]">Inactiva</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditBranch(b)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleBranch(b)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <Power className="w-3 h-3" />
+                            </button>
+                            {(b.ubicaciones_count || 0) === 0 && (
+                              <button
+                                type="button"
+                                onClick={() => deleteBranch(b)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -977,15 +1356,15 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Categoría Operativa</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Tipo de Equipamiento</label>
                 <select
                   value={artCategoria}
                   onChange={(e) => setArtCategoria(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
                 >
-                  {CATEGORIA_OPTIONS.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
+                  {equipmentTypes.map((t) => (
+                    <option key={t.codigo} value={t.codigo}>
+                      {t.nombre} ({t.codigo})
                     </option>
                   ))}
                 </select>
@@ -1092,17 +1471,141 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setUserModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 cursor-pointer"
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-slate-600 bg-slate-100 cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{saving ? 'Guardando...' : 'Guardar Operador'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL TIPO DE EQUIPO */}
+      {typeModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between shrink-0">
+              <h3 className="text-sm font-bold">{editingType ? `Editar Tipo (${editingType.codigo})` : 'Nuevo Tipo de Equipo'}</h3>
+              <button type="button" onClick={() => setTypeModalOpen(false)} className="p-1.5 hover:bg-white/15 rounded cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitType} className="p-5 space-y-4 overflow-y-auto flex-1">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre del Tipo / Familia *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Electrocardiógrafos, Ecógrafos..."
+                  value={typeNombre}
+                  onChange={(e) => setTypeNombre(e.target.value)}
+                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                />
+              </div>
+              {!editingType && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Código interno <span className="text-slate-400 font-normal">(opcional, se autogenera)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. ELECTROCARDIOGRAFO"
+                    value={typeCodigo}
+                    onChange={(e) => setTypeCodigo(e.target.value)}
+                    className="w-full px-3 py-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                  />
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTypeModalOpen(false)}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-slate-600 bg-slate-100 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Guardando...' : 'Guardar Tipo'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL SEDE */}
+      {branchModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between shrink-0">
+              <h3 className="text-sm font-bold">{editingBranch ? `Editar Sede (${editingBranch.nombre})` : 'Nueva Sede Institucional'}</h3>
+              <button type="button" onClick={() => setBranchModalOpen(false)} className="p-1.5 hover:bg-white/15 rounded cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={submitBranch} className="p-5 space-y-4 overflow-y-auto flex-1">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nombre de Sede *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Sede Centro / Anexo Consultorios"
+                  value={branchNombre}
+                  onChange={(e) => setBranchNombre(e.target.value)}
+                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Dirección (opcional)</label>
+                <input
+                  type="text"
+                  placeholder="Ej. Av. Vélez Sarsfield 1400, Córdoba"
+                  value={branchDireccion}
+                  onChange={(e) => setBranchDireccion(e.target.value)}
+                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-cpvs-blue"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBranchModalOpen(false)}
+                  className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-slate-600 bg-slate-100 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? 'Guardando...' : 'Guardar Sede'}</span>
                 </button>
               </div>
             </form>

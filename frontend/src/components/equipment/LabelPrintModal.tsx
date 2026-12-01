@@ -101,11 +101,12 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
     fullList.forEach((eq) => {
       const cat = eq.categoria || 'OTRO';
       const name =
-        cat === 'BOMBA_INFUSION'
+        eq.categoria_nombre ||
+        (cat === 'BOMBA_INFUSION'
           ? 'Bombas de Infusión'
           : cat === 'RESPIRADOR'
             ? 'Respiradores Volumétricos'
-            : 'Otros Equipos';
+            : 'Otros Equipos');
       if (!map.has(cat)) {
         map.set(cat, { key: cat, name, count: 0 });
       }

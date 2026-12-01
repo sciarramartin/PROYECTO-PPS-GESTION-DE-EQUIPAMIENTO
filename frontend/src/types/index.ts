@@ -5,7 +5,8 @@ export interface Equipment {
   id_equipo: number;
   articulo_id: number;
   nombre_articulo: string;
-  categoria: 'BOMBA_INFUSION' | 'RESPIRADOR' | 'OTRO';
+  categoria: string;
+  categoria_nombre?: string;
   numero_serie: string;
   numero_sticker: string | null;
   codigo_qr: string;
@@ -67,12 +68,42 @@ export interface Branch {
   id_sucursal: number;
   nombre: string;
   direccion: string | null;
+  activo?: boolean;
+  ubicaciones_count?: number;
+}
+
+export interface CreateBranchDTO {
+  nombre: string;
+  direccion?: string | null;
+}
+
+export interface UpdateBranchDTO {
+  nombre?: string;
+  direccion?: string | null;
+}
+
+export interface EquipmentType {
+  codigo: string;
+  nombre: string;
+  activo: boolean;
+  articulos_count?: number;
+  creado_el?: string;
+}
+
+export interface CreateEquipmentTypeDTO {
+  codigo?: string;
+  nombre: string;
+}
+
+export interface UpdateEquipmentTypeDTO {
+  nombre: string;
 }
 
 export interface Article {
   articulo: number;
   nombre: string;
   categoria: string;
+  categoria_nombre?: string;
   stock: string;
   baja: string | null;
   activo: boolean;

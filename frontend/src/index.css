@@ -12,6 +12,14 @@
     @apply bg-cpvs-ice text-cpvs-text;
     -webkit-tap-highlight-color: transparent;
   }
+
+  button, a, select, input, textarea {
+    touch-action: manipulation;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
 /* Custom scrollbars */

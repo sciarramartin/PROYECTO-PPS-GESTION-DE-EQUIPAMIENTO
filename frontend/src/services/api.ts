@@ -10,8 +10,13 @@ import {
   CreateEquipmentDTO,
   UpdateEquipmentDTO,
   Branch,
+  CreateBranchDTO,
+  UpdateBranchDTO,
   CreateLocationDTO,
   UpdateLocationDTO,
+  EquipmentType,
+  CreateEquipmentTypeDTO,
+  UpdateEquipmentTypeDTO,
   Article,
   CreateArticleDTO,
   UpdateArticleDTO,
@@ -153,9 +158,70 @@ export const api = {
     return json.data;
   },
 
-  async getBranches(): Promise<Branch[]> {
-    const json = await apiRequest<{ data: Branch[] }>('/ubicaciones/sucursales');
+  async getBranches(incluirInactivas = false): Promise<Branch[]> {
+    const q = incluirInactivas ? '?incluir_inactivas=true' : '';
+    const json = await apiRequest<{ data: Branch[] }>(`/ubicaciones/sucursales${q}`);
     return json.data;
+  },
+
+  async createBranch(dto: CreateBranchDTO): Promise<{ success: boolean; message: string; data: Branch }> {
+    return apiRequest('/ubicaciones/sucursales', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async updateBranch(id: number, dto: UpdateBranchDTO): Promise<{ success: boolean; message: string; data: Branch }> {
+    return apiRequest(`/ubicaciones/sucursales/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async toggleBranchStatus(id: number, activo: boolean): Promise<{ success: boolean; message: string; data: Branch }> {
+    return apiRequest(`/ubicaciones/sucursales/${id}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activo }),
+    });
+  },
+
+  async hardDeleteBranch(id: number): Promise<{ success: boolean; message: string }> {
+    return apiRequest(`/ubicaciones/sucursales/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getEquipmentTypes(incluirInactivos = false): Promise<EquipmentType[]> {
+    const q = incluirInactivos ? '?incluir_inactivos=true' : '';
+    const json = await apiRequest<{ data: EquipmentType[] }>(`/tipos-equipo${q}`);
+    return json.data;
+  },
+
+  async createEquipmentType(dto: CreateEquipmentTypeDTO): Promise<{ success: boolean; message: string; data: EquipmentType }> {
+    return apiRequest('/tipos-equipo', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async updateEquipmentType(codigo: string, dto: UpdateEquipmentTypeDTO): Promise<{ success: boolean; message: string; data: EquipmentType }> {
+    return apiRequest(`/tipos-equipo/${encodeURIComponent(codigo)}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  async toggleEquipmentTypeStatus(codigo: string, activo: boolean): Promise<{ success: boolean; message: string; data: EquipmentType }> {
+    return apiRequest(`/tipos-equipo/${encodeURIComponent(codigo)}/estado`, {
+      method: 'PATCH',
+      body: JSON.stringify({ activo }),
+    });
+  },
+
+  async hardDeleteEquipmentType(codigo: string): Promise<{ success: boolean; message: string }> {
+    return apiRequest(`/tipos-equipo/${encodeURIComponent(codigo)}`, {
+      method: 'DELETE',
+    });
   },
 
   async createLocation(dto: CreateLocationDTO): Promise<{ success: boolean; message: string; data: Location }> {

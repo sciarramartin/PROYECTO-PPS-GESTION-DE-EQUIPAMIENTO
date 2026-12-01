@@ -333,11 +333,11 @@ export const App: React.FC = () => {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
             {/* Botón Principal Destacado: Asignar Equipo a Sala */}
             <button
               onClick={() => handleOpenLoan()}
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
               title="Asignar y trasladar equipo a una habitación o cama"
             >
               <Zap className="w-4 h-4 text-amber-300" />
@@ -348,10 +348,10 @@ export const App: React.FC = () => {
             <button
               onClick={loadData}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue transition-all shadow-2xs active:scale-95 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue transition-all shadow-2xs active:scale-95 cursor-pointer shrink-0"
               title="Sincronizar datos con la base de datos"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cpvs-blue' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cpvs-blue' : ''}`} />
               <span className="hidden sm:inline">Sincronizar</span>
             </button>
           </div>
@@ -474,14 +474,14 @@ export const App: React.FC = () => {
       <Footer />
 
       {/* BOTÓN FLOTANTE (FAB) PARA MÓVIL: ESCÁNER CON CÁMARA */}
-      <div className="md:hidden fixed bottom-16 right-4 z-40">
+      <div className="md:hidden fixed bottom-[76px] right-4 z-40">
         <button
           onClick={() => setIsMobileScannerOpen(true)}
-          className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan text-white font-bold text-xs rounded-full shadow-2xl active:scale-90 transition-all border-2 border-white cursor-pointer ring-4 ring-cpvs-blue/20"
+          className="flex items-center gap-2 px-4 py-3 min-h-[48px] bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan text-white font-bold text-xs rounded-full shadow-2xl active:scale-90 transition-all border-2 border-white cursor-pointer ring-4 ring-cpvs-blue/20"
           title="Escanear sticker o código con la cámara del celular"
         >
           <Camera className="w-4 h-4 text-amber-300 animate-pulse" />
-          <span>Escanear con Cámara</span>
+          <span>Escanear QR</span>
         </button>
       </div>
 

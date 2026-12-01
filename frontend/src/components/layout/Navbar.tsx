@@ -254,16 +254,16 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* (Patrón móvil estilo iOS / Android con área táctil 56px) */}
       {/* ======================================================== */}
       <nav
-        className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl py-1 px-1 grid ${
+        className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl pt-1 px-1 grid ${
           currentUser?.rol === 'ADMIN' ? 'grid-cols-5' : 'grid-cols-4'
         } items-center safe-bottom`}
       >
         <button
           onClick={() => setActiveTab('dashboard')}
-          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
+          className={`flex flex-col items-center justify-center min-h-[50px] py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'dashboard'
-              ? 'text-cpvs-blue font-bold'
-              : 'text-slate-400 hover:text-slate-600'
+              ? 'text-cpvs-blue font-bold bg-blue-50/70'
+              : 'text-slate-500 hover:text-slate-700'
           }`}
         >
           <Activity className={`w-5 h-5 ${activeTab === 'dashboard' ? 'stroke-[2.5]' : ''}`} />
@@ -272,10 +272,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <button
           onClick={() => setActiveTab('equipos')}
-          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
+          className={`flex flex-col items-center justify-center min-h-[50px] py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'equipos'
-              ? 'text-cpvs-blue font-bold'
-              : 'text-slate-400 hover:text-slate-600'
+              ? 'text-cpvs-blue font-bold bg-blue-50/70'
+              : 'text-slate-500 hover:text-slate-700'
           }`}
         >
           <Monitor className={`w-5 h-5 ${activeTab === 'equipos' ? 'stroke-[2.5]' : ''}`} />
@@ -284,10 +284,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <button
           onClick={() => setActiveTab('traslados')}
-          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
+          className={`flex flex-col items-center justify-center min-h-[50px] py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'traslados'
-              ? 'text-cpvs-blue font-bold'
-              : 'text-slate-400 hover:text-slate-600'
+              ? 'text-cpvs-blue font-bold bg-blue-50/70'
+              : 'text-slate-500 hover:text-slate-700'
           }`}
         >
           <ArrowLeftRight className={`w-5 h-5 ${activeTab === 'traslados' ? 'stroke-[2.5]' : ''}`} />
@@ -296,10 +296,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <button
           onClick={() => setActiveTab('ubicaciones')}
-          className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
+          className={`flex flex-col items-center justify-center min-h-[50px] py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
             activeTab === 'ubicaciones'
-              ? 'text-cpvs-blue font-bold'
-              : 'text-slate-400 hover:text-slate-600'
+              ? 'text-cpvs-blue font-bold bg-blue-50/70'
+              : 'text-slate-500 hover:text-slate-700'
           }`}
         >
           <Building2 className={`w-5 h-5 ${activeTab === 'ubicaciones' ? 'stroke-[2.5]' : ''}`} />
@@ -309,10 +309,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         {currentUser?.rol === 'ADMIN' && (
           <button
             onClick={() => setActiveTab('admin')}
-            className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
+            className={`flex flex-col items-center justify-center min-h-[50px] py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
               activeTab === 'admin'
-                ? 'text-cpvs-blue font-bold'
-                : 'text-slate-400 hover:text-slate-600'
+                ? 'text-cpvs-blue font-bold bg-blue-50/70'
+                : 'text-slate-500 hover:text-slate-700'
             }`}
           >
             <ShieldCheck className={`w-5 h-5 ${activeTab === 'admin' ? 'stroke-[2.5]' : ''}`} />

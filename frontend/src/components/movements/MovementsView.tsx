@@ -304,10 +304,10 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                     <div className="shrink-0">
                       <button
                         onClick={() => handleReturnClick(mov)}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+                        className="px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                         title="Reingreso Sanitario con LT8"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+                        <ShieldCheck className="w-4 h-4 text-emerald-300" />
                         <span>Reingreso</span>
                       </button>
                     </div>
@@ -333,7 +333,49 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
               No hay registros de devoluciones en el historial.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* VISTA MOBILE: TARJETAS HISTORIAL SIN SCROLL HORIZONTAL */}
+              <div className="lg:hidden divide-y divide-slate-100 bg-white">
+                {filteredHistory.map((mov) => (
+                  <div key={mov.id_movimiento} className="p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 text-slate-800 shrink-0">
+                          {formatEquipmentCode(mov.numero_sticker)}
+                        </span>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-slate-900 truncate">{mov.nombre_articulo}</h4>
+                          <p className="font-mono text-[10px] text-slate-400">SN: {mov.numero_serie}</p>
+                        </div>
+                      </div>
+                      {mov.desinfeccion_realizada ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <span>LT8 Conforme</span>
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
+                          Pendiente
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-600 space-y-0.5">
+                      <p className="truncate">
+                        <span className="text-slate-400">Desde:</span> {mov.nombre_ubicacion_destino}
+                      </p>
+                      <p className="truncate">
+                        <span className="text-slate-400">Devuelto a:</span>{' '}
+                        <strong className="text-emerald-700">{mov.nombre_ubicacion_origen}</strong>
+                      </p>
+                      <p className="text-[10px] text-slate-400 font-mono">
+                        {mov.fecha_retorno_real || '—'} · Recibió: {mov.nombre_usuario_recibe || 'Alejandra'}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
@@ -400,7 +442,8 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}
