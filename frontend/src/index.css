@@ -22,6 +22,17 @@
   padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
+/* Aviso de instalación PWA: en móvil queda por encima de la barra inferior. */
+.pwa-install-prompt {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .pwa-install-prompt {
+    bottom: 1rem;
+  }
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

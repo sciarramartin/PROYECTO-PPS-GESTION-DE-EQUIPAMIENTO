@@ -78,7 +78,7 @@ export const PwaInstallPrompt: React.FC = () => {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-40 animate-in slide-in-from-bottom-3 duration-200">
+    <div className="pwa-install-prompt fixed left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-40 animate-in slide-in-from-bottom-3 duration-200">
       <div className="rounded-2xl border border-cpvs-blue/20 bg-white shadow-xl shadow-slate-900/10 p-3.5 flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-blue-50 text-cpvs-blue flex items-center justify-center shrink-0">
           <Smartphone className="w-5 h-5" />
