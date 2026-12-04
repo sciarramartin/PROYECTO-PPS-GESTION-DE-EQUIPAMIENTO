@@ -525,7 +525,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
                     className="w-full px-4 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left cursor-pointer"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5">
-                      <span className="inline-block w-fit px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+                      <span className="inline-block w-fit px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
                         {faq.category}
                       </span>
                       <span className="font-bold text-xs sm:text-sm text-slate-900">{faq.question}</span>

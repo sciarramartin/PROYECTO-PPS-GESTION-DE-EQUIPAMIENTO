@@ -106,19 +106,24 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div 
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 max-w-lg w-full overflow-hidden flex flex-col"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reingreso y certificación LT8"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div
+        className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Modal */}
-        <div className="bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-600 p-4 sm:p-5 text-white flex items-center justify-between">
+        {/* Header Modal (fijo) */}
+        <div className="bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-600 p-4 sm:p-5 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-xs flex items-center justify-center border border-white/20">
               <ShieldCheck className="w-5 h-5 text-emerald-200" />
             </div>
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-100">Bioseguridad Hospitalaria</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Bioseguridad Hospitalaria</span>
               <h2 className="text-base sm:text-lg font-black tracking-tight text-white leading-tight">
                 Reingreso y Certificación LT8
               </h2>
@@ -126,7 +131,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-white/70 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="text-white/80 hover:text-white p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Cerrar modal"
           >
             <X className="w-5 h-5" />
@@ -134,7 +139,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
         </div>
 
         {/* Contenido */}
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -191,7 +196,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[10px] text-slate-400 leading-snug">
+            <p className="text-[11px] text-slate-400 leading-snug">
               Por defecto vuelve al depósito del servicio propietario. Si elegís Taller, el equipo queda
               EN MANTENIMIENTO.
             </p>

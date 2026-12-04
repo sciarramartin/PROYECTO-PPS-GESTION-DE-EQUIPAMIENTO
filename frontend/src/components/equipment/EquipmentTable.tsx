@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Search, 
   X, 
@@ -26,6 +26,8 @@ export const formatEquipmentCode = (sticker: string | null | undefined): string 
   if (sticker.startsWith('R-') || sticker.startsWith('B-') || sticker.startsWith('#')) return sticker;
   return /^\d+$/.test(sticker) ? `#${sticker.padStart(2, '0')}` : sticker;
 };
+
+const PAGE_SIZE = 25;
 
 interface EquipmentTableProps {
   equipment: Equipment[];
@@ -59,6 +61,8 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedService, setSelectedService] = useState<string>('ALL');
   const [isMobileFilterExpanded, setIsMobileFilterExpanded] = useState<boolean>(false);
+  // Paginación incremental: evita renderizar (y scrollear) las 64+ filas de una sola vez
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const activeDropdownCount = (selectedCategory !== 'ALL' ? 1 : 0) + 
                               (selectedStatus !== 'ALL' ? 1 : 0) + 
@@ -118,6 +122,14 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
       return true;
     });
   }, [equipment, selectedCategory, selectedStatus, selectedService, searchQuery]);
+
+  // Al cambiar filtros o búsqueda se vuelve a la primera página
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedCategory, selectedStatus, selectedService, searchQuery]);
+
+  const visibleEquipment = filteredEquipment.slice(0, visibleCount);
+  const remainingCount = filteredEquipment.length - visibleEquipment.length;
 
   const hasActiveFilters = selectedCategory !== 'ALL' || selectedStatus !== 'ALL' || selectedService !== 'ALL' || searchQuery.trim() !== '';
 
@@ -250,7 +262,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
               <Filter className="w-3.5 h-3.5" />
               <span>Filtros</span>
               {activeDropdownCount > 0 && (
-                <span className="w-4 h-4 rounded-full bg-white text-cpvs-blue text-[10px] flex items-center justify-center font-black">
+                <span className="w-4 h-4 rounded-full bg-white text-cpvs-blue text-[11px] flex items-center justify-center font-black">
                   {activeDropdownCount}
                 </span>
               )}
@@ -437,19 +449,19 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
             No se encontraron equipos para los filtros seleccionados.
           </div>
         ) : (
-          filteredEquipment.map((item) => (
+          visibleEquipment.map((item) => (
             <div
               key={item.id_equipo}
-              className="p-3 sm:p-3.5 flex items-center justify-between gap-2.5 hover:bg-slate-50/80 transition-colors"
+              className="p-3 sm:p-3.5 flex flex-col gap-2.5 hover:bg-slate-50/80 transition-colors"
             >
-              {/* Izquierda: Código / Sticker + Nombre + Ubicación */}
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              {/* Arriba: Código / Sticker + Nombre + Ubicación (ancho completo: el nombre se lee entero) */}
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
                 <span className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-mono font-bold text-xs bg-slate-900 text-white shrink-0 shadow-2xs">
                   {formatEquipmentCode(item.numero_sticker)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h4 className="text-xs font-bold text-slate-900 truncate">
+                    <h4 className="text-xs font-bold text-slate-900 leading-snug break-words">
                       {item.nombre_articulo}
                     </h4>
                     {getStatusBadge(item.estado_operativo)}
@@ -458,13 +470,13 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     <MapPin className="w-3 h-3 text-cpvs-cyan shrink-0" />
                     <span className="min-w-0 break-words">{item.nombre_ubicacion_actual}</span>
                     <span className="text-slate-300">•</span>
-                    <span className="font-mono text-[10px] text-slate-400 shrink-0">SN: {item.numero_serie}</span>
+                    <span className="font-mono text-[11px] text-slate-400 shrink-0">SN: {item.numero_serie}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Derecha: Botón de Acción Directo en Formato Lista */}
-              <div className="flex items-center gap-1.5 shrink-0">
+              {/* Abajo: acciones directas */}
+              <div className="flex items-center justify-end gap-1.5">
                 {item.estado_operativo === 'DISPONIBLE' && (
                   <button
                     onClick={() => onOpenLoanModal?.(item)}
@@ -485,15 +497,11 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     <span>Reingreso</span>
                   </button>
                 )}
-                {item.estado_operativo === 'EN_MANTENIMIENTO' && (
-                  <span className="px-2.5 py-1.5 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg">
-                    Taller
-                  </span>
-                )}
                 <button
                   onClick={() => onOpenLabelModal?.(item)}
                   className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                   title="Ver Etiqueta y QR"
+                  aria-label={`Ver etiqueta y QR del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                 >
                   <Tag className="w-4 h-4" />
                 </button>
@@ -502,6 +510,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     onClick={() => onOpenEditEquipment?.(item)}
                     className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-cpvs-blue bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors cursor-pointer"
                     title="Editar ficha / Baja patrimonial"
+                    aria-label={`Editar ficha del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -537,8 +546,8 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 </td>
               </tr>
             ) : (
-              filteredEquipment.map((item) => (
-                <tr 
+              visibleEquipment.map((item) => (
+                <tr
                   key={item.id_equipo}
                   className="hover:bg-slate-50/70 transition-colors group"
                 >
@@ -552,7 +561,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     <span>{item.nombre_articulo}</span>
                     {!item.es_propio && (
                       <span
-                        className="ml-2 inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200/80"
+                        className="ml-2 inline-block px-1.5 py-0.5 text-[11px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200/80"
                         title={item.propietario_tercero ? `Tercero: ${item.propietario_tercero}` : 'Equipo de Tercero'}
                       >
                         Tercero{item.propietario_tercero ? `: ${item.propietario_tercero}` : ''}
@@ -584,10 +593,11 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     {item.estado_operativo === 'DISPONIBLE' && (
                       <button
                         onClick={() => onOpenLoanModal?.(item)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white font-bold text-[11px] border border-emerald-200/80 transition-all cursor-pointer shadow-2xs active:scale-95"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-white text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 font-bold text-xs border border-slate-300 transition-all cursor-pointer active:scale-95"
                         title="Asignar y trasladar este equipo a una sala"
+                        aria-label={`Asignar el equipo ${formatEquipmentCode(item.numero_sticker)} a una sala`}
                       >
-                        <Zap className="w-3 h-3 text-emerald-600 group-hover:text-white" />
+                        <Zap className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Asignar</span>
                       </button>
                     )}
@@ -595,17 +605,18 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     {item.estado_operativo === 'EN_USO' && (
                       <button
                         onClick={() => onOpenReturnModal?.(item)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-cpvs-blue hover:bg-cpvs-blue hover:text-white font-bold text-[11px] border border-blue-200/80 transition-all cursor-pointer shadow-2xs active:scale-95"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-blue-50 text-cpvs-blue hover:bg-cpvs-blue hover:text-white font-bold text-xs border border-blue-200/80 transition-all cursor-pointer active:scale-95"
                         title="Reingreso del equipo al servicio base"
+                        aria-label={`Reingreso del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                       >
-                        <ShieldCheck className="w-3 h-3" />
+                        <ShieldCheck className="w-3.5 h-3.5" />
                         <span>Reingreso</span>
                       </button>
                     )}
 
                     {item.estado_operativo === 'EN_MANTENIMIENTO' && (
-                      <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-semibold border border-amber-200">
-                        En Taller
+                      <span className="text-[11px] text-slate-500" title="Equipo en taller: no se puede asignar hasta recibir el alta técnica">
+                        No asignable
                       </span>
                     )}
                   </td>
@@ -615,16 +626,18 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     <div className="inline-flex items-center gap-1">
                       <button
                         onClick={() => onOpenLabelModal?.(item)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Ver / Imprimir etiqueta física autoadhesiva"
+                        aria-label={`Ver o imprimir etiqueta del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                       >
                         <Tag className="w-4 h-4" />
                       </button>
                       {isAdmin && (
                         <button
                           onClick={() => onOpenEditEquipment?.(item)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-cpvs-blue hover:bg-blue-50 transition-colors cursor-pointer"
+                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-cpvs-blue hover:bg-blue-50 transition-colors cursor-pointer"
                           title="Editar ficha técnica / Baja patrimonial"
+                          aria-label={`Editar ficha del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -637,6 +650,33 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Pie de lista: contador + carga incremental */}
+      {filteredEquipment.length > 0 && (
+        <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span className="text-xs text-slate-500" role="status">
+            Mostrando {visibleEquipment.length} de {filteredEquipment.length} equipos
+          </span>
+          {remainingCount > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+                className="px-4 py-2 min-h-[40px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 border border-blue-200 hover:bg-blue-100 transition-colors cursor-pointer"
+              >
+                Ver {Math.min(PAGE_SIZE, remainingCount)} más
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleCount(filteredEquipment.length)}
+                className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+              >
+                Ver todos
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

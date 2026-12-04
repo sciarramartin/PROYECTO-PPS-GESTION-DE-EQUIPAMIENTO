@@ -59,7 +59,7 @@ export const ServiceStockBreakdownView: React.FC<ServiceStockBreakdownProps> = (
         <div className="lg:col-span-3 grid grid-cols-4 text-center">
           <span className="text-slate-600">Total</span>
           <span className="text-emerald-700">Libres</span>
-          <span className="text-blue-700">En Sala</span>
+          <span className="text-blue-700">En Paciente</span>
           <span className="text-amber-700">Taller</span>
         </div>
         <div className="lg:col-span-2 text-right">Acción</div>
@@ -129,12 +129,12 @@ export const ServiceStockBreakdownView: React.FC<ServiceStockBreakdownProps> = (
                         d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                       />
                     </svg>
-                    <span className="absolute inset-0 flex items-center justify-center font-mono font-bold text-[9px] text-slate-800">
+                    <span className="absolute inset-0 flex items-center justify-center font-mono font-bold text-[11px] text-slate-800">
                       {hayEquipos ? `${ratioLibres}%` : '0%'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
                       Disponibilidad
                     </span>
                     <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">
@@ -146,22 +146,22 @@ export const ServiceStockBreakdownView: React.FC<ServiceStockBreakdownProps> = (
                 {/* Columna 3: Conteo Desglosado con Alineación Perfecta en Columnas */}
                 <div className="lg:col-span-3 grid grid-cols-4 gap-2 text-center text-xs font-mono">
                   <div className="bg-slate-50 rounded-lg py-1 px-1">
-                    <span className="text-[10px] text-slate-400 block font-sans lg:hidden">Total</span>
+                    <span className="text-[11px] text-slate-400 block font-sans lg:hidden">Total</span>
                     <span className="text-base font-bold text-slate-900">{total}</span>
                   </div>
 
                   <div className="bg-emerald-50/70 rounded-lg py-1 px-1">
-                    <span className="text-[10px] text-emerald-600 block font-sans font-medium lg:hidden">Libres</span>
+                    <span className="text-[11px] text-emerald-600 block font-sans font-medium lg:hidden">Libres</span>
                     <span className="text-base font-bold text-emerald-700">{libres}</span>
                   </div>
 
                   <div className="bg-blue-50/70 rounded-lg py-1 px-1">
-                    <span className="text-[10px] text-blue-600 block font-sans font-medium lg:hidden">En Sala</span>
+                    <span className="text-[11px] text-blue-600 block font-sans font-medium lg:hidden">En Paciente</span>
                     <span className="text-base font-bold text-blue-700">{enUso}</span>
                   </div>
 
                   <div className="bg-amber-50/70 rounded-lg py-1 px-1">
-                    <span className="text-[10px] text-amber-600 block font-sans font-medium lg:hidden">Taller</span>
+                    <span className="text-[11px] text-amber-600 block font-sans font-medium lg:hidden">Taller</span>
                     <span className="text-base font-bold text-amber-700">{enTaller}</span>
                   </div>
                 </div>

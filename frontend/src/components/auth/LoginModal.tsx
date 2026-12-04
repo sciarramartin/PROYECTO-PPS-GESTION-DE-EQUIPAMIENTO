@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Shield, LogIn, UserCheck, AlertCircle, Lock, User } from 'lucide-react';
 import { api } from '../../services/api';
 import { AuthUser } from '../../types';
+import { useEscapeKey } from '../common/useEscapeKey';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -20,6 +21,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -55,7 +58,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Acceso operadores"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+      onMouseDown={(e) => {
+        // Clic en el fondo oscuro cierra el modal (el login no tiene datos que perder)
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
         <div className="bg-gradient-to-r from-cpvs-blue to-blue-700 px-5 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -64,13 +76,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </div>
             <div>
               <h3 className="text-sm font-bold tracking-tight">Acceso Operadores CPVS</h3>
-              <p className="text-[11px] text-blue-100">Autenticación JWT local (24/7 sin dependencias)</p>
+              <p className="text-[11px] text-blue-100">Ingresá con tu usuario institucional</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-blue-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+            aria-label="Cerrar"
+            className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-blue-100 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -92,10 +105,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Usuario institucional</label>
+              <label htmlFor="login-usuario" className="block text-xs font-bold text-slate-700 mb-1">Usuario institucional</label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
+                  id="login-usuario"
+                  autoComplete="username"
                   type="text"
                   required
                   autoFocus
@@ -108,10 +123,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
+              <label htmlFor="login-clave" className="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
+                  id="login-clave"
+                  autoComplete="current-password"
                   type="password"
                   required
                   placeholder="••••"
@@ -148,7 +165,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   <UserCheck className="w-3.5 h-3.5" />
                   <span>Alejandra</span>
                 </div>
-                <span className="text-[10px] text-slate-600 block">ADMIN · Backoffice total</span>
+                <span className="text-[11px] text-slate-600 block">ADMIN · Backoffice total</span>
               </button>
 
               <button
@@ -161,7 +178,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Guardia 24/7</span>
                 </div>
-                <span className="text-[10px] text-slate-600 block">SUPERVISOR_GENERAL</span>
+                <span className="text-[11px] text-slate-600 block">SUPERVISOR_GENERAL</span>
               </button>
             </div>
           </div>

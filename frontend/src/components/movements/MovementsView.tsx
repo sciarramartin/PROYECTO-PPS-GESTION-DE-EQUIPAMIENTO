@@ -16,6 +16,16 @@ import {
 } from 'lucide-react';
 import { Movement, Equipment } from '../../types';
 import { api } from '../../services/api';
+import { ErrorState, DEFAULT_CONNECTION_ERROR } from '../common/ErrorState';
+
+type UsageTone = 'ok' | 'warn' | 'critical';
+
+// El color comunica la urgencia: <12 hs normal, 12-24 hs atención, más de 24 hs crítico.
+const USAGE_TONE_STYLES: Record<UsageTone, { chip: string; icon: string }> = {
+  ok: { chip: 'text-slate-700 bg-slate-50 border-slate-200', icon: 'text-slate-500' },
+  warn: { chip: 'text-amber-800 bg-amber-50 border-amber-200', icon: 'text-amber-600' },
+  critical: { chip: 'text-rose-800 bg-rose-50 border-rose-300', icon: 'text-rose-600' },
+};
 
 const formatEquipmentCode = (sticker: string | null | undefined): string => {
   if (!sticker) return '—';
@@ -52,11 +62,13 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
   const [activeMovements, setActiveMovements] = useState<Movement[]>([]);
   const [historyMovements, setHistoryMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchFilter, setSearchFilter] = useState<string>('');
 
   const loadMovements = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const [activos, historial] = await Promise.all([
         api.getActiveMovements(),
         api.getMovementHistory()
@@ -65,6 +77,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
       setHistoryMovements(historial);
     } catch (e) {
       console.error('Error cargando movimientos:', e);
+      setLoadError(DEFAULT_CONNECTION_ERROR);
     } finally {
       setLoading(false);
     }
@@ -101,22 +114,65 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
   }, [historyMovements, searchFilter]);
 
   // Calcular horas de uso en sala
-  const getUsageHours = (fechaSalida: string) => {
+  const getUsage = (fechaSalida: string): { label: string; tone: UsageTone; hours: number } => {
     // La API devuelve fechas como "2026-12-01 12:49:38" (espacio en vez de T)
     // Normalizamos a ISO 8601 para que new Date() lo parseé correctamente
     const iso = fechaSalida.includes('T') ? fechaSalida : fechaSalida.replace(' ', 'T');
     const salida = new Date(iso).getTime();
-    if (Number.isNaN(salida)) return 'Fecha inválida';
-    const ahora = Date.now();
-    const diffMs = ahora - salida;
+    if (Number.isNaN(salida)) return { label: 'Fecha inválida', tone: 'ok', hours: 0 };
+    const diffMs = Date.now() - salida;
     const diffHs = Math.floor(diffMs / (1000 * 60 * 60));
+    const tone: UsageTone = diffHs >= 24 ? 'critical' : diffHs >= 12 ? 'warn' : 'ok';
 
-    if (diffHs < 1) return '< 1 hora de uso';
-    if (diffHs === 1) return '1 hora de uso';
-    if (diffHs < 24) return `${diffHs} hs de uso`;
+    if (diffHs < 1) return { label: '< 1 hora de uso', tone, hours: diffHs };
+    if (diffHs === 1) return { label: '1 hora de uso', tone, hours: diffHs };
+    if (diffHs < 24) return { label: `${diffHs} hs de uso`, tone, hours: diffHs };
     const dias = Math.floor(diffHs / 24);
     const restoHs = diffHs % 24;
-    return `${dias}d ${restoHs}hs en sala`;
+    return { label: `${dias}d ${restoHs}hs en sala`, tone, hours: diffHs };
+  };
+
+  const renderUsageChip = (mov: Movement, compact = false) => {
+    const usage = getUsage(mov.fecha_salida);
+    const styles = USAGE_TONE_STYLES[usage.tone];
+    return (
+      <span
+        className={`inline-flex items-center gap-1 font-semibold border whitespace-nowrap ${styles.chip} ${
+          compact ? 'px-1.5 py-0.5 rounded text-[11px]' : 'px-2 py-0.5 rounded-md text-[11px]'
+        }`}
+      >
+        {usage.tone === 'critical' ? (
+          <AlertTriangle className={`w-3 h-3 shrink-0 ${styles.icon}`} />
+        ) : (
+          <Clock className={`w-3 h-3 shrink-0 ${styles.icon}`} />
+        )}
+        <span>{usage.label}</span>
+        {usage.tone === 'critical' && <span className="sr-only">(crítico: más de 24 horas)</span>}
+      </span>
+    );
+  };
+
+  // El botón sólido (acción principal) queda reservado a los equipos que pasaron las 24 hs;
+  // el resto usa un estilo secundario para que no compitan doce botones idénticos.
+  const renderReturnButton = (mov: Movement, mobile = false) => {
+    const critical = getUsage(mov.fecha_salida).tone === 'critical';
+    return (
+      <button
+        onClick={() => handleReturnClick(mov)}
+        title="Reingreso sanitario con LT8"
+        aria-label={`Reingreso del equipo ${formatEquipmentCode(mov.numero_sticker)}`}
+        className={`inline-flex items-center gap-1.5 rounded-lg font-bold shadow-2xs transition-all active:scale-95 cursor-pointer ${
+          mobile ? 'px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs' : 'px-3 py-2 min-h-[36px] text-xs'
+        } ${
+          critical
+            ? 'text-white bg-rose-600 hover:bg-rose-700'
+            : 'text-cpvs-blue bg-blue-50 border border-blue-200 hover:bg-cpvs-blue hover:text-white'
+        }`}
+      >
+        <ShieldCheck className={`w-3.5 h-3.5 ${critical ? 'text-white' : ''}`} />
+        <span>Reingreso</span>
+      </button>
+    );
   };
 
   const handleReturnClick = (mov: Movement) => {
@@ -205,15 +261,32 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
       {subTab === 'activos' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           {loading ? (
-            <div className="py-16 text-center text-xs text-slate-400">
+            <div className="py-16 text-center text-xs text-slate-500" role="status">
               Cargando equipos en sala...
             </div>
+          ) : loadError ? (
+            // Si la carga falló NO se muestra "todos libres": sería información falsa.
+            <ErrorState variant="panel" message={loadError} onRetry={loadMovements} />
           ) : filteredActive.length === 0 ? (
-            <div className="py-16 text-center space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-              <p className="text-sm font-bold text-slate-800">No hay traslados activos coincidentes</p>
-              <p className="text-xs text-slate-500">Todos los equipos están libres en sus depósitos base.</p>
-            </div>
+            searchFilter.trim() ? (
+              <div className="py-16 text-center space-y-2">
+                <Search className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-sm font-bold text-slate-800">Ningún traslado coincide con tu búsqueda</p>
+                <button
+                  type="button"
+                  onClick={() => setSearchFilter('')}
+                  className="text-xs font-bold text-cpvs-blue underline cursor-pointer"
+                >
+                  Borrar búsqueda
+                </button>
+              </div>
+            ) : (
+              <div className="py-16 text-center space-y-2">
+                <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
+                <p className="text-sm font-bold text-slate-800">No hay equipos en sala</p>
+                <p className="text-xs text-slate-500">Todos los equipos están en sus depósitos base.</p>
+              </div>
+            )
           ) : (
             <>
               {/* VISTA DESKTOP: TABLA CON ENCABEZADOS CLAROS (No repite etiquetas) */}
@@ -241,7 +314,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
 
                         <td className="py-3 px-4">
                           <span className="font-bold text-slate-900 block">{mov.nombre_articulo}</span>
-                          <span className="font-mono text-[10px] text-slate-500">SN: {mov.numero_serie}</span>
+                          <span className="font-mono text-[11px] text-slate-500">SN: {mov.numero_serie}</span>
                         </td>
 
                         <td className="py-3 px-4 font-semibold text-cpvs-blue whitespace-nowrap">
@@ -259,12 +332,9 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         </td>
 
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60 text-[11px]">
-                            <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-                            <span>{getUsageHours(mov.fecha_salida)}</span>
-                          </span>
+                          {renderUsageChip(mov)}
                           {mov.fecha_retorno_estimada && (
-                            <span className="block text-[10px] text-slate-400 mt-1">
+                            <span className="block text-[11px] text-slate-500 mt-1">
                               Alerta: {formatDateTime(mov.fecha_retorno_estimada)}
                             </span>
                           )}
@@ -273,18 +343,12 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
                           <div className="flex items-center gap-1 text-[11px]">
                             <User className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span>{mov.nombre_usuario_envia || 'Supervisor Guardia'}</span>
+                            <span>{mov.nombre_usuario_envia || '—'}</span>
                           </div>
                         </td>
 
                         <td className="py-3 px-4 text-center whitespace-nowrap">
-                          <button
-                            onClick={() => handleReturnClick(mov)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-                            <span>Reingreso</span>
-                          </button>
+                          {renderReturnButton(mov)}
                         </td>
                       </tr>
                     ))}
@@ -306,21 +370,18 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="text-xs font-bold text-slate-900 truncate">
+                          <h4 className="text-xs font-bold text-slate-900 leading-snug break-words">
                             {mov.nombre_articulo}
                           </h4>
-                          <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded text-[10px] border border-amber-200/60 whitespace-nowrap">
-                            <Clock className="w-2.5 h-2.5 text-amber-600" />
-                            {getUsageHours(mov.fecha_salida)}
-                          </span>
+                          {renderUsageChip(mov, true)}
                         </div>
                         <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
                           <MapPin className="w-3 h-3 text-cpvs-cyan shrink-0" />
                           <span className="min-w-0 break-words">Cama: <strong>{mov.nombre_ubicacion_destino}</strong></span>
                           <span className="text-slate-300">•</span>
-                          <span className="min-w-0 break-words text-[10px] text-slate-400">Base: {mov.nombre_ubicacion_origen}</span>
+                          <span className="min-w-0 break-words text-[11px] text-slate-400">Base: {mov.nombre_ubicacion_origen}</span>
                           {mov.fecha_retorno_estimada && (
-                            <span className="w-full text-[10px] text-slate-400">
+                            <span className="w-full text-[11px] text-slate-400">
                               Alerta: {formatDateTime(mov.fecha_retorno_estimada)}
                             </span>
                           )}
@@ -330,14 +391,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
 
                     {/* Derecha: Botón Directo de Reingreso Sanitario */}
                     <div className="shrink-0">
-                      <button
-                        onClick={() => handleReturnClick(mov)}
-                        className="px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
-                        title="Reingreso Sanitario con LT8"
-                      >
-                        <ShieldCheck className="w-4 h-4 text-emerald-300" />
-                        <span>Reingreso</span>
-                      </button>
+                      {renderReturnButton(mov, true)}
                     </div>
                   </div>
                 ))}
@@ -353,12 +407,16 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
       {subTab === 'historial' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
           {loading ? (
-            <div className="py-16 text-center text-xs text-slate-400">
+            <div className="py-16 text-center text-xs text-slate-500" role="status">
               Cargando historial de devoluciones...
             </div>
+          ) : loadError ? (
+            <ErrorState variant="panel" message={loadError} onRetry={loadMovements} />
           ) : filteredHistory.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 text-xs">
-              No hay registros de devoluciones en el historial.
+            <div className="py-16 text-center text-slate-500 text-xs">
+              {searchFilter.trim()
+                ? 'Ninguna devolución coincide con tu búsqueda.'
+                : 'No hay registros de devoluciones en el historial.'}
             </div>
           ) : (
             <>
@@ -373,16 +431,16 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         </span>
                         <div className="min-w-0">
                           <h4 className="text-xs font-bold text-slate-900 truncate">{mov.nombre_articulo}</h4>
-                          <p className="font-mono text-[10px] text-slate-400">SN: {mov.numero_serie}</p>
+                          <p className="font-mono text-[11px] text-slate-400">SN: {mov.numero_serie}</p>
                         </div>
                       </div>
                       {mov.desinfeccion_realizada ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>LT8 Conforme</span>
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
                           Pendiente
                         </span>
                       )}
@@ -397,9 +455,9 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                           {mov.nombre_ubicacion_retorno || mov.nombre_ubicacion_origen}
                         </strong>
                       </p>
-                      <p className="text-[10px] text-slate-400 font-mono">
+                      <p className="text-[11px] text-slate-400 font-mono">
                         Devuelto: {formatDateTime(mov.fecha_retorno_real)} · Recibió:{' '}
-                        {mov.nombre_usuario_recibe || 'Alejandra'}
+                        {mov.nombre_usuario_recibe || '—'}
                       </p>
                     </div>
                   </div>
@@ -430,7 +488,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
 
                       <td className="py-3 px-4 min-w-0 break-words">
                         <span className="font-semibold text-slate-900 block truncate">{mov.nombre_articulo}</span>
-                        <span className="font-mono text-[10px] text-slate-400 truncate block">
+                        <span className="font-mono text-[11px] text-slate-400 truncate block">
                           SN: {mov.numero_serie}
                         </span>
                       </td>
@@ -466,8 +524,8 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-slate-600 truncate">
-                        {mov.nombre_usuario_recibe || 'Alejandra'}
+                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                        {mov.nombre_usuario_recibe || '—'}
                       </td>
                     </tr>
                   ))}

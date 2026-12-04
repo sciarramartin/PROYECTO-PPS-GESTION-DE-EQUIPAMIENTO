@@ -1,5 +1,6 @@
 import React from 'react';
-import { 
+import { useEscapeKey } from '../common/useEscapeKey';
+import {
   X, 
   Bell, 
   CheckCheck, 
@@ -34,12 +35,14 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   onSimulateNotification,
   permissionStatus
 }) => {
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-end p-2 sm:p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
+    <div role="dialog" aria-modal="true" aria-label="Centro de alertas hospitalarias" className="fixed inset-0 z-50 flex items-start justify-end p-2 sm:p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
       <div 
         className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] animate-in slide-in-from-right-4 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -54,7 +57,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold tracking-tight">Centro de Alertas Hospitalarias</h3>
                 {unreadCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono font-bold text-[10px]">
+                  <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono font-bold text-[11px]">
                     {unreadCount} nuevas
                   </span>
                 )}
@@ -91,7 +94,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={onSimulateNotification}
-              className="px-2 py-1 bg-white hover:bg-blue-50 text-cpvs-blue border border-slate-200 rounded-lg font-bold text-[10px] transition-all flex items-center gap-1 shadow-2xs active:scale-95"
+              className="px-2 py-1 bg-white hover:bg-blue-50 text-cpvs-blue border border-slate-200 rounded-lg font-bold text-[11px] transition-all flex items-center gap-1 shadow-2xs active:scale-95"
               title="Disparar notificación de prueba de guardia"
             >
               <Sparkles className="w-3 h-3 text-amber-500" />
@@ -148,7 +151,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                       {notif.title}
                     </h4>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                  <span className="text-[11px] font-mono text-slate-400 shrink-0">
                     {notif.timestamp}
                   </span>
                 </div>
