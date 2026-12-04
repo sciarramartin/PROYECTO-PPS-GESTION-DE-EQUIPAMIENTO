@@ -23,8 +23,56 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
+import { formatEquipmentCode } from '../equipment/EquipmentTable';
+import { useEscapeKey } from '../common/useEscapeKey';
+
+// Vocabulario único de estados (el mismo que ve el operador en Inventario y Tablero)
+const STATUS_LABELS: Record<string, string> = {
+  DISPONIBLE: 'Disponible',
+  EN_USO: 'En Paciente',
+  EN_MANTENIMIENTO: 'En Taller',
+  DE_BAJA: 'De Baja',
+};
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  LOGIN: 'Inicio de sesión',
+  INSERT: 'Alta',
+  UPDATE: 'Modificación',
+  SOFT_DELETE: 'Baja',
+  RESTORE: 'Reactivación',
+  STATUS_CHANGE: 'Cambio de estado',
+  DELETE: 'Eliminación',
+};
+
+const AUDIT_ENTITY_LABELS: Record<string, string> = {
+  equipos_biomedicos: 'Equipo',
+  ubicaciones: 'Sector / Cama',
+  articulos: 'Modelo',
+  usuarios: 'Usuario',
+  tipos_equipo: 'Tipo de equipo',
+  sucursales: 'Sede',
+  movimientos_equipos: 'Movimiento',
+};
+
+/** SQLite guarda CURRENT_TIMESTAMP en UTC ("YYYY-MM-DD HH:MM:SS"); lo mostramos en hora local. */
+const formatAuditDate = (value: string): string => {
+  const iso = value.includes('T') ? value : value.replace(' ', 'T');
+  const date = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const AUDIT_PAGE_SIZE = 25;
 
 interface BackofficeViewProps {
+  /** Id del operador con sesión: evita que se bloquee a sí mismo. */
+  currentUserId?: number;
   refreshKey?: number;
   onOpenCreateEquipment: () => void;
   onOpenEditEquipment: (eq: Equipment) => void;
@@ -44,6 +92,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const BackofficeView: React.FC<BackofficeViewProps> = ({
+  currentUserId,
   refreshKey = 0,
   onOpenCreateEquipment,
   onOpenEditEquipment,
@@ -66,6 +115,9 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [auditEntityFilter, setAuditEntityFilter] = useState<string>('ALL');
+  // Por defecto se ocultan los inicios de sesión para que se vean los cambios reales
+  const [auditActionFilter, setAuditActionFilter] = useState<'CAMBIOS' | 'ALL' | 'LOGIN'>('CAMBIOS');
+  const [auditVisible, setAuditVisible] = useState<number>(AUDIT_PAGE_SIZE);
 
   // Modal Artículo
   const [articleModalOpen, setArticleModalOpen] = useState(false);
@@ -97,6 +149,12 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Escape cierra cualquiera de los modales del Backoffice
+  useEscapeKey(articleModalOpen, () => setArticleModalOpen(false));
+  useEscapeKey(typeModalOpen, () => setTypeModalOpen(false));
+  useEscapeKey(branchModalOpen, () => setBranchModalOpen(false));
+  useEscapeKey(userModalOpen, () => setUserModalOpen(false));
+
   const loadSectionData = useCallback(async () => {
     setLoading(true);
     try {
@@ -122,9 +180,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
       } else if (subTab === 'auditoria') {
         const list = await api.getAuditLogs({
           entidad: auditEntityFilter === 'ALL' ? undefined : auditEntityFilter,
-          limit: 150,
+          limit: 500,
         });
         setAuditLogs(list);
+        setAuditVisible(AUDIT_PAGE_SIZE);
       }
     } catch (err: any) {
       onNotify('error', 'Error en Backoffice', err.message || 'No se pudo cargar la sección.');
@@ -369,6 +428,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   };
 
   const toggleUser = async (u: AuthUser) => {
+    if (u.id_usuarios === currentUserId && u.activo === 'S') {
+      onNotify('error', 'Operación no permitida', 'No podés bloquear tu propia cuenta: perderías el acceso al sistema.');
+      return;
+    }
     try {
       const res = await api.toggleUserStatus(u.id_usuarios, u.activo !== 'S');
       onNotify('success', 'Cuenta Actualizada', res.message);
@@ -414,6 +477,16 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
 
   const bajasCount = allEquipment.filter((e) => e.estado_operativo === 'DE_BAJA').length;
 
+  const filteredAudit = auditLogs.filter((log) => {
+    if (auditActionFilter === 'CAMBIOS') return log.accion !== 'LOGIN';
+    if (auditActionFilter === 'LOGIN') return log.accion === 'LOGIN';
+    return true;
+  });
+  const visibleAudit = filteredAudit.slice(0, auditVisible);
+
+  const auditEntityText = (log: AuditEntry) =>
+    `${AUDIT_ENTITY_LABELS[log.entidad] ?? log.entidad}${log.entidad_id ? ` #${log.entidad_id}` : ''}`;
+
   return (
     <div className="space-y-5">
       {/* Encabezado Hub Backoffice */}
@@ -445,7 +518,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
       </div>
 
       {/* Sub-Tabs de Navegación (Táctiles 42px+) */}
-      <div className="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl border border-slate-200 overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label="Secciones del Backoffice"
+        className="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl border border-slate-200 overflow-x-auto"
+      >
         {[
           { id: 'equipos', label: 'Equipos y Bajas', icon: Monitor },
           { id: 'articulos', label: 'Modelos', icon: Boxes },
@@ -461,14 +538,16 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => {
                 setSubTab(tab.id as SubTab);
                 setSearch('');
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer shrink-0 ${
                 active
-                  ? 'bg-white text-cpvs-blue shadow-xs border border-slate-200/70'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                  ? 'bg-cpvs-blue text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -525,10 +604,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-900 text-white">
-                              {eq.numero_sticker ? `#${eq.numero_sticker}` : 'S/N'}
+                              {eq.numero_sticker ? formatEquipmentCode(eq.numero_sticker) : 'S/N'}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                                 eq.estado_operativo === 'DE_BAJA'
                                   ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                   : eq.estado_operativo === 'DISPONIBLE'
@@ -538,10 +617,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                                       : 'bg-amber-50 text-amber-700 border border-amber-200'
                               }`}
                             >
-                              {eq.estado_operativo}
+                              {STATUS_LABELS[eq.estado_operativo] ?? eq.estado_operativo}
                             </span>
                             {!eq.es_propio && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                 Tercero
                               </span>
                             )}
@@ -591,7 +670,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         <tr key={eq.id_equipo} className="hover:bg-slate-50/70">
                           <td className="py-2.5 px-3 font-mono">
                             <span className="font-bold text-slate-900">
-                              {eq.numero_sticker ? `#${eq.numero_sticker}` : 'S/N'}
+                              {eq.numero_sticker ? formatEquipmentCode(eq.numero_sticker) : 'S/N'}
                             </span>
                             <span className="block text-[11px] text-slate-500 truncate">{eq.numero_serie}</span>
                           </td>
@@ -599,7 +678,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             <span className="font-semibold text-slate-800 block truncate" title={eq.nombre_articulo}>
                               {eq.nombre_articulo}
                             </span>
-                            <span className="text-[10px] text-slate-400 block truncate">
+                            <span className="text-[11px] text-slate-400 block truncate">
                               {eq.estado_operativo === 'DE_BAJA'
                                 ? eq.motivo_baja || 'Baja patrimonial'
                                 : eq.habilitado_ministerio
@@ -613,7 +692,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           <td className="py-2.5 px-3">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                                className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
                                   eq.estado_operativo === 'DE_BAJA'
                                     ? 'bg-rose-50 text-rose-700 border border-rose-200'
                                     : eq.estado_operativo === 'DISPONIBLE'
@@ -623,9 +702,9 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                                         : 'bg-amber-50 text-amber-700 border border-amber-200'
                                 }`}
                               >
-                                {eq.estado_operativo}
+                                {STATUS_LABELS[eq.estado_operativo] ?? eq.estado_operativo}
                               </span>
-                              <span className="text-[10px] text-slate-500 truncate">
+                              <span className="text-[11px] text-slate-500 truncate">
                                 {eq.es_propio ? 'Propio' : `Tercero${eq.propietario_tercero ? ` (${eq.propietario_tercero})` : ''}`}
                               </span>
                             </div>
@@ -738,7 +817,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           <td className="py-2.5 px-3 font-mono text-slate-500">#{art.articulo}</td>
                           <td className="py-2.5 px-3 font-bold text-slate-900 truncate" title={art.nombre}>{art.nombre}</td>
                           <td className="py-2.5 px-3">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[10px] font-bold truncate inline-block max-w-full">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold truncate inline-block max-w-full">
                               {art.categoria}
                             </span>
                           </td>
@@ -1142,7 +1221,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono font-bold text-xs text-slate-900">{u.login_name}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-cpvs-blue">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-cpvs-blue">
                             {u.rol}
                           </span>
                         </div>
@@ -1155,14 +1234,18 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openEditUser(u)}
-                          className="p-1.5 rounded-lg text-cpvs-blue bg-blue-50 cursor-pointer"
+                          aria-label={`Editar a ${u.login_name}`}
+                          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-cpvs-blue bg-blue-50 cursor-pointer"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => toggleUser(u)}
-                          className={`p-1.5 rounded-lg cursor-pointer ${
+                          disabled={u.id_usuarios === currentUserId}
+                          title={u.id_usuarios === currentUserId ? 'No podés bloquear tu propia cuenta' : undefined}
+                          aria-label={u.activo === 'S' ? `Bloquear a ${u.login_name}` : `Habilitar a ${u.login_name}`}
+                          className={`p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                             u.activo === 'S' ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
                           }`}
                         >
@@ -1193,7 +1276,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           <td className="py-2.5 px-3 text-slate-500 truncate" title={u.email || ''}>{u.email || '—'}</td>
                           <td className="py-2.5 px-3">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-block truncate max-w-full ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold inline-block truncate max-w-full ${
                                 u.rol === 'ADMIN'
                                   ? 'bg-blue-50 text-cpvs-blue border border-blue-200'
                                   : 'bg-slate-100 text-slate-700'
@@ -1220,7 +1303,9 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => toggleUser(u)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                              disabled={u.id_usuarios === currentUserId}
+                              title={u.id_usuarios === currentUserId ? 'No podés bloquear tu propia cuenta' : undefined}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                 u.activo === 'S'
                                   ? 'text-rose-700 bg-rose-50 hover:bg-rose-100'
                                   : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
@@ -1242,38 +1327,54 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
               <div>
                 <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs font-bold text-slate-600">
-                    Registro inmutable de cambios administrativos ({auditLogs.length} eventos recientes)
+                    Registro inmutable de cambios administrativos ({filteredAudit.length} eventos)
                   </span>
-                  <select
-                    value={auditEntityFilter}
-                    onChange={(e) => setAuditEntityFilter(e.target.value)}
-                    className="px-3 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl"
-                  >
-                    <option value="ALL">Todas las Entidades</option>
-                    <option value="equipos_biomedicos">Equipos Biomédicos</option>
-                    <option value="ubicaciones">Ubicaciones</option>
-                    <option value="articulos">Modelos / Artículos</option>
-                    <option value="usuarios">Usuarios y Sesiones</option>
-                  </select>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label="Filtrar por tipo de acción"
+                      value={auditActionFilter}
+                      onChange={(e) => {
+                        setAuditActionFilter(e.target.value as 'CAMBIOS' | 'ALL' | 'LOGIN');
+                        setAuditVisible(AUDIT_PAGE_SIZE);
+                      }}
+                      className="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl"
+                    >
+                      <option value="CAMBIOS">Solo cambios (sin inicios de sesión)</option>
+                      <option value="LOGIN">Solo inicios de sesión</option>
+                      <option value="ALL">Todo</option>
+                    </select>
+                    <select
+                      aria-label="Filtrar por entidad"
+                      value={auditEntityFilter}
+                      onChange={(e) => setAuditEntityFilter(e.target.value)}
+                      className="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl"
+                    >
+                      <option value="ALL">Todas las Entidades</option>
+                      <option value="equipos_biomedicos">Equipos Biomédicos</option>
+                      <option value="ubicaciones">Ubicaciones</option>
+                      <option value="articulos">Modelos / Artículos</option>
+                      <option value="usuarios">Usuarios y Sesiones</option>
+                    </select>
+                  </div>
                 </div>
 
                 {/* Vista Mobile / Tablet (< lg) Auditoría */}
                 <div className="lg:hidden divide-y divide-slate-100">
-                  {auditLogs.map((log) => (
+                  {visibleAudit.map((log) => (
                     <div key={log.id_auditoria} className="p-3.5 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-slate-100 text-slate-700">
-                          {log.accion}
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-700">
+                          {AUDIT_ACTION_LABELS[log.accion] ?? log.accion}
                         </span>
-                        <span className="font-mono text-[10px] text-slate-400">{log.creado_el}</span>
+                        <span className="font-mono text-[11px] text-slate-500">{formatAuditDate(log.creado_el)}</span>
                       </div>
                       <p className="text-xs font-bold text-slate-800">
-                        {log.usuario_nombre || 'Sistema'} · <span className="font-mono text-cpvs-blue">{log.entidad}{log.entidad_id ? ` #${log.entidad_id}` : ''}</span>
+                        {log.usuario_nombre || 'Sistema'} · <span className="text-cpvs-blue">{auditEntityText(log)}</span>
                       </p>
                       <p className="text-[11px] text-slate-600">{log.motivo || '—'}</p>
                     </div>
                   ))}
-                  {auditLogs.length === 0 && (
+                  {filteredAudit.length === 0 && (
                     <div className="py-10 text-center text-xs text-slate-400">
                       Aún no hay eventos registrados para este filtro.
                     </div>
@@ -1292,26 +1393,26 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {auditLogs.map((log) => (
+                      {visibleAudit.map((log) => (
                         <tr key={log.id_auditoria} className="hover:bg-slate-50/70">
                           <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 truncate">
-                            {log.creado_el}
+                            {formatAuditDate(log.creado_el)}
                           </td>
                           <td className="py-2.5 px-3 font-semibold text-slate-800 truncate" title={log.usuario_nombre || 'Sistema'}>
                             {log.usuario_nombre || 'Sistema'}
                           </td>
                           <td className="py-2.5 px-3">
-                            <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-100 text-slate-700">
-                              {log.accion}
+                            <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 whitespace-nowrap">
+                              {AUDIT_ACTION_LABELS[log.accion] ?? log.accion}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px] text-cpvs-blue truncate">
-                            {log.entidad} {log.entidad_id ? `#${log.entidad_id}` : ''}
+                          <td className="py-2.5 px-3 text-[11px] text-cpvs-blue font-semibold truncate">
+                            {auditEntityText(log)}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 truncate" title={log.motivo || ''}>{log.motivo || '—'}</td>
                         </tr>
                       ))}
-                      {auditLogs.length === 0 && (
+                      {filteredAudit.length === 0 && (
                         <tr>
                           <td colSpan={5} className="py-10 text-center text-slate-400">
                             Aún no hay eventos registrados para este filtro.
@@ -1321,6 +1422,21 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     </tbody>
                   </table>
                 </div>
+
+                {filteredAudit.length > visibleAudit.length && (
+                  <div className="p-4 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+                    <span className="text-xs text-slate-500">
+                      Mostrando {visibleAudit.length} de {filteredAudit.length} eventos
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAuditVisible((n) => n + AUDIT_PAGE_SIZE)}
+                      className="px-4 py-2 min-h-[40px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 border border-blue-200 hover:bg-blue-100 cursor-pointer"
+                    >
+                      Ver {Math.min(AUDIT_PAGE_SIZE, filteredAudit.length - visibleAudit.length)} más
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </>
@@ -1329,7 +1445,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
 
       {/* MODAL ARTÍCULO */}
       {articleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div role="dialog" aria-modal="true" aria-label={editingArticle ? 'Editar modelo' : 'Nuevo modelo'} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
             <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold">{editingArticle ? 'Editar Modelo' : 'Nuevo Modelo Electromédico'}</h3>
@@ -1393,7 +1509,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
 
       {/* MODAL USUARIO */}
       {userModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div role="dialog" aria-modal="true" aria-label={editingUser ? 'Editar operador' : 'Nuevo operador'} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
             <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold">{editingUser ? `Editar Operador (${editingUser.login_name})` : 'Nuevo Operador'}</h3>
@@ -1491,7 +1607,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
 
       {/* MODAL TIPO DE EQUIPO */}
       {typeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div role="dialog" aria-modal="true" aria-label={editingType ? 'Editar tipo de equipo' : 'Nuevo tipo de equipo'} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
             <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold">{editingType ? `Editar Tipo (${editingType.codigo})` : 'Nuevo Tipo de Equipo'}</h3>
@@ -1555,7 +1671,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
 
       {/* MODAL SEDE */}
       {branchModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div role="dialog" aria-modal="true" aria-label={editingBranch ? 'Editar sede' : 'Nueva sede'} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
             <div className="bg-cpvs-blue px-5 py-3.5 text-white flex items-center justify-between shrink-0">
               <h3 className="text-sm font-bold">{editingBranch ? `Editar Sede (${editingBranch.nombre})` : 'Nueva Sede Institucional'}</h3>

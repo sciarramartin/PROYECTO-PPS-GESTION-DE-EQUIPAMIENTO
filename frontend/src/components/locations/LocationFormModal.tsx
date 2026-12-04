@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useEscapeKey } from '../common/useEscapeKey';
 import { X, Save, AlertCircle, Building2, Trash2, Power } from 'lucide-react';
 import { api } from '../../services/api';
 import { Branch, Location, TipoUbicacion } from '../../types';
@@ -54,6 +55,8 @@ export const LocationFormModal: React.FC<LocationFormModalProps> = ({
       setCama('');
     }
   }, [isOpen, location]);
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -113,7 +116,7 @@ export const LocationFormModal: React.FC<LocationFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div role="dialog" aria-modal="true" aria-label={location ? 'Editar sector o cama' : 'Nuevo sector o cama'} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
         <div className="bg-gradient-to-r from-cpvs-blue to-blue-700 px-5 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">

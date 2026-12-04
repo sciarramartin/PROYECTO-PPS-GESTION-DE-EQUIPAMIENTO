@@ -88,6 +88,7 @@ export class DashboardRepository {
       SELECT 
         d.id_depositos AS deposito_id,
         d.nombre AS nombre_servicio,
+        (SELECT MAX(u.sector_piso) FROM ubicaciones u WHERE u.id_deposito_legacy = d.id_depositos) AS sector_piso_db,
         COUNT(e.id_equipo) AS total_equipos,
         SUM(CASE WHEN e.estado_operativo = 'DISPONIBLE' THEN 1 ELSE 0 END) AS disponibles,
         SUM(CASE WHEN e.estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
@@ -146,7 +147,8 @@ export class DashboardRepository {
       desglose_por_servicio: desglose.map((d: any) => ({
         deposito_id: Number(d.deposito_id),
         nombre_servicio: d.nombre_servicio.trim(),
-        piso_sector: getPisoSector(d.nombre_servicio),
+        // Fuente única de verdad: el piso cargado en Sectores y Camas. El mapeo por nombre queda solo de respaldo.
+        piso_sector: d.sector_piso_db ? String(d.sector_piso_db).trim() : getPisoSector(d.nombre_servicio),
         total_equipos: Number(d.total_equipos || 0),
         disponibles: Number(d.disponibles || 0),
         en_uso: Number(d.en_uso || 0),

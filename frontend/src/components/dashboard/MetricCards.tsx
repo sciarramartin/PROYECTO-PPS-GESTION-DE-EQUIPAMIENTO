@@ -91,7 +91,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                 <span className="text-xl font-black text-slate-900 tracking-tight font-mono">
                   {pctLibres}%
                 </span>
-                <span className="text-[9px] font-semibold text-emerald-700 uppercase tracking-wider">
+                <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
                   Libres
                 </span>
               </div>
@@ -117,7 +117,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
               <span className="text-2xl font-black text-slate-900 font-mono tracking-tight">
                 {totales_globales.total_equipos}
               </span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">En toda la clínica</span>
+              <span className="text-[11px] text-slate-400 block mt-0.5">En toda la clínica</span>
             </div>
 
             <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-3">
@@ -128,7 +128,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
               <span className="text-2xl font-black text-emerald-700 font-mono tracking-tight">
                 {totales_globales.disponibles}
               </span>
-              <span className="text-[10px] text-emerald-600 block mt-0.5">Listos para asignar</span>
+              <span className="text-[11px] text-emerald-600 block mt-0.5">Listos para asignar</span>
             </div>
 
             <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-3">
@@ -139,7 +139,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
               <span className="text-2xl font-black text-blue-700 font-mono tracking-tight">
                 {totales_globales.en_uso}
               </span>
-              <span className="text-[10px] text-blue-600 block mt-0.5">Conectados en salas</span>
+              <span className="text-[11px] text-blue-600 block mt-0.5">Conectados en salas</span>
             </div>
 
             <div className="bg-amber-50/50 border border-amber-100 rounded-xl p-3">
@@ -150,7 +150,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
               <span className="text-2xl font-black text-amber-700 font-mono tracking-tight">
                 {totales_globales.en_mantenimiento}
               </span>
-              <span className="text-[10px] text-amber-600 block mt-0.5">En reparación</span>
+              <span className="text-[11px] text-amber-600 block mt-0.5">En reparación</span>
             </div>
           </div>
         </div>
@@ -221,7 +221,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                         d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                       />
                     </svg>
-                    <span className="absolute inset-0 flex items-center justify-center font-mono font-bold text-[10px] text-slate-800">
+                    <span className="absolute inset-0 flex items-center justify-center font-mono font-bold text-[11px] text-slate-800">
                       {ratioLibres}%
                     </span>
                   </div>
@@ -237,7 +237,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
 
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                    <span className="text-slate-600 font-medium">En Uso:</span>
+                    <span className="text-slate-600 font-medium">En Paciente:</span>
                     <span className="font-bold text-slate-900 font-mono">{cat.en_uso}</span>
                   </div>
 

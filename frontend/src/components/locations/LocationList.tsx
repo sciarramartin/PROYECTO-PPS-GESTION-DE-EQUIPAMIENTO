@@ -2,6 +2,13 @@ import React, { useState } from 'react';
 import { Building2, Bed, Wrench, CheckCircle, Search, ArrowRight, Zap, Plus, Pencil } from 'lucide-react';
 import { Location } from '../../types';
 
+const LOCATION_TYPE_LABELS: Record<string, string> = {
+  SERVICIO: 'Servicio',
+  DEPOSITO: 'Depósito',
+  HABITACION: 'Cama',
+  TALLER: 'Taller',
+};
+
 interface LocationListProps {
   locations: Location[];
   onSelectLocation?: (loc: Location) => void;
@@ -146,25 +153,21 @@ export const LocationList: React.FC<LocationListProps> = ({
                   <span className="font-bold text-xs text-slate-900 truncate">
                     {loc.nombre}
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-slate-100 text-slate-600 shrink-0">
-                    #{loc.id_ubicacion}
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded tracking-wide bg-slate-100 text-slate-600 shrink-0">
+                    {LOCATION_TYPE_LABELS[loc.tipo_ubicacion] ?? loc.tipo_ubicacion}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1">
                   <span className="font-semibold text-cpvs-blue">{loc.sector_piso || 'Sede Central'}</span>
-                  <span>•</span>
-                  <span className="uppercase text-[10px] font-medium text-slate-400">
-                    {loc.tipo_ubicacion}
-                  </span>
                 </div>
 
-                {/* Trazabilidad con el Sistema Legado */}
-                <div className="mt-2 pt-1.5 border-t border-slate-200/50 text-[10px] font-mono text-slate-400 flex items-center justify-between">
+                {/* Referencia física de la ubicación (sin jerga técnica) */}
+                <div className="mt-2 pt-1.5 border-t border-slate-200/50 text-[11px] text-slate-500 flex items-center justify-between">
                   <span className="truncate">
-                    {loc.id_deposito_legacy 
-                      ? `Depósito Legado #${loc.id_deposito_legacy}` 
-                      : `Hab. ${loc.nro_habitacion_legacy} - Cama ${loc.cama_legacy}`}
+                    {loc.id_deposito_legacy
+                      ? 'Depósito propio del servicio'
+                      : `Hab. ${loc.nro_habitacion_legacy} · Cama ${loc.cama_legacy}`}
                   </span>
                   <span className="text-emerald-600 flex items-center gap-0.5 font-sans font-semibold shrink-0">
                     <CheckCircle className="w-3 h-3" /> Activo
@@ -192,6 +195,7 @@ export const LocationList: React.FC<LocationListProps> = ({
                     onClick={() => onOpenEditLocation?.(loc)}
                     className="p-2.5 sm:p-1.5 min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-xl sm:rounded-lg text-slate-500 hover:text-cpvs-blue hover:bg-blue-50 bg-slate-100 sm:bg-transparent transition-colors cursor-pointer"
                     title={`Editar ${loc.nombre}`}
+                    aria-label={`Editar ${loc.nombre}`}
                   >
                     <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>

@@ -422,7 +422,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
       )}
 
       {/* Modal Preview Interactivo */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs no-print">
+      <div role="dialog" aria-modal="true" aria-label="Etiquetas y códigos QR" className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs no-print">
         <div
           className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 max-w-4xl w-full overflow-hidden flex flex-col max-h-[94vh]"
           onClick={(e) => e.stopPropagation()}

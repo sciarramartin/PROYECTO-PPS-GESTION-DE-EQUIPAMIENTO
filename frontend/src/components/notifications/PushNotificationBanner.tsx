@@ -45,7 +45,7 @@ export const PushNotificationBanner: React.FC<PushNotificationBannerProps> = ({
         className="bg-slate-900/95 backdrop-blur-md text-white border border-white/20 rounded-2xl p-3.5 shadow-2xl cursor-pointer hover:bg-slate-900 transition-all group"
       >
         {/* Cabecera Tipo Push iOS/Android */}
-        <div className="flex items-center justify-between pb-1.5 border-b border-white/10 text-[10px] text-slate-400">
+        <div className="flex items-center justify-between pb-1.5 border-b border-white/10 text-[11px] text-slate-400">
           <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-300">
             <div className="w-4 h-4 rounded bg-cpvs-blue flex items-center justify-center">
               <Bell className="w-2.5 h-2.5 text-white" />

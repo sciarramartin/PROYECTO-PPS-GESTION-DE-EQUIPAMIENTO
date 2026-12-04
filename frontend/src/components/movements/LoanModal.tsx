@@ -153,19 +153,24 @@ export const LoanModal: React.FC<LoanModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div 
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Asignar equipo a sala o cama"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div
         className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 max-w-xl w-full overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Modal */}
-        <div className="bg-gradient-to-r from-cpvs-navy via-cpvs-blue to-cpvs-cyan p-4 sm:p-5 text-white flex items-center justify-between">
+        {/* Header Modal (fijo: el título y el botón de cerrar nunca se recortan al hacer scroll) */}
+        <div className="bg-gradient-to-r from-cpvs-navy via-cpvs-blue to-cpvs-cyan p-4 sm:p-5 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-xs flex items-center justify-center border border-white/20">
               <Zap className="w-5 h-5 text-amber-300" />
             </div>
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-white/80">Gestión de Salas</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-white/80">Gestión de Salas</span>
               <h2 className="text-base sm:text-lg font-black tracking-tight text-white leading-tight">
                 Asignar Equipo a Sala / Cama
               </h2>
@@ -173,7 +178,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="text-white/70 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="text-white/80 hover:text-white p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Cerrar modal"
           >
             <X className="w-5 h-5" />
@@ -262,7 +267,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
                           </span>
                           <span className="truncate">{eq.nombre_articulo}</span>
                         </div>
-                        <span className={`font-mono text-[10px] shrink-0 ${
+                        <span className={`font-mono text-[11px] shrink-0 ${
                           selectedEquipmentId === eq.id_equipo ? 'text-white/80' : 'text-slate-400'
                         }`}>
                           {eq.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}
@@ -347,7 +352,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
                       <div className="truncate pr-1">
                         <span className="block truncate">{loc.nombre}</span>
                         {loc.sector_piso && (
-                          <span className={`text-[10px] block truncate ${isSelected ? 'text-white/80' : 'text-slate-400'}`}>
+                          <span className={`text-[11px] block truncate ${isSelected ? 'text-white/80' : 'text-slate-400'}`}>
                             {loc.sector_piso}
                           </span>
                         )}
@@ -401,7 +406,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
               </select>
               <span className="text-[11px] text-slate-500 shrink-0">después del préstamo</span>
             </div>
-            <p className="text-[10px] text-slate-400 leading-snug">
+            <p className="text-[11px] text-slate-400 leading-snug">
               Por defecto se avisa a las 24 horas. Podés cambiarlo según el equipo o el sector.
             </p>
           </div>

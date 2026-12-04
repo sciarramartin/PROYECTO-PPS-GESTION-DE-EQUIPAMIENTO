@@ -114,6 +114,10 @@ export class UserService {
       const before = this.repo.findById(id);
       if (!before) throw NotFoundError(`Usuario con ID ${id} no encontrado.`);
 
+      if (!activo && actor && actor.id_usuarios === id) {
+        throw ConflictError('No podés bloquear tu propia cuenta: perderías el acceso al sistema.');
+      }
+
       if (!activo && before.rol === 'ADMIN' && before.activo === 'S') {
         if (this.repo.countActiveAdmins() <= 1) {
           throw ConflictError('No se puede desactivar al último administrador activo del sistema.');

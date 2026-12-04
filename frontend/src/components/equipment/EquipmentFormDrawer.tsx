@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useEscapeKey } from '../common/useEscapeKey';
 import {
   X,
   Save,
@@ -105,6 +106,8 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
     }
   }, [numeroSticker, numeroSerie, equipment, qrManuallyEdited]);
 
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,7 +187,7 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs">
+    <div role="dialog" aria-modal="true" aria-label={equipment ? 'Editar ficha del equipo' : 'Nuevo equipo'} className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs">
       <div className="bg-white w-full max-w-lg h-full shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200">
         {/* Header */}
         <div className="bg-gradient-to-r from-cpvs-blue to-blue-700 px-5 py-4 text-white flex items-center justify-between shrink-0">

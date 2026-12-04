@@ -29,7 +29,7 @@ export const Footer: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-8 pt-4 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center text-[10px] text-slate-500 gap-2">
+        <div className="mt-8 pt-4 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-500 gap-2">
           <p>© 2026 Servicios Médicos S.R.L. - Todos los derechos reservados.</p>
           <p className="font-mono">Martín Sciarra • Legajo 69650 UTN FRC</p>
         </div>

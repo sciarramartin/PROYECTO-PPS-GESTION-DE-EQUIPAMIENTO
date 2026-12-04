@@ -22,12 +22,60 @@ import { LocationFormModal } from './components/locations/LocationFormModal';
 import { BackofficeView } from './components/admin/BackofficeView';
 import { HelpCenterView } from './components/help/HelpCenterView';
 import { GuidedTourOverlay } from './components/help/GuidedTourOverlay';
-import { RefreshCw, AlertCircle, Zap, Camera } from 'lucide-react';
+import { ErrorState, DEFAULT_CONNECTION_ERROR } from './components/common/ErrorState';
+import { RefreshCw, Zap, Camera, ShieldCheck } from 'lucide-react';
+
+// Rutas por hash (#/inventario): permiten botón Atrás, links directos y compartir pantallas
+// sin necesitar reglas de reescritura en el hosting.
+const TAB_ROUTES: Record<AppTab, string> = {
+  dashboard: 'tablero',
+  equipos: 'inventario',
+  traslados: 'traslados',
+  ubicaciones: 'sectores',
+  admin: 'admin',
+  ayuda: 'ayuda',
+};
+
+const TAB_TITLES: Record<AppTab, string> = {
+  dashboard: 'Tablero General',
+  equipos: 'Inventario de Equipos Biomédicos',
+  traslados: 'Traslados y Préstamos a Salas',
+  ubicaciones: 'Catálogo de Sectores y Camas',
+  admin: 'Administración Backoffice',
+  ayuda: 'Manual, Preguntas Frecuentes y Ayuda',
+};
+
+const tabFromHash = (): AppTab => {
+  const route = window.location.hash.replace(/^#\/?/, '');
+  const found = (Object.keys(TAB_ROUTES) as AppTab[]).find((t) => TAB_ROUTES[t] === route);
+  return found ?? 'dashboard';
+};
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [activeTab, setActiveTabState] = useState<AppTab>(tabFromHash);
+
+  const setActiveTab = (tab: AppTab) => {
+    const hash = `#/${TAB_ROUTES[tab]}`;
+    if (window.location.hash !== hash) {
+      window.location.hash = hash;
+    }
+    setActiveTabState(tab);
+    window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    const onHashChange = () => setActiveTabState(tabFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    document.title = `${TAB_TITLES[activeTab]} · CPVS Biomédico`;
+  }, [activeTab]);
   const [isGuidedTourOpen, setIsGuidedTourOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  // false mientras se valida un token guardado (evita parpadeos de "solo administradores")
+  const [authReady, setAuthReady] = useState<boolean>(() => !getStoredToken());
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
   const [loginReason, setLoginReason] = useState<string | undefined>(undefined);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -229,7 +277,7 @@ export const App: React.FC = () => {
       setDataVersion((v) => v + 1);
     } catch (err: any) {
       console.error('Error al cargar datos:', err);
-      setError('No se pudo conectar con el servidor de base de datos. Verifica que el backend esté corriendo en http://localhost:3001.');
+      setError(DEFAULT_CONNECTION_ERROR);
     } finally {
       setLoading(false);
     }
@@ -238,7 +286,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadData();
     if (getStoredToken()) {
-      api.getMe().then(setCurrentUser).catch(() => api.logout());
+      api
+        .getMe()
+        .then(setCurrentUser)
+        .catch(() => api.logout())
+        .finally(() => setAuthReady(true));
     }
   }, []);
 
@@ -318,9 +370,13 @@ export const App: React.FC = () => {
       {/* Contenido Principal */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-6 pb-28 md:pb-12">
         {/* Encabezado de Página Editorial */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
-          <div>
-            <div className="flex items-center gap-2">
+        <div
+          className={`flex justify-between gap-3 pb-1 ${
+            activeTab === 'dashboard' ? 'flex-col sm:flex-row sm:items-center' : 'flex-row items-start sm:items-center'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="hidden sm:flex items-center gap-2">
               <span className="text-[11px] font-bold text-cpvs-blue tracking-wider uppercase bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100/80">
                 Clínica Privada Vélez Sarsfield
               </span>
@@ -330,54 +386,58 @@ export const App: React.FC = () => {
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
-              {activeTab === 'dashboard' ? 'Tablero General' :
-               activeTab === 'equipos' ? 'Inventario de Equipos Biomédicos' :
-               activeTab === 'traslados' ? 'Traslados y Préstamos a Salas' :
-               activeTab === 'ubicaciones' ? 'Catálogo de Sectores y Camas' :
-               activeTab === 'ayuda' ? 'Manual, Preguntas Frecuentes y Ayuda' :
-               'Administración Backoffice'}
+              {TAB_TITLES[activeTab]}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            {/* Botón Principal Destacado: Asignar Equipo a Sala */}
-            <button
-              data-tour="tour-action-loan"
-              onClick={() => handleOpenLoan()}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
-              title="Asignar y trasladar equipo a una habitación o cama"
-            >
-              <Zap className="w-4 h-4 text-amber-300" />
-              <span>+ Asignar equipo a sala</span>
-            </button>
+          {activeTab !== 'ayuda' && (
+            <div className={`flex items-center gap-2.5 shrink-0 ${activeTab === 'dashboard' ? 'w-full sm:w-auto' : ''}`}>
+              {/* Acción principal: solo en el Tablero. El resto de las pantallas ya tiene su propio botón de asignar. */}
+              {activeTab === 'dashboard' && (
+                <button
+                  data-tour="tour-action-loan"
+                  onClick={() => handleOpenLoan()}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
+                  title="Asignar y trasladar equipo a una habitación o cama"
+                >
+                  <Zap className="w-4 h-4 text-amber-300" />
+                  <span>+ Asignar equipo a sala</span>
+                </button>
+              )}
 
-            {/* Sincronización */}
-            <button
-              data-tour="tour-sync"
-              onClick={loadData}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue transition-all shadow-2xs active:scale-95 cursor-pointer shrink-0"
-              title="Sincronizar datos con la base de datos"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cpvs-blue' : ''}`} />
-              <span className="hidden sm:inline">Sincronizar</span>
-            </button>
-          </div>
+              {/* Sincronización */}
+              <button
+                data-tour="tour-sync"
+                onClick={loadData}
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold bg-white border border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue transition-all shadow-2xs active:scale-95 cursor-pointer shrink-0"
+                title="Sincronizar datos con la base de datos"
+                aria-label="Sincronizar datos"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cpvs-blue' : ''}`} />
+                <span className="hidden sm:inline">Sincronizar</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Notificación de Error si la API no responde */}
-        {error && (
-          <div className="p-4 bg-rose-50 border-l-4 border-l-rose-500 rounded-xl text-xs text-rose-800 flex items-start gap-2 shadow-xs">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">Error de Conexión:</p>
-              <p>{error}</p>
-            </div>
-          </div>
+        {/* Error de carga: se muestra una sola vez (no en Ayuda) y con acción de reintento */}
+        {error && activeTab !== 'ayuda' && summary && (
+          <ErrorState
+            title="No se pudieron actualizar los datos"
+            message={`${error} Estás viendo la última información cargada.`}
+            onRetry={loadData}
+            retrying={loading}
+          />
+        )}
+
+        {/* Si la carga inicial falló no hay datos que mostrar: nada de "0 equipos" ni "todos libres" */}
+        {error && !summary && ['dashboard', 'equipos', 'ubicaciones'].includes(activeTab) && (
+          <ErrorState variant="panel" message={error} onRetry={loadData} retrying={loading} />
         )}
 
         {/* Vista: Tablero Principal (US-01) */}
-        {activeTab === 'dashboard' && (
+        {activeTab === 'dashboard' && !(error && !summary) && (
           <div className="space-y-6">
             <MetricCards 
               summary={summary} 
@@ -392,7 +452,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Vista: Inventario Completo (US-02, US-03, US-06) */}
-        {activeTab === 'equipos' && (
+        {activeTab === 'equipos' && !(error && !summary) && (
           <div className="space-y-4">
             <EquipmentTable
               equipment={equipment}
@@ -428,7 +488,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Vista: Ubicaciones Unificadas (US-04) */}
-        {activeTab === 'ubicaciones' && (
+        {activeTab === 'ubicaciones' && !(error && !summary) && (
           <div className="space-y-4">
             <LocationList 
               locations={locations} 
@@ -455,6 +515,7 @@ export const App: React.FC = () => {
         {/* Vista: Hub Backoffice Unificado (US-23, solo ADMIN) */}
         {activeTab === 'admin' && currentUser?.rol === 'ADMIN' && (
           <BackofficeView
+            currentUserId={currentUser.id_usuarios}
             refreshKey={dataVersion}
             onOpenCreateEquipment={() => {
               setEditingEquipment(null);
@@ -477,6 +538,24 @@ export const App: React.FC = () => {
           />
         )}
 
+        {/* Acceso directo a #/admin sin sesión de administrador */}
+        {activeTab === 'admin' && authReady && currentUser?.rol !== 'ADMIN' && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs py-14 px-6 text-center space-y-3">
+            <ShieldCheck className="w-9 h-9 text-cpvs-blue mx-auto" />
+            <p className="text-sm font-bold text-slate-900">Esta sección es solo para administradores</p>
+            <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+              Iniciá sesión con un usuario con rol ADMIN para gestionar equipos, sectores, usuarios y auditoría.
+            </p>
+            <button
+              type="button"
+              onClick={() => handleOpenLogin('Iniciá sesión como administrador para entrar al Backoffice.')}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 transition-all active:scale-95 cursor-pointer"
+            >
+              Iniciar sesión
+            </button>
+          </div>
+        )}
+
         {/* Vista: Centro de Ayuda, Manual y Preguntas Frecuentes */}
         {activeTab === 'ayuda' && (
           <HelpCenterView
@@ -496,15 +575,16 @@ export const App: React.FC = () => {
 
       {/* BOTÓN FLOTANTE (FAB) PARA MÓVIL: ESCÁNER CON CÁMARA */}
       {activeTab !== 'ayuda' && (
-        <div className="md:hidden fixed bottom-[76px] right-4 z-40">
+        <div className="md:hidden fixed bottom-[76px] right-3 z-40">
+          {/* Botón compacto (solo ícono) para no tapar las acciones de las filas */}
           <button
             data-tour="tour-scanner"
             onClick={() => setIsMobileScannerOpen(true)}
-            className="flex items-center gap-2 px-4 py-3 min-h-[48px] bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan text-white font-bold text-xs rounded-full shadow-2xl active:scale-90 transition-all border-2 border-white cursor-pointer ring-4 ring-cpvs-blue/20"
+            className="flex items-center justify-center w-12 h-12 bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan text-white rounded-full shadow-xl active:scale-90 transition-all border-2 border-white cursor-pointer"
             title="Escanear sticker o código con la cámara del celular"
+            aria-label="Escanear QR con la cámara"
           >
-            <Camera className="w-4 h-4 text-amber-300 animate-pulse" />
-            <span>Escanear QR</span>
+            <Camera className="w-5 h-5 text-amber-300" />
           </button>
         </div>
       )}
