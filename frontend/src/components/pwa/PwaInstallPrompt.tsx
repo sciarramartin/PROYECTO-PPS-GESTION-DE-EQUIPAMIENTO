@@ -1,22 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Download, X, Smartphone } from 'lucide-react';
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
+import { canPromptInstall, isStandalone, onInstallAvailability, promptInstall } from '../../services/pwaInstall';
 
 const DISMISS_KEY = 'cpvs_pwa_install_dismissed';
 
-function isStandalone(): boolean {
-  if (typeof window === 'undefined') return false;
-  const displayStandalone = window.matchMedia?.('(display-mode: standalone)').matches;
-  const iosStandalone = (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-  return Boolean(displayStandalone || iosStandalone);
-}
-
 export const PwaInstallPrompt: React.FC = () => {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
   const [installing, setInstalling] = useState(false);
 
@@ -29,40 +17,19 @@ export const PwaInstallPrompt: React.FC = () => {
       // localStorage puede estar bloqueado en modo privado
     }
 
-    const handleBeforeInstall = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
-      setVisible(true);
-    };
-
-    const handleInstalled = () => {
-      setVisible(false);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    window.addEventListener('appinstalled', handleInstalled);
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-      window.removeEventListener('appinstalled', handleInstalled);
-    };
+    setVisible(canPromptInstall());
+    return onInstallAvailability((available) => setVisible(available));
   }, []);
 
   const handleInstall = async () => {
-    if (!deferredPrompt) return;
     setInstalling(true);
     try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') {
         setVisible(false);
       }
-    } catch {
-      // Si el navegador cancela el prompt, no hacemos nada.
     } finally {
       setInstalling(false);
-      setDeferredPrompt(null);
     }
   };
 

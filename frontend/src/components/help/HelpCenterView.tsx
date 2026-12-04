@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   HelpCircle,
   BookOpen,
@@ -20,8 +20,11 @@ import {
   Search,
   LogIn,
   Play,
-  ExternalLink
+  ExternalLink,
+  Download,
+  Smartphone
 } from 'lucide-react';
+import { canPromptInstall, isStandalone, onInstallAvailability, promptInstall } from '../../services/pwaInstall';
 
 interface HelpCenterViewProps {
   onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin') => void;
@@ -54,8 +57,31 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
   const [faqSearch, setFaqSearch] = useState('');
   const [openFaqId, setOpenFaqId] = useState<string | null>('faq-1');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [canInstall, setCanInstall] = useState<boolean>(() => canPromptInstall());
+  const [installMessage, setInstallMessage] = useState<string | null>(null);
 
   const appUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+  useEffect(() => {
+    setCanInstall(canPromptInstall());
+    return onInstallAvailability(setCanInstall);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (isStandalone()) {
+      setInstallMessage('La app ya está instalada en este dispositivo.');
+      return;
+    }
+
+    const outcome = await promptInstall();
+    if (outcome === 'accepted') {
+      setInstallMessage('¡Listo! La app quedó instalada en tu pantalla de inicio.');
+    } else if (outcome === 'dismissed') {
+      setInstallMessage('Instalación cancelada. Podés intentarlo de nuevo cuando quieras.');
+    } else {
+      setInstallMessage('Tu navegador no mostró el instalador automático. Seguí los pasos de abajo según tu celular.');
+    }
+  };
 
   const handleCopyUrl = async () => {
     try {
@@ -254,6 +280,57 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
             {copiedLink ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
             <span>{copiedLink ? '¡Link copiado!' : 'Copiar link de acceso'}</span>
           </button>
+        </div>
+      </section>
+
+      {/* Instalación de la App en el celular */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Smartphone className="w-5 h-5 text-cpvs-blue" />
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
+              Instalar la app en el celular
+            </h3>
+          </div>
+          <span className="text-xs text-slate-500">Se instala desde el navegador, sin tienda de apps</span>
+        </div>
+
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          La app es una <strong>PWA</strong>: se agrega a la pantalla de inicio y se abre como una app normal.
+          Después funciona con la cámara para escanear y con las etiquetas QR.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
+            <div className="text-xs font-bold text-slate-900">Android (Chrome)</div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Abrí esta misma página en Chrome y tocá <strong>Instalar app</strong>. Si no aparece,
+              usá el menú <strong>⋮ → Instalar aplicación</strong>.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
+            <div className="text-xs font-bold text-slate-900">iPhone (Safari)</div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Abrí la página en Safari, tocá <strong>Compartir</strong> y elegí
+              <strong> Agregar a pantalla de inicio</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <button
+            type="button"
+            onClick={handleInstallApp}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-cpvs-blue hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md transition-all active:scale-95 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>{canInstall ? 'Instalar app' : 'Cómo instalar la app'}</span>
+          </button>
+          {installMessage && (
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-600">
+              {installMessage}
+            </span>
+          )}
         </div>
       </section>
 

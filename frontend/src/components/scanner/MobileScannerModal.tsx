@@ -503,31 +503,6 @@ export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => handleCodeFound('09')}
-                className="p-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-left transition-all cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <span className="font-mono font-bold text-white block">#09 · En Uso</span>
-                  <span className="text-[10px] text-slate-400 truncate block">Simular QR Bomba</span>
-                </div>
-                <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleCodeFound('R-01')}
-                className="p-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-left transition-all cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <span className="font-mono font-bold text-white block">R-01 · Libre</span>
-                  <span className="text-[10px] text-slate-400 truncate block">Simular QR Resp.</span>
-                </div>
-                <Zap className="w-4 h-4 text-emerald-400 shrink-0" />
-              </button>
-            </div>
           </div>
         </>
       )}
