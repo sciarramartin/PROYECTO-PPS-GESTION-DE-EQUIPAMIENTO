@@ -291,11 +291,11 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                             {getUsageHours(mov.fecha_salida)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-0.5 truncate">
+                        <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
                           <MapPin className="w-3 h-3 text-cpvs-cyan shrink-0" />
-                          <span className="truncate">Cama: <strong>{mov.nombre_ubicacion_destino}</strong></span>
+                          <span className="min-w-0 break-words">Cama: <strong>{mov.nombre_ubicacion_destino}</strong></span>
                           <span className="text-slate-300">•</span>
-                          <span className="text-[10px] text-slate-400 shrink-0">Base: {mov.nombre_ubicacion_origen}</span>
+                          <span className="min-w-0 break-words text-[10px] text-slate-400">Base: {mov.nombre_ubicacion_origen}</span>
                         </div>
                       </div>
                     </div>
