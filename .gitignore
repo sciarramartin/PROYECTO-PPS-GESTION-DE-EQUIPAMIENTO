@@ -49,3 +49,6 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Material de relevamiento con terceros (transcripciones de audio): no se publica
+docs/issues/mantenimiento/_privado/
