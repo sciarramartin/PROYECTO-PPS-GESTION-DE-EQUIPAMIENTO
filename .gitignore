@@ -11,6 +11,8 @@ dist/
 build/
 .next/
 out/
+dev-dist/
+.vercel/
 
 # Environment variables
 .env

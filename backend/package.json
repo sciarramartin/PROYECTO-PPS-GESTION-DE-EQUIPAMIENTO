@@ -6,8 +6,15 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
+    "prestart": "node scripts/seed.mjs",
     "start": "node dist/server.js",
+    "seed": "node scripts/seed.mjs",
+    "seed:force": "node scripts/seed.mjs --force",
+    "backup": "node scripts/backup.mjs",
     "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

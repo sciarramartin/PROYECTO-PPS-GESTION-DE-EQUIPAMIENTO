@@ -77,41 +77,100 @@ export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
     };
   }, [isOpen]);
 
-  // Escaneo automático con BarcodeDetector nativo del navegador si está disponible
+  // Escaneo automático: BarcodeDetector nativo si existe; si no, ZXing como fallback.
   useEffect(() => {
     if (!isOpen || detectedEquipment) return;
-    const BarcodeDetectorApi = (window as any).BarcodeDetector;
-    if (!BarcodeDetectorApi) return;
 
     let cancelled = false;
-    let detector: any = null;
-    try {
-      detector = new BarcodeDetectorApi({ formats: ['qr_code', 'code_128', 'code_39'] });
-    } catch {
-      return;
-    }
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let zxingReader: any = null;
+    let zxingControls: any = null;
 
-    const interval = setInterval(async () => {
-      if (cancelled || !videoRef.current || videoRef.current.readyState < 2) return;
-      try {
-        const codes = await detector.detect(videoRef.current);
-        if (codes && codes.length > 0 && codes[0].rawValue) {
-          handleCodeFound(codes[0].rawValue);
+    const startScanning = async () => {
+      // Al volver de la ficha del equipo, el <video> se remonta: reattach del stream.
+      const video = videoRef.current;
+      if (video && streamRef.current && video.srcObject !== streamRef.current) {
+        video.srcObject = streamRef.current;
+        try {
+          await video.play();
+        } catch {
+          // El navegador puede bloquear el autoplay hasta que haya interacción.
         }
-      } catch {
-        // ignore transient frame error
       }
-    }, 350);
+
+      const BarcodeDetectorApi = (window as any).BarcodeDetector;
+
+      if (BarcodeDetectorApi) {
+        let detector: any = null;
+        try {
+          detector = new BarcodeDetectorApi({ formats: ['qr_code', 'code_128', 'code_39'] });
+        } catch {
+          detector = null;
+        }
+
+        if (detector) {
+          interval = setInterval(async () => {
+            if (cancelled || !videoRef.current || videoRef.current.readyState < 2) return;
+            try {
+              const codes = await detector.detect(videoRef.current);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                handleCodeFound(codes[0].rawValue);
+              }
+            } catch {
+              // ignore transient frame error
+            }
+          }, 350);
+          return;
+        }
+      }
+
+      // Fallback para navegadores sin BarcodeDetector (iOS, Firefox, algunos Android).
+      try {
+        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        if (cancelled || !videoRef.current) return;
+
+        zxingReader = new BrowserMultiFormatReader();
+        zxingControls = await (zxingReader as any).decodeFromVideoElement(
+          videoRef.current,
+          (result: { getText: () => string } | null) => {
+            if (cancelled || !result) return;
+            const text = result.getText?.();
+            if (text) handleCodeFound(text);
+          }
+        );
+      } catch {
+        // Si ZXing falla, queda el ingreso manual.
+      }
+    };
+
+    startScanning();
 
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
+      try {
+        zxingControls?.stop?.();
+      } catch {
+        // ignore
+      }
+      try {
+        zxingReader?.reset?.();
+      } catch {
+        // ignore
+      }
     };
   }, [isOpen, detectedEquipment, equipmentList]);
 
   const startCamera = async () => {
     setCameraError(null);
     try {
+      if (typeof window.isSecureContext === 'boolean' && !window.isSecureContext) {
+        setCameraError(
+          'La cámara requiere HTTPS. Abrí la app desde una URL segura (https://) o usá el ingreso manual.'
+        );
+        return;
+      }
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraError('El navegador no soporta acceso directo a cámara. Usá el ingreso rápido inferior.');
         return;
@@ -137,8 +196,19 @@ export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
       if (capabilities && (capabilities as unknown as { torch?: boolean }).torch) {
         setTorchSupported(true);
       }
-    } catch {
-      setCameraError('Cámara no disponible. Podés escribir el N° de sticker o usar el acceso rápido.');
+    } catch (error) {
+      const name = (error as DOMException)?.name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        setCameraError(
+          'Permiso de cámara denegado. Habilitalo en los ajustes del navegador o usá el ingreso manual.'
+        );
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        setCameraError('No se encontró una cámara disponible en este dispositivo.');
+      } else if (name === 'NotReadableError' || name === 'AbortError') {
+        setCameraError('La cámara está siendo usada por otra aplicación. Cerrala e intentá de nuevo.');
+      } else {
+        setCameraError('Cámara no disponible. Podés escribir el N° de sticker o usar el acceso rápido.');
+      }
     }
   };
 

@@ -5,8 +5,21 @@ import { AuditRepository } from '../repositories/auditRepository';
 import { AuthUser, UserRole } from '../models/types';
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../errors/AppError';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'cpvs-biomedico-dev-secret-2026';
+const DEV_JWT_SECRET = 'cpvs-biomedico-dev-secret-2026';
 const JWT_EXPIRES_IN = '12h';
+
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret) return secret;
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'JWT_SECRET no está definido. Configuralo en el entorno antes de iniciar en producción.'
+    );
+  }
+
+  return DEV_JWT_SECRET;
+}
 
 export interface JwtPayload {
   sub: number;
@@ -66,7 +79,7 @@ export class AuthService {
 
     const token = jwt.sign(
       { sub: user.id_usuarios, login_name: user.login_name, rol: user.rol },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: JWT_EXPIRES_IN }
     );
 
@@ -85,7 +98,7 @@ export class AuthService {
 
   verifyToken(token: string): AuthUser {
     try {
-      const decoded = jwt.verify(token, JWT_SECRET) as unknown as JwtPayload;
+      const decoded = jwt.verify(token, getJwtSecret()) as unknown as JwtPayload;
       const user = this.userRepo.findById(Number(decoded.sub));
       if (!user || user.activo !== 'S') {
         throw UnauthorizedError('Sesión inválida o usuario inactivo.');

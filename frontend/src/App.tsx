@@ -12,6 +12,7 @@ import { LabelPrintModal } from './components/equipment/LabelPrintModal';
 import { MobileScannerModal } from './components/scanner/MobileScannerModal';
 import { PushNotificationBanner } from './components/notifications/PushNotificationBanner';
 import { NotificationCenter } from './components/notifications/NotificationCenter';
+import { PwaInstallPrompt } from './components/pwa/PwaInstallPrompt';
 import { Toast, ToastMessage } from './components/common/Toast';
 import { api, getStoredToken } from './services/api';
 import { DashboardSummary, Equipment, Location, AppNotification, AuthUser } from './types';
@@ -610,6 +611,9 @@ export const App: React.FC = () => {
         onClose={() => setIsGuidedTourOpen(false)}
         onNavigateTab={(tab) => setActiveTab(tab)}
       />
+
+      {/* Aviso de instalación PWA (Android / Chrome) */}
+      <PwaInstallPrompt />
 
       {/* Sistema de Notificaciones Reactivas Toast */}
       <Toast

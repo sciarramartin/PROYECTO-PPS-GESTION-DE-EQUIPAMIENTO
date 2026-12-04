@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Printer, Tag, Layers, Search, RefreshCw, CheckSquare, Square, Scissors } from 'lucide-react';
+import { X, Printer, Tag, Layers, Search, RefreshCw, CheckSquare, Square, Scissors, Download, Share2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Equipment } from '../../types';
 import { formatEquipmentCode } from './EquipmentTable';
@@ -91,6 +91,130 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
   const [loadingQRs, setLoadingQRs] = useState<boolean>(true);
   const [labelSize, setLabelSize] = useState<'standard' | 'compact'>('standard');
   const [cutGuides, setCutGuides] = useState<boolean>(true);
+  const [exporting, setExporting] = useState<boolean>(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  const shortModelName = (name: string) =>
+    name
+      .replace('Bomba de Infusión Continua ', 'Bomba ')
+      .replace('Bomba de Infusión Volumétrica ', 'Bomba ')
+      .replace('Respirador Volumétrico ', 'Resp. ');
+
+  const exportPdf = async (share = false) => {
+    if (labelsWithQR.length === 0) return;
+    setExporting(true);
+    setExportError(null);
+
+    try {
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+      const pageW = 210;
+      const pageH = 297;
+      const margin = 10;
+      const size = labelSize === 'standard' ? 50 : 40;
+      const gap = labelSize === 'standard' ? 5 : 4;
+      const cols = Math.max(1, Math.floor((pageW - margin * 2 + gap) / (size + gap)));
+      const rows = Math.max(1, Math.floor((pageH - margin * 2 + gap) / (size + gap)));
+      const perPage = cols * rows;
+
+      labelsWithQR.forEach((item, index) => {
+        if (index > 0 && index % perPage === 0) doc.addPage();
+
+        const position = index % perPage;
+        const col = position % cols;
+        const row = Math.floor(position / cols);
+        const x = margin + col * (size + gap);
+        const y = margin + row * (size + gap);
+
+        // Marco de la etiqueta
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.2);
+        doc.rect(x, y, size, size);
+
+        // Cabecera CPVS
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(size >= 50 ? 7 : 5.5);
+        doc.text('CPVS · BIOMÉDICO', x + size / 2, y + 3.6, { align: 'center' });
+        doc.setLineWidth(0.3);
+        doc.line(x + 2, y + 4.6, x + size - 2, y + 4.6);
+
+        // QR
+        const qrSize = size * 0.46;
+        const qrX = x + (size - qrSize) / 2;
+        const qrY = y + 5.6;
+        if (item.qrDataUrl) {
+          doc.addImage(item.qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
+        }
+
+        // Modelo
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(size >= 50 ? 5.5 : 4.5);
+        const modelLine = doc.splitTextToSize(shortModelName(item.nombre_articulo), size - 4)[0] || '';
+        doc.text(modelLine, x + size / 2, qrY + qrSize + 3, { align: 'center' });
+
+        // Código (sticker) sobre fondo negro
+        const codeText = formatEquipmentCode(item.numero_sticker);
+        const codeFont = size >= 50 ? 12 : 10;
+        doc.setFontSize(codeFont);
+        const codeW = Math.min(size - 4, doc.getTextWidth(codeText) + 4);
+        const codeH = codeFont * 0.5;
+        const codeX = x + (size - codeW) / 2;
+        const codeY = qrY + qrSize + 4.5;
+        doc.setFillColor(0, 0, 0);
+        doc.roundedRect(codeX, codeY, codeW, codeH, 0.8, 0.8, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.text(codeText, x + size / 2, codeY + codeH * 0.72, { align: 'center' });
+
+        // Serie
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(size >= 50 ? 6.5 : 5.5);
+        doc.text(`SN: ${item.numero_serie}`, x + size / 2, y + size - 2.2, {
+          align: 'center',
+          maxWidth: size - 3,
+        });
+      });
+
+      const fileName = `etiquetas-cpvs-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const blob = doc.output('blob');
+
+      if (share) {
+        try {
+          const file = new File([blob], fileName, { type: 'application/pdf' });
+          const nav = navigator as Navigator & { canShare?: (data?: ShareData) => boolean };
+          const canShareFiles =
+            typeof navigator.share === 'function' && (!nav.canShare || nav.canShare({ files: [file] }));
+
+          if (canShareFiles) {
+            await navigator.share({
+              files: [file],
+              title: 'Etiquetas CPVS',
+              text: 'Etiquetas de equipamiento biomédico — CPVS',
+            });
+            return;
+          }
+        } catch {
+          // Si el usuario cancela o el navegador no soporta archivos, se descarga.
+        }
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (error) {
+      console.error('[LabelPrintModal] Error generando PDF', error);
+      setExportError('No se pudo generar el PDF. Probá con "Imprimir" o desde una computadora.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const fullList = useMemo(() => {
     return allEquipment.length > 0 ? allEquipment : batchEquipment;
@@ -127,6 +251,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
         setSelectedEquipmentIds(new Set(fullList.map((e) => e.id_equipo)));
       }
       setSearchFilter('');
+      setExportError(null);
     }
   }, [isOpen, equipment, fullList]);
 
@@ -401,15 +526,37 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              disabled={loadingQRs || targetEquipmentList.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-black shadow-md disabled:opacity-50 cursor-pointer"
-            >
-              <Printer className="w-4 h-4 text-cpvs-cyan" />
-              <span>Imprimir ({labelsWithQR.length})</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => exportPdf(true)}
+                disabled={loadingQRs || targetEquipmentList.length === 0 || exporting}
+                title="Compartir PDF (Android)"
+                className="inline-flex items-center justify-center p-2 rounded-xl text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-cpvs-blue" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => exportPdf(false)}
+                disabled={loadingQRs || targetEquipmentList.length === 0 || exporting}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-cpvs-blue" />
+                <span>{exporting ? 'Generando…' : 'PDF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                disabled={loadingQRs || targetEquipmentList.length === 0}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-black shadow-md disabled:opacity-50 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-cpvs-cyan" />
+                <span>Imprimir ({labelsWithQR.length})</span>
+              </button>
+            </div>
           </div>
 
           {/* Subpaneles de Filtro */}
@@ -579,7 +726,14 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({
           {/* Footer */}
           <div className="p-3 sm:px-5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 shrink-0">
             <span className="text-[11px] font-medium">
-              {labelsWithQR.length} etiqueta(s) cuadradas ({sizeMm}×{sizeMm} mm · {colsCount} por fila en A4).
+              {exportError ? (
+                <span className="text-red-600 font-semibold">{exportError}</span>
+              ) : (
+                <>
+                  {labelsWithQR.length} etiqueta(s) cuadradas ({sizeMm}×{sizeMm} mm · {colsCount} por fila en A4).
+                  {' '}En Android usá <strong>PDF</strong> si el diálogo de impresión no abre.
+                </>
+              )}
             </span>
             <button
               type="button"

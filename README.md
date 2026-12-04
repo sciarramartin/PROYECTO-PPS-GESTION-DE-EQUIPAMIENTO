@@ -52,7 +52,7 @@ Conforme a la metodología ágil del proyecto (Fase 1: Núcleo Operativo y Traza
 ## 🚀 Guía de Instalación y Ejecución Local
 
 ### Prerrequisitos
-* Node.js v18+ (recomendado v22+ o v24+)
+* Node.js v22.13+ (requerido por `node:sqlite`; recomendado v22 LTS o v24+)
 * Git
 
 ### ▶️ Ejecución Rápida para Demostración (1 Clic en Windows)
@@ -87,6 +87,18 @@ npm install
 npm run dev
 ```
 *La aplicación web estará disponible en: `http://localhost:5173`*
+
+---
+
+## ☁️ Despliegue en la nube (Vercel + Render + PWA)
+
+La arquitectura elegida es **frontend en Vercel + backend en Render con disco persistente + SQLite**. Incluye PWA instalable, escáner con fallback ZXing y exportación de etiquetas a PDF para Android.
+
+- Guía paso a paso: [`docs/deploy/despliegue-vercel-render-pwa.md`](docs/deploy/despliegue-vercel-render-pwa.md)
+- Blueprint de Render: [`render.yaml`](render.yaml)
+- Backlog técnico: [`docs/issues/migracion-sqlserver-y-despliegue-cloud.md`](docs/issues/migracion-sqlserver-y-despliegue-cloud.md)
+
+> El plan Free de Render **no** tiene disco persistente. Para conservar la base SQLite se necesita el plan Starter o superior.
 
 ---
 
