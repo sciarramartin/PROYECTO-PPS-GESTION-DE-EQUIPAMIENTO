@@ -47,6 +47,25 @@ export class DashboardRepository {
       en_mantenimiento: Number(c.en_mantenimiento || 0),
     }));
 
+    // Los tipos activos que todavía no tienen equipos también deben verse en el Tablero:
+    // la consulta de arriba parte de los equipos, por lo que un tipo recién creado (o un
+    // modelo sin unidades cargadas) quedaba invisible hasta registrar su primer equipo.
+    const presentes = new Set(categorias.map(c => String(c.categoria).toUpperCase()));
+    const tiposActivos = db.query<{ codigo: string; nombre: string }>(
+      'SELECT codigo, nombre FROM tipos_equipo WHERE activo = 1 ORDER BY nombre ASC'
+    );
+    for (const t of tiposActivos) {
+      if (presentes.has(String(t.codigo).toUpperCase())) continue;
+      categorias.push({
+        categoria: t.codigo,
+        nombre_display: String(t.nombre).trim(),
+        total: 0,
+        disponibles: 0,
+        en_uso: 0,
+        en_mantenimiento: 0,
+      });
+    }
+
     // 2. Resumen clásico de Bombas (para compatibilidad)
     const bombasSql = `
       SELECT 

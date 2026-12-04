@@ -195,8 +195,8 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                       <h4 className="text-sm font-bold text-slate-900 group-hover:text-cpvs-blue transition-colors">
                         {cat.nombre_display}
                       </h4>
-                      <span className="text-xs text-slate-400 font-mono">
-                        {cat.total} equipos en total
+                      <span className="text-xs text-slate-500 font-mono">
+                        {cat.total === 0 ? 'Sin equipos cargados' : `${cat.total} equipos en total`}
                       </span>
                     </div>
                   </div>
