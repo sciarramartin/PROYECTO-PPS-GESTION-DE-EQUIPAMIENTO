@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navbar, AppTab } from './components/layout/Navbar';
 import { MetricCards } from './components/dashboard/MetricCards';
 import { ServiceStockBreakdownView } from './components/dashboard/ServiceStockBreakdown';
@@ -23,7 +23,7 @@ import { BackofficeView } from './components/admin/BackofficeView';
 import { HelpCenterView } from './components/help/HelpCenterView';
 import { GuidedTourOverlay } from './components/help/GuidedTourOverlay';
 import { ErrorState, DEFAULT_CONNECTION_ERROR } from './components/common/ErrorState';
-import { RefreshCw, Zap, Camera, ShieldCheck } from 'lucide-react';
+import { RefreshCw, Zap, Camera, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Rutas por hash (#/inventario): permiten botón Atrás, links directos y compartir pantallas
 // sin necesitar reglas de reescritura en el hosting.
@@ -54,17 +54,52 @@ const tabFromHash = (): AppTab => {
 export const App: React.FC = () => {
   const [activeTab, setActiveTabState] = useState<AppTab>(tabFromHash);
 
+  // Historial propio de pantallas: el navegador no informa si se puede ir adelante,
+  // así que se lleva la pila para habilitar/deshabilitar los botones Atrás y Adelante.
+  const navStack = useRef<AppTab[]>([tabFromHash()]);
+  const navPos = useRef<number>(0);
+  const pendingPush = useRef<boolean>(false);
+  const [canGoBack, setCanGoBack] = useState<boolean>(false);
+  const [canGoForward, setCanGoForward] = useState<boolean>(false);
+
+  const syncNavButtons = () => {
+    setCanGoBack(navPos.current > 0);
+    setCanGoForward(navPos.current < navStack.current.length - 1);
+  };
+
   const setActiveTab = (tab: AppTab) => {
     const hash = `#/${TAB_ROUTES[tab]}`;
     if (window.location.hash !== hash) {
+      pendingPush.current = true; // navegación nueva: descarta el "adelante" anterior
       window.location.hash = hash;
     }
     setActiveTabState(tab);
     window.scrollTo({ top: 0 });
   };
 
+  const goBack = () => window.history.back();
+  const goForward = () => window.history.forward();
+
   useEffect(() => {
-    const onHashChange = () => setActiveTabState(tabFromHash());
+    const onHashChange = () => {
+      const tab = tabFromHash();
+      const stack = navStack.current;
+      const pos = navPos.current;
+      if (pendingPush.current) {
+        pendingPush.current = false;
+        navStack.current = [...stack.slice(0, pos + 1), tab];
+        navPos.current = pos + 1;
+      } else if (stack[pos - 1] === tab) {
+        navPos.current = pos - 1; // botón Atrás (propio o del navegador/celular)
+      } else if (stack[pos + 1] === tab) {
+        navPos.current = pos + 1; // botón Adelante
+      } else if (stack[pos] !== tab) {
+        navStack.current = [...stack.slice(0, pos + 1), tab]; // link directo o hash editado a mano
+        navPos.current = pos + 1;
+      }
+      setActiveTabState(tab);
+      syncNavButtons();
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -385,9 +420,34 @@ export const App: React.FC = () => {
                 Gestión y Trazabilidad
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
-              {TAB_TITLES[activeTab]}
-            </h1>
+            <div className="flex items-center gap-2.5 mt-1">
+              {/* Atrás / Adelante entre pantallas (también funcionan con el gesto o botón del celular) */}
+              <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Navegación entre pantallas">
+                <button
+                  type="button"
+                  onClick={goBack}
+                  disabled={!canGoBack}
+                  title="Volver a la pantalla anterior"
+                  aria-label="Volver a la pantalla anterior"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-slate-700"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goForward}
+                  disabled={!canGoForward}
+                  title="Ir a la pantalla siguiente"
+                  aria-label="Ir a la pantalla siguiente"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-cpvs-blue shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-slate-700"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                {TAB_TITLES[activeTab]}
+              </h1>
+            </div>
           </div>
 
           {activeTab !== 'ayuda' && (
