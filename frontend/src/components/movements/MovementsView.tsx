@@ -102,7 +102,11 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
 
   // Calcular horas de uso en sala
   const getUsageHours = (fechaSalida: string) => {
-    const salida = new Date(fechaSalida).getTime();
+    // La API devuelve fechas como "2026-12-01 12:49:38" (espacio en vez de T)
+    // Normalizamos a ISO 8601 para que new Date() lo parseé correctamente
+    const iso = fechaSalida.includes('T') ? fechaSalida : fechaSalida.replace(' ', 'T');
+    const salida = new Date(iso).getTime();
+    if (Number.isNaN(salida)) return 'Fecha inválida';
     const ahora = Date.now();
     const diffMs = ahora - salida;
     const diffHs = Math.floor(diffMs / (1000 * 60 * 60));
