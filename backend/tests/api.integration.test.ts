@@ -232,4 +232,24 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(delBr.status).toBe(200);
   });
+
+  it('El Tablero muestra los tipos de equipo nuevos aunque todavía no tengan equipos cargados', async () => {
+    const typeRes = await request(app)
+      .post('/api/tipos-equipo')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nombre: 'Ecógrafos Test' });
+    expect(typeRes.status).toBe(201);
+    const code = typeRes.body.data.codigo;
+
+    const summary = await request(app).get('/api/dashboard/resumen');
+    expect(summary.status).toBe(200);
+    const card = summary.body.data.categorias.find((c: any) => c.categoria === code);
+    expect(card).toBeTruthy();
+    expect(card.nombre_display).toBe('Ecógrafos Test');
+    expect(card.total).toBe(0);
+
+    // Los tipos con equipos siguen apareciendo una sola vez
+    const codes = summary.body.data.categorias.map((c: any) => String(c.categoria).toUpperCase());
+    expect(new Set(codes).size).toBe(codes.length);
+  });
 });
