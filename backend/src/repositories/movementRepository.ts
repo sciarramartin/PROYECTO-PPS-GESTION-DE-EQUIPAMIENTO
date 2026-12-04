@@ -23,6 +23,8 @@ export class MovementRepository {
       m.ubicacion_destino_id,
       ud.nombre AS nombre_ubicacion_destino,
       ud.sector_piso AS sector_piso_destino,
+      m.ubicacion_retorno_id,
+      urt.nombre AS nombre_ubicacion_retorno,
       m.fecha_salida,
       m.fecha_retorno_estimada,
       m.fecha_retorno_real,
@@ -38,6 +40,7 @@ export class MovementRepository {
     INNER JOIN articulos a ON e.articulo_id = a.articulo
     INNER JOIN ubicaciones uo ON m.ubicacion_origen_id = uo.id_ubicacion
     INNER JOIN ubicaciones ud ON m.ubicacion_destino_id = ud.id_ubicacion
+    LEFT JOIN ubicaciones urt ON m.ubicacion_retorno_id = urt.id_ubicacion
     LEFT JOIN usuarios ue ON m.usuario_envia_id = ue.id_usuarios
     LEFT JOIN usuarios ur ON m.usuario_recibe_id = ur.id_usuarios
   `;
@@ -64,16 +67,45 @@ export class MovementRepository {
   findHistory(id_equipo?: number, limit = 50): Movement[] {
     let sql = this.baseSelect;
     const params: any[] = [];
+    const conditions = ["m.estado_movimiento != 'EN_CURSO'"];
 
     if (id_equipo) {
-      sql += ' WHERE m.id_equipo = ?';
+      conditions.push('m.id_equipo = ?');
       params.push(id_equipo);
     }
 
-    sql += ' ORDER BY m.fecha_salida DESC LIMIT ?';
+    sql += ` WHERE ${conditions.join(' AND ')} ORDER BY m.fecha_retorno_real DESC, m.fecha_salida DESC LIMIT ?`;
     params.push(limit);
 
     return db.query<Movement>(sql, params);
+  }
+
+  /**
+   * Resuelve la ubicación física a la que vuelve un equipo.
+   * Si el operador eligió un destino, se valida y se usa ese. Si no,
+   * se busca la ubicación mapeada al depósito propietario (legacy).
+   */
+  private resolveReturnLocation(explicitUbicacionId?: number, depositoPropietarioId?: number): number {
+    if (explicitUbicacionId) {
+      const ub = db.queryOne<{ id_ubicacion: number; tipo_ubicacion: string }>(
+        'SELECT id_ubicacion, tipo_ubicacion FROM ubicaciones WHERE id_ubicacion = ? AND activo = 1',
+        [explicitUbicacionId]
+      );
+      if (!ub) {
+        throw NotFoundError(`Ubicación de destino ${explicitUbicacionId} no encontrada o inactiva.`);
+      }
+      return ub.id_ubicacion;
+    }
+
+    if (depositoPropietarioId) {
+      const mapped = db.queryOne<{ id_ubicacion: number }>(
+        'SELECT id_ubicacion FROM ubicaciones WHERE id_deposito_legacy = ? AND activo = 1 LIMIT 1',
+        [depositoPropietarioId]
+      );
+      if (mapped) return mapped.id_ubicacion;
+    }
+
+    throw BadRequestError('No se pudo determinar la ubicación de destino para el reingreso.');
   }
 
   createLoan(dto: CreateLoanDTO): Movement {
@@ -112,7 +144,7 @@ export class MovementRepository {
 
       const origenId = eq.ubicacion_actual_id;
       const usuarioEnviaId = dto.usuario_id || 2; // Por defecto: Supervisor de Guardia
-      const horasEstimadas = dto.horas_retorno_estimado || 48;
+      const horasEstimadas = dto.horas_retorno_estimado || 24;
 
       // 2. Insertar movimiento
       const insertSql = `
@@ -184,7 +216,18 @@ export class MovementRepository {
         throw NotFoundError(`Equipo con ID ${dto.id_equipo} no encontrado.`);
       }
 
-      // 2. Buscar movimiento activo
+      // 2. Resolver la ubicación física de destino del reingreso
+      const destinoUbicacionId = this.resolveReturnLocation(
+        dto.ubicacion_destino_id,
+        eq.deposito_propietario_id
+      );
+      const destinoUbicacion = db.queryOne<{ tipo_ubicacion: string }>(
+        'SELECT tipo_ubicacion FROM ubicaciones WHERE id_ubicacion = ?',
+        [destinoUbicacionId]
+      );
+      const nuevoEstado = destinoUbicacion?.tipo_ubicacion === 'TALLER' ? 'EN_MANTENIMIENTO' : 'DISPONIBLE';
+
+      // 3. Buscar movimiento activo
       const activo = this.findActiveByEquipmentId(dto.id_equipo);
       const usuarioRecibeId = dto.usuario_id || 1; // Por defecto: Alejandra o Supervisor receptor
 
@@ -197,6 +240,7 @@ export class MovementRepository {
               desinfeccion_realizada = 1,
               usuario_recibe_id = ?,
               estado_movimiento = 'DEVUELTO',
+              ubicacion_retorno_id = ?,
               observaciones = CASE 
                 WHEN ? IS NOT NULL AND ? != '' THEN COALESCE(observaciones || ' | ', '') || ?
                 ELSE observaciones 
@@ -204,6 +248,7 @@ export class MovementRepository {
           WHERE id_movimiento = ?
         `, [
           usuarioRecibeId,
+          destinoUbicacionId,
           dto.observaciones || null,
           dto.observaciones || null,
           `Retorno con LT8: ${dto.observaciones || 'Conforme'}`,
@@ -217,6 +262,7 @@ export class MovementRepository {
             id_equipo,
             ubicacion_origen_id,
             ubicacion_destino_id,
+            ubicacion_retorno_id,
             fecha_salida,
             fecha_retorno_real,
             desinfeccion_realizada,
@@ -225,6 +271,7 @@ export class MovementRepository {
             estado_movimiento,
             observaciones
           ) VALUES (
+            ?,
             ?,
             ?,
             ?,
@@ -239,21 +286,22 @@ export class MovementRepository {
         `, [
           dto.id_equipo,
           eq.ubicacion_actual_id,
-          eq.deposito_propietario_id,
+          destinoUbicacionId,
+          destinoUbicacionId,
           usuarioRecibeId,
           `Reingreso directo con desinfección LT8. ${dto.observaciones || ''}`
         ]);
         movId = insertRes.lastInsertRowid;
       }
 
-      // 3. Restaurar equipo a DISPONIBLE en su depósito/servicio propietario patrimonial
+      // 4. Restaurar el equipo en la ubicación de destino elegida
       db.execute(`
         UPDATE equipos_biomedicos
-        SET estado_operativo = 'DISPONIBLE',
-            ubicacion_actual_id = deposito_propietario_id,
+        SET estado_operativo = ?,
+            ubicacion_actual_id = ?,
             actualizado_el = datetime('now')
         WHERE id_equipo = ?
-      `, [dto.id_equipo]);
+      `, [nuevoEstado, destinoUbicacionId, dto.id_equipo]);
 
       // 4. Retornar movimiento cerrado
       const movimientoActualizado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [movId]);

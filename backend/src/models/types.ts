@@ -189,6 +189,8 @@ export interface Movement {
   ubicacion_destino_id: number;
   nombre_ubicacion_destino?: string;
   sector_piso_destino?: string | null;
+  ubicacion_retorno_id?: number | null;
+  nombre_ubicacion_retorno?: string | null;
   fecha_salida: string;
   fecha_retorno_estimada?: string | null;
   fecha_retorno_real?: string | null;
@@ -223,6 +225,7 @@ export interface AuthUser {
 export interface CreateReturnDTO {
   id_equipo: number;
   desinfeccion_realizada: boolean;
+  ubicacion_destino_id?: number;
   usuario_id?: number;
   observaciones?: string;
 }

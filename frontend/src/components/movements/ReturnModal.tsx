@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { X, ShieldCheck, CheckCircle2, AlertCircle, Building, MapPin, Sparkles, AlertTriangle } from 'lucide-react';
-import { Equipment } from '../../types';
+import { Equipment, Location } from '../../types';
 import { api } from '../../services/api';
 
 interface ReturnModalProps {
   isOpen: boolean;
   onClose: () => void;
   equipment: Equipment | null;
+  locationList: Location[];
   onSuccess: (message: string) => void;
 }
 
@@ -20,20 +21,41 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
   isOpen,
   onClose,
   equipment,
+  locationList,
   onSuccess
 }) => {
   const [desinfeccionRealizada, setDesinfeccionRealizada] = useState<boolean>(false);
   const [observaciones, setObservaciones] = useState<string>('');
+  const [selectedDestinationId, setSelectedDestinationId] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+
+  const destinationOptions = useMemo(
+    () => locationList.filter((loc) => loc.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    [locationList]
+  );
+
+  const selectedDestination = useMemo(
+    () => locationList.find((loc) => loc.id_ubicacion === selectedDestinationId) || null,
+    [locationList, selectedDestinationId]
+  );
 
   useEffect(() => {
     if (isOpen) {
       setDesinfeccionRealizada(false);
       setObservaciones('');
       setError(null);
+
+      // Por defecto vuelve al depósito del servicio propietario; si no hay mapeo,
+      // se mantiene la ubicación actual del equipo.
+      const ownerLocation = equipment
+        ? locationList.find(
+            (loc) => loc.activo && loc.id_deposito_legacy === equipment.deposito_propietario_id
+          )
+        : null;
+      setSelectedDestinationId(ownerLocation?.id_ubicacion ?? equipment?.ubicacion_actual_id ?? null);
     }
-  }, [isOpen, equipment]);
+  }, [isOpen, equipment, locationList]);
 
   // Manejar tecla ESC para cerrar
   useEffect(() => {
@@ -55,17 +77,25 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
       return;
     }
 
+    if (!selectedDestinationId) {
+      setError('Seleccioná la ubicación de destino a la que vuelve el equipo.');
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
 
-      const res = await api.createReturn({
+      await api.createReturn({
         id_equipo: equipment.id_equipo,
         desinfeccion_realizada: true,
+        ubicacion_destino_id: selectedDestinationId,
         observaciones: observaciones.trim() || undefined
       });
 
-      onSuccess(`Reingreso sanitario exitoso: ${equipment.nombre_articulo} (#${equipment.numero_sticker}) restituido a ${equipment.nombre_servicio_propietario} como DISPONIBLE.`);
+      const destinoNombre = selectedDestination?.nombre || equipment.nombre_servicio_propietario;
+      const estadoFinal = selectedDestination?.tipo_ubicacion === 'TALLER' ? 'EN MANTENIMIENTO' : 'DISPONIBLE';
+      onSuccess(`Reingreso sanitario exitoso: ${equipment.nombre_articulo} (#${equipment.numero_sticker}) restituido a ${destinoNombre} como ${estadoFinal}.`);
       onClose();
     } catch (err: any) {
       console.error('Error al reingresar equipo:', err);
@@ -124,23 +154,47 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
               <span className="text-xs font-mono text-slate-500">SN: {equipment.numero_serie}</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/60 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-200/60 text-xs">
               <div>
                 <span className="text-[11px] text-slate-400 block font-medium">Ubicación Actual (Retiro):</span>
                 <div className="flex items-center gap-1 text-slate-700 font-semibold mt-0.5">
                   <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">{equipment.nombre_ubicacion_actual}</span>
+                  <span className="break-words">{equipment.nombre_ubicacion_actual}</span>
                 </div>
               </div>
 
               <div>
-                <span className="text-[11px] text-slate-400 block font-medium">Servicio Destino (Restitución):</span>
+                <span className="text-[11px] text-slate-400 block font-medium">Servicio Propietario:</span>
                 <div className="flex items-center gap-1 text-slate-700 font-semibold mt-0.5">
                   <Building className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">{equipment.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}</span>
+                  <span className="break-words">{equipment.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}</span>
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Destino del Reingreso */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-bold text-slate-700">
+              Destino del reingreso
+            </label>
+            <select
+              value={selectedDestinationId ?? ''}
+              onChange={(e) => setSelectedDestinationId(e.target.value ? Number(e.target.value) : null)}
+              className="w-full px-3 py-2.5 min-h-[44px] text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 cursor-pointer"
+            >
+              <option value="">Seleccioná la ubicación de destino…</option>
+              {destinationOptions.map((loc) => (
+                <option key={loc.id_ubicacion} value={loc.id_ubicacion}>
+                  {loc.nombre}
+                  {loc.sector_piso ? ` · ${loc.sector_piso}` : ''}
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              Por defecto vuelve al depósito del servicio propietario. Si elegís Taller, el equipo queda
+              EN MANTENIMIENTO.
+            </p>
           </div>
 
           {/* Caja Informativa del Protocolo Sanitario LT8 */}

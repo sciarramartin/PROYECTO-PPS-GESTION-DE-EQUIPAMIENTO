@@ -40,6 +40,14 @@ export function ensureAuditSchema(database: DatabaseSync): void {
     }
   }
 
+  const movCols = database.prepare("PRAGMA table_info('movimientos_equipos')").all() as Array<{ name: string }>;
+  const movColNames = new Set(movCols.map((c) => c.name));
+  if (movCols.length > 0 && !movColNames.has('ubicacion_retorno_id')) {
+    database.exec(
+      'ALTER TABLE movimientos_equipos ADD COLUMN ubicacion_retorno_id INTEGER REFERENCES ubicaciones(id_ubicacion);'
+    );
+  }
+
   const artCols = database.prepare("PRAGMA table_info('articulos')").all() as Array<{ name: string }>;
   const artColNames = new Set(artCols.map((c) => c.name));
   if (artCols.length > 0 && !artColNames.has('categoria')) {

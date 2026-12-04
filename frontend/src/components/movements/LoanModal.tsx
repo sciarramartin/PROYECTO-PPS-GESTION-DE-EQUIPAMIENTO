@@ -33,6 +33,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
   const [equipmentSearch, setEquipmentSearch] = useState<string>('');
   const [locationSearch, setLocationSearch] = useState<string>('');
   const [selectedFloorFilter, setSelectedFloorFilter] = useState<string>('ALL');
+  const [horasAlerta, setHorasAlerta] = useState<number>(24);
   const [observaciones, setObservaciones] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
       setEquipmentSearch('');
       setLocationSearch('');
       setSelectedFloorFilter('ALL');
+      setHorasAlerta(24);
       setObservaciones('');
       setError(null);
     }
@@ -136,6 +138,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
       const res = await api.createLoan({
         id_equipo: selectedEquipmentId,
         ubicacion_destino_id: selectedLocationId,
+        horas_retorno_estimado: horasAlerta,
         observaciones: observaciones.trim() || undefined
       });
 
@@ -372,12 +375,35 @@ export const LoanModal: React.FC<LoanModalProps> = ({
           </div>
 
           {/* Alerta de Rotación Preventiva */}
-          <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/60 flex items-center justify-between text-xs text-slate-600">
-            <span className="text-[11px] text-slate-500">Plazo de Rotación:</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-[11px]">
-              <Clock className="w-3 h-3" />
-              Alerta de revisión en 48 hs
-            </span>
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1.5">
+            <label className="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              Aviso de retención
+            </label>
+            <div className="flex items-center gap-2">
+              <select
+                value={horasAlerta}
+                onChange={(e) => setHorasAlerta(Number(e.target.value))}
+                className="flex-1 px-3 py-2 min-h-[40px] text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cpvs-blue/20 focus:border-cpvs-blue cursor-pointer"
+              >
+                {[
+                  { value: 6, label: '6 horas' },
+                  { value: 12, label: '12 horas' },
+                  { value: 24, label: '24 horas (1 día)' },
+                  { value: 48, label: '48 horas (2 días)' },
+                  { value: 72, label: '72 horas (3 días)' },
+                  { value: 168, label: '7 días' }
+                ].map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] text-slate-500 shrink-0">después del préstamo</span>
+            </div>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              Por defecto se avisa a las 24 horas. Podés cambiarlo según el equipo o el sector.
+            </p>
           </div>
 
           {/* Acciones */}

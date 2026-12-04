@@ -555,6 +555,7 @@ export const App: React.FC = () => {
         isOpen={isReturnModalOpen}
         onClose={() => setIsReturnModalOpen(false)}
         equipment={returnEquipment}
+        locationList={locations}
         onSuccess={handleMovementSuccess}
       />
 

@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS movimientos_equipos (
     id_equipo INTEGER NOT NULL REFERENCES equipos_biomedicos(id_equipo),
     ubicacion_origen_id INTEGER NOT NULL REFERENCES ubicaciones(id_ubicacion),
     ubicacion_destino_id INTEGER NOT NULL REFERENCES ubicaciones(id_ubicacion),
+    ubicacion_retorno_id INTEGER REFERENCES ubicaciones(id_ubicacion),
     fecha_salida TEXT DEFAULT CURRENT_TIMESTAMP,
     fecha_retorno_estimada TEXT,
     fecha_retorno_real TEXT,
