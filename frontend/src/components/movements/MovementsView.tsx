@@ -403,16 +403,16 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
               </div>
 
               <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[900px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
-                    <th className="py-3 px-4 text-center w-28">N° / Código</th>
-                    <th className="py-3 px-4">Equipo Biomédico</th>
-                    <th className="py-3 px-4">Habitación de donde volvió</th>
-                    <th className="py-3 px-4">Devuelto a (Servicio Base)</th>
-                    <th className="py-3 px-4">Fecha de Devolución</th>
-                    <th className="py-3 px-4 text-center">Protocolo LT8</th>
-                    <th className="py-3 px-4">Recibido por</th>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px]">
+                    <th className="py-3 px-4 text-center min-w-[72px]">N° / Código</th>
+                    <th className="py-3 px-4 min-w-[160px]">Equipo Biomédico</th>
+                    <th className="py-3 px-4 min-w-[180px]">Habitación de donde volvió</th>
+                    <th className="py-3 px-4 min-w-[180px]">Devuelto a (Servicio Base)</th>
+                    <th className="py-3 px-4 min-w-[160px]">Fecha de Devolución</th>
+                    <th className="py-3 px-4 text-center min-w-[140px]">Protocolo LT8</th>
+                    <th className="py-3 px-4 min-w-[100px]">Recibido por</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -424,24 +424,24 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="font-semibold text-slate-900 block">{mov.nombre_articulo}</span>
-                        <span className="font-mono text-[10px] text-slate-400">
+                      <td className="py-3 px-4 min-w-0 break-words">
+                        <span className="font-semibold text-slate-900 block truncate">{mov.nombre_articulo}</span>
+                        <span className="font-mono text-[10px] text-slate-400 truncate block">
                           SN: {mov.numero_serie}
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                      <td className="py-3 px-4 text-slate-700 min-w-0 break-words">
                         <div className="flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                          <span>{mov.nombre_ubicacion_destino}</span>
+                          <span className="break-words">{mov.nombre_ubicacion_destino}</span>
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 text-slate-700 font-medium whitespace-nowrap">
+                      <td className="py-3 px-4 text-slate-700 font-medium min-w-0 break-words">
                         <div className="flex items-center gap-1">
                           <Building className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>{mov.nombre_ubicacion_retorno || mov.nombre_ubicacion_origen}</span>
+                          <span className="break-words">{mov.nombre_ubicacion_retorno || mov.nombre_ubicacion_origen}</span>
                         </div>
                       </td>
 
@@ -451,18 +451,18 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
 
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         {mov.desinfeccion_realizada ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                             <span>LT8 Conforme (5 min)</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 shrink-0">
                             Pendiente
                           </span>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-slate-600 truncate">
                         {mov.nombre_usuario_recibe || 'Alejandra'}
                       </td>
                     </tr>
