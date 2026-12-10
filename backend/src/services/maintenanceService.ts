@@ -14,6 +14,7 @@ import {
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
 import { ConfigService } from './configService';
+import { EquipmentHistoryService } from './equipmentHistoryService';
 
 /** MNT-04: catálogo corto de fallas frecuentes. */
 export const FALLAS_CATALOGO: Record<string, { etiqueta: string; criticidad: MaintenanceCriticality }> = {
@@ -73,6 +74,9 @@ export interface MaintenanceOrderDTO extends MaintenanceOrderView {
   recordatorios_generados: number;
   /** Días que faltan para el próximo recordatorio (null si la orden no está activa). */
   proximo_recordatorio_en_dias: number | null;
+  /** MNT-09: ingresos a taller del equipo en 12 meses y marca de reincidencia (listado y detalle). */
+  ingresos_taller_12m?: number;
+  reincidente?: boolean;
   turno_reporte: Turno | null;
   /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
   services_anteriores?: MaintenanceOrderDTO[];
@@ -180,7 +184,13 @@ export class MaintenanceService {
       .filter((x) => x.id_mantenimiento !== o.id_mantenimiento && x.estado_orden !== 'ANULADA')
       .sort((a, b) => b.id_mantenimiento - a.id_mantenimiento)
       .map((x) => this.toDTO(x));
-    return { ...this.toDTO(o), services_anteriores: anteriores };
+    const reinc = new EquipmentHistoryService().reincidenciaDe(o.id_equipo);
+    return {
+      ...this.toDTO(o),
+      ingresos_taller_12m: reinc.ingresos_12m,
+      reincidente: reinc.reincidente,
+      services_anteriores: anteriores,
+    };
   }
 
   list(filters: MaintenanceListFilters): MaintenanceOrderDTO[] {
@@ -222,6 +232,12 @@ export class MaintenanceService {
       })
       .map((o) => this.toDTO(o));
     const min = filters.antiguedad_min;
+    const reinc = new EquipmentHistoryService().reincidencias();
+    for (const o of rows) {
+      const n = reinc.porEquipo.get(o.id_equipo) ?? 0;
+      o.ingresos_taller_12m = n;
+      o.reincidente = n >= reinc.umbral;
+    }
     const filtered = rows
       .filter((o) => (min !== undefined && Number.isFinite(min) ? o.dias_en_taller >= min : true))
       .filter((o) => (semaforos ? o.semaforo !== null && semaforos.includes(o.semaforo) : true));

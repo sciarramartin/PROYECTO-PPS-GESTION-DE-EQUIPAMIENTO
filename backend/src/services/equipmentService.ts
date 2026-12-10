@@ -3,6 +3,7 @@ import { EquipmentRepository } from '../repositories/equipmentRepository';
 import { AuditRepository } from '../repositories/auditRepository';
 import { AuthUser, CreateEquipmentDTO, Equipment, UpdateEquipmentDTO } from '../models/types';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
+import { EquipmentHistoryService } from './equipmentHistoryService';
 
 const ESTADOS_VALIDOS = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA'];
 
@@ -51,6 +52,17 @@ function motivoCambioEstado(
 export class EquipmentService {
   private repo = new EquipmentRepository();
   private auditRepo = new AuditRepository();
+  private history = new EquipmentHistoryService();
+
+  /** MNT-09: agrega ingresos a taller en 12 meses y la marca de reincidencia (cálculo en el servicio). */
+  private withReincidencia(list: Equipment[]): Equipment[] {
+    if (list.length === 0) return list;
+    const r = this.history.reincidencias();
+    return list.map((e) => {
+      const n = r.porEquipo.get(Number(e.id_equipo)) ?? 0;
+      return { ...e, ingresos_taller_12m: n, reincidente: n >= r.umbral };
+    });
+  }
 
   getAllEquipment(filters?: {
     estado?: string;
@@ -58,18 +70,19 @@ export class EquipmentService {
     deposito_id?: number;
     incluir_baja?: boolean;
   }): Equipment[] {
-    return this.repo.findAll(filters);
+    return this.withReincidencia(this.repo.findAll(filters));
   }
 
   getEquipmentById(id: number): Equipment | null {
-    return this.repo.findById(id);
+    const eq = this.repo.findById(id);
+    return eq ? this.withReincidencia([eq])[0] : null;
   }
 
   searchEquipment(query: string): Equipment[] {
     if (!query || query.trim() === '') {
-      return this.repo.findAll();
+      return this.withReincidencia(this.repo.findAll());
     }
-    return this.repo.findByQuery(query.trim());
+    return this.withReincidencia(this.repo.findByQuery(query.trim()));
   }
 
   getMeta() {

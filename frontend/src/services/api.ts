@@ -28,6 +28,7 @@ import {
   ShiftReport,
   ConfigItem,
   MaintenanceOrder,
+  EquipmentHistoryResult,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -426,6 +427,22 @@ export const api = {
 
   async patchMaintenance(id: number, dto: PatchMaintenanceDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
     return apiRequest(`/mantenimientos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+  },
+
+  /** MNT-09 (#35): línea de tiempo del equipo (solo lectura). */
+  async getEquipmentHistory(
+    idEquipo: number,
+    opts: { categoria?: string; orden?: 'asc' | 'desc'; limit?: number; offset?: number } = {}
+  ): Promise<EquipmentHistoryResult> {
+    const params = new URLSearchParams();
+    if (opts.categoria) params.append('categoria', opts.categoria);
+    if (opts.orden) params.append('orden', opts.orden);
+    if (opts.limit !== undefined) params.append('limit', String(opts.limit));
+    if (opts.offset !== undefined) params.append('offset', String(opts.offset));
+    const json = await apiRequest<EquipmentHistoryResult & { success: boolean }>(
+      `/equipos/${idEquipo}/historial?${params.toString()}`
+    );
+    return { data: json.data, total: json.total, limit: json.limit, offset: json.offset, orden: json.orden, reincidencia: json.reincidencia };
   },
 
   /** MNT-08 (#34): reclamo al taller o al proveedor con nota. */

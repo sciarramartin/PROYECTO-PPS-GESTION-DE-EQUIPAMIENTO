@@ -21,6 +21,8 @@ import {
   AlertTriangle,
   Truck,
   PackageCheck,
+  Repeat,
+  History as HistoryIcon,
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
 
@@ -51,6 +53,8 @@ interface EquipmentTableProps {
   isAdmin?: boolean;
   onOpenCreateEquipment?: () => void;
   onOpenEditEquipment?: (eq: Equipment) => void;
+  /** MNT-09: línea de tiempo del equipo. */
+  onOpenHistory?: (eq: Equipment) => void;
 }
 
 export const EquipmentTable: React.FC<EquipmentTableProps> = ({
@@ -69,6 +73,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   isAdmin = false,
   onOpenCreateEquipment,
   onOpenEditEquipment,
+  onOpenHistory,
 }) => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedService, setSelectedService] = useState<string>('ALL');
@@ -495,6 +500,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                         Serie inconsistente
                       </span>
                     )}
+                    {item.reincidente && (
+                      <span
+                        title={`${item.ingresos_taller_12m} ingresos a taller en los últimos 12 meses`}
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300"
+                      >
+                        <Repeat className="w-3 h-3" />
+                        Reincidente
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
                     <MapPin className="w-3 h-3 text-cpvs-cyan shrink-0" />
@@ -555,6 +569,16 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   >
                     <PackageCheck className="w-3.5 h-3.5" />
                     <span>Recibir</span>
+                  </button>
+                )}
+                {onOpenHistory && (
+                  <button
+                    onClick={() => onOpenHistory(item)}
+                    className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                    title="Ver historial del equipo"
+                    aria-label={`Ver historial del equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                  >
+                    <HistoryIcon className="w-4 h-4" />
                   </button>
                 )}
                 <button
@@ -664,6 +688,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                         Serie inconsistente
                       </span>
                     )}
+                    {item.reincidente && (
+                      <span
+                        title={`${item.ingresos_taller_12m} ingresos a taller en los últimos 12 meses`}
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300"
+                      >
+                        <Repeat className="w-3 h-3" />
+                        Reincidente
+                      </span>
+                    )}
                   </td>
 
                   {/* Acciones Directas en Fila (Heurística 7: Eficiencia de Uso) */}
@@ -738,6 +771,16 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   {/* Icono de Etiqueta y QR + Edición Admin */}
                   <td className="py-3 px-4 text-center whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
+                      {onOpenHistory && (
+                        <button
+                          onClick={() => onOpenHistory(item)}
+                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                          title="Ver historial del equipo"
+                          aria-label={`Ver historial del equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                        >
+                          <HistoryIcon className="w-4 h-4" />
+                        </button>
+                      )}
                       <button
                         onClick={() => onOpenLabelModal?.(item)}
                         className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"

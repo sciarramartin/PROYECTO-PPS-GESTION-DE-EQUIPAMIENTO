@@ -858,6 +858,81 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     await request(app).put('/api/configuracion/TALLER_LIMITE_DIAS').set(auth(adminToken)).send({ valor: 15 });
   });
 
+  it('MNT-09: historial por equipo con traslados, services, baja y reincidencia; paginado y de solo lectura', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[3];
+    const id = eq.id_equipo;
+
+    // Recorrido: préstamo -> devolución con LT8 -> falla -> taller -> recepción -> baja -> reactivación
+    const prestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
+      .send({ id_equipo: id, ubicacion_destino_id: 8 });
+    expect(prestamo.status).toBe(201);
+    const retorno = await request(app).post('/api/movimientos/retorno').set(auth(guardiaToken))
+      .send({ id_equipo: id, desinfeccion_realizada: true });
+    expect(retorno.status).toBe(200);
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: id, falla_codigo: 'NO_ENCIENDE' });
+    const idOrden = falla.body.data.id_mantenimiento;
+    await request(app).post(`/api/mantenimientos/${idOrden}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 35', libro_servicio_id: 1 });
+    const recibido = await request(app).post(`/api/mantenimientos/${idOrden}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
+    expect(recibido.status).toBe(200);
+    await request(app).patch(`/api/equipos/${id}/baja`).set(auth(adminToken)).send({ motivo: 'Prueba de historial' });
+    await request(app).patch(`/api/equipos/${id}/reactivar`).set(auth(adminToken)).send({});
+
+    expect((await request(app).get(`/api/equipos/${id}/historial`)).status).toBe(401);
+    const hist = await request(app).get(`/api/equipos/${id}/historial`).set(auth(guardiaToken));
+    expect(hist.status).toBe(200);
+    const tipos = hist.body.data.map((e: any) => e.tipo);
+    const esperado = ['PRESTAMO', 'DEVOLUCION', 'FALLA', 'DERIVACION', 'RECEPCION', 'BAJA', 'REACTIVACION'];
+    expect(tipos.filter((t: string) => esperado.includes(t)).slice(-7)).toEqual(esperado);
+    const fechas = hist.body.data.map((e: any) => new Date(`${e.fecha.replace(' ', 'T')}Z`).getTime());
+    expect(fechas).toEqual([...fechas].sort((a, b) => a - b));
+    const devolucion = hist.body.data.filter((e: any) => e.tipo === 'DEVOLUCION').pop();
+    expect(devolucion.lt8).toBe('CUMPLIDO');
+    expect(devolucion.usuario).toBeTruthy();
+    for (const e of hist.body.data) {
+      expect(e).toHaveProperty('turno');
+      expect(e).toHaveProperty('origen');
+      expect(e).toHaveProperty('destino');
+      expect(typeof e.detalle).toBe('string');
+    }
+
+    // Filtro por categoría y validación
+    const soloTaller = await request(app).get(`/api/equipos/${id}/historial?categoria=MANTENIMIENTO`).set(auth(guardiaToken));
+    expect(soloTaller.body.data.every((e: any) => e.categoria === 'MANTENIMIENTO')).toBe(true);
+    expect((await request(app).get(`/api/equipos/${id}/historial?categoria=OTRA`).set(auth(guardiaToken))).status).toBe(400);
+
+    // Paginación y orden inverso
+    const total = hist.body.total;
+    const p1 = await request(app).get(`/api/equipos/${id}/historial?limit=2&offset=0&orden=desc`).set(auth(guardiaToken));
+    const p2 = await request(app).get(`/api/equipos/${id}/historial?limit=2&offset=2&orden=desc`).set(auth(guardiaToken));
+    expect(p1.body.data).toHaveLength(2);
+    expect(p1.body.total).toBe(total);
+    expect(p1.body.data[0].tipo).toBe('REACTIVACION');
+    expect(p2.body.data[0]).toEqual(hist.body.data[total - 3]);
+
+    // Solo lectura: no hay rutas de escritura
+    expect((await request(app).put(`/api/equipos/${id}/historial`).set(auth(adminToken)).send({})).status).toBe(404);
+    expect((await request(app).delete(`/api/equipos/${id}/historial`).set(auth(adminToken))).status).toBe(404);
+    expect((await request(app).post(`/api/equipos/${id}/historial`).set(auth(adminToken)).send({})).status).toBe(404);
+
+    // Reincidencia: con umbral 2, un segundo ingreso a taller en 12 meses marca el equipo
+    expect(hist.body.reincidencia.ingresos_12m).toBeGreaterThanOrEqual(1);
+    await request(app).put('/api/configuracion/TALLER_REINCIDENCIA_INGRESOS').set(auth(adminToken)).send({ valor: 2 });
+    const otra = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: id, falla_codigo: 'BATERIA' });
+    expect(otra.status).toBe(201);
+    const ficha = (await request(app).get(`/api/equipos/${id}`)).body.data;
+    expect(ficha.ingresos_taller_12m).toBe(hist.body.reincidencia.ingresos_12m + 1);
+    expect(ficha.reincidente).toBe(true);
+    const enTaller = (await request(app).get('/api/mantenimientos?estado=activas').set(auth(guardiaToken))).body.data
+      .find((o: any) => o.id_equipo === id);
+    expect(enTaller.reincidente).toBe(true);
+    await request(app).put('/api/configuracion/TALLER_REINCIDENCIA_INGRESOS').set(auth(adminToken)).send({ valor: 3 });
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

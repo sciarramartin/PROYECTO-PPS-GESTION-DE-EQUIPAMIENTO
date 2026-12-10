@@ -22,6 +22,7 @@ import { api, getStoredToken } from './services/api';
 import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES_MOVIMIENTOS } from './types';
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
+import { EquipmentHistoryModal } from './components/equipment/EquipmentHistoryModal';
 import { LocationFormModal } from './components/locations/LocationFormModal';
 import { BackofficeView } from './components/admin/BackofficeView';
 import { HelpCenterView } from './components/help/HelpCenterView';
@@ -147,6 +148,8 @@ export const App: React.FC = () => {
   // MNT-06: recepción desde taller
   const [isWorkshopReturnOpen, setIsWorkshopReturnOpen] = useState<boolean>(false);
   const [workshopReturnEquipment, setWorkshopReturnEquipment] = useState<Equipment | null>(null);
+  // MNT-09: historial del equipo
+  const [historyEquipment, setHistoryEquipment] = useState<Equipment | null>(null);
 
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
@@ -619,6 +622,13 @@ export const App: React.FC = () => {
                 setEditingEquipment(eq);
                 setIsEquipmentDrawerOpen(true);
               }}
+              onOpenHistory={(eq) => {
+                if (!currentUser) {
+                  handleOpenLogin('Iniciá sesión para ver el historial del equipo.');
+                  return;
+                }
+                setHistoryEquipment(eq);
+              }}
             />
           </div>
         )}
@@ -849,6 +859,8 @@ export const App: React.FC = () => {
         batchEquipment={labelBatchEquipment}
         allEquipment={equipment}
       />
+
+      <EquipmentHistoryModal equipment={historyEquipment} onClose={() => setHistoryEquipment(null)} />
 
       <EquipmentFormDrawer
         isOpen={isEquipmentDrawerOpen}

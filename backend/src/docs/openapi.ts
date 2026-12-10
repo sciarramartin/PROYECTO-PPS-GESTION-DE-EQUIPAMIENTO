@@ -233,6 +233,21 @@ export const openApiSpec = {
           responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
         },
     },
+    '/api/equipos/{id}/historial': {
+        get: {
+          tags: ['Equipos'],
+          summary: 'MNT-09: línea de tiempo del equipo (traslados, services, cambios de ficha, baja y reactivación). Solo lectura.',
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+            { name: 'categoria', in: 'query', schema: { type: 'string', enum: ['TRASLADO', 'MANTENIMIENTO', 'FICHA'] } },
+            { name: 'orden', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'] } },
+            { name: 'limit', in: 'query', schema: { type: 'integer' } },
+            { name: 'offset', in: 'query', schema: { type: 'integer' } },
+          ],
+          responses: { '200': { description: 'Eventos con tipo, fecha, usuario, turno, origen, destino y detalle; total y reincidencia' } },
+        },
+    },
     '/api/equipos/{id}/mantenimientos': {
         get: { tags: ['Mantenimiento'], summary: 'Órdenes de mantenimiento de un equipo', responses: { '200': { description: 'Historial de órdenes' } } },
     },

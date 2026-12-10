@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { EquipmentService } from '../services/equipmentService';
+import { EquipmentHistoryService } from '../services/equipmentHistoryService';
 import { NotFoundError } from '../errors/AppError';
 
 export class EquipmentController {
@@ -25,6 +26,22 @@ export class EquipmentController {
     try {
       const meta = this.service.getMeta();
       res.json({ success: true, data: meta });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** MNT-09 (#35): línea de tiempo del equipo (solo lectura, paginada). */
+  history = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const { categoria, limit, offset, orden } = req.query;
+      const result = new EquipmentHistoryService().getHistory(Number(req.params.id), {
+        categoria: categoria ? String(categoria) : undefined,
+        limit: limit !== undefined ? Number(limit) : undefined,
+        offset: offset !== undefined ? Number(offset) : undefined,
+        orden: orden ? String(orden) : undefined,
+      });
+      res.json({ success: true, ...result });
     } catch (error) {
       next(error);
     }

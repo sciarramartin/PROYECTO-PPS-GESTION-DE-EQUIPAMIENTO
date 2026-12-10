@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Wrench, RefreshCw, Megaphone, Truck, PackageCheck, AlertCircle, LogIn, X, Clock } from 'lucide-react';
+import { Wrench, RefreshCw, Megaphone, Truck, PackageCheck, AlertCircle, LogIn, X, Clock, Repeat } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import { AuthUser, Equipment, EquipmentMeta, MaintenanceOrder, WorkshopSemaphore } from '../../types';
 import { useSystemConfig } from '../common/useSystemConfig';
@@ -188,6 +188,16 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
     );
   };
 
+  const Reincidente: React.FC<{ o: MaintenanceOrder }> = ({ o }) =>
+    o.reincidente ? (
+      <span
+        title={`${o.ingresos_taller_12m} ingresos a taller en los últimos 12 meses`}
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-300"
+      >
+        <Repeat className="w-3 h-3" /> Reincidente
+      </span>
+    ) : null;
+
   const Recordatorio: React.FC<{ o: MaintenanceOrder }> = ({ o }) => (
     <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
       <Clock className="w-3 h-3" />
@@ -319,6 +329,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                   {codigo(o)} · {o.nombre_articulo}
                 </p>
                 <p className="text-[11px] text-slate-500 font-mono">Serie {o.numero_serie} · Orden #{o.id_mantenimiento}</p>
+                <Reincidente o={o} />
               </div>
               <Semaforo o={o} />
             </div>
@@ -383,6 +394,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                     <p className="text-[11px] text-slate-500 font-mono">
                       {o.numero_serie} · #{o.id_mantenimiento} · {ESTADO_ORDEN[o.estado_orden] || o.estado_orden}
                     </p>
+                    <Reincidente o={o} />
                   </td>
                   <td className="px-3 py-2 text-slate-700">{o.nombre_servicio_propietario || '—'}</td>
                   <td className="px-3 py-2 text-slate-700">

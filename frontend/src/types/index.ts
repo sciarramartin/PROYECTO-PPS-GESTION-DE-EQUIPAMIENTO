@@ -32,6 +32,9 @@ export interface Equipment {
   orden_activa_falla?: string | null;
   /** MNT-06: hubo un intento de reingreso con otra serie. */
   orden_activa_inconsistencia?: boolean | number | null;
+  /** MNT-09: ingresos a taller en 12 meses y marca de reincidencia. */
+  ingresos_taller_12m?: number;
+  reincidente?: boolean;
 }
 
 export interface EquipmentMeta {
@@ -351,6 +354,41 @@ export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CER
 export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
 export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
+/** MNT-09 (#35): línea de tiempo por equipo. */
+export type HistoryCategory = 'TRASLADO' | 'MANTENIMIENTO' | 'FICHA';
+export interface EquipmentHistoryEvent {
+  tipo:
+    | 'PRESTAMO'
+    | 'DEVOLUCION'
+    | 'FALLA'
+    | 'DERIVACION'
+    | 'RECLAMO'
+    | 'RECEPCION'
+    | 'ANULACION'
+    | 'ALTA'
+    | 'CAMBIO_FICHA'
+    | 'BAJA'
+    | 'REACTIVACION';
+  categoria: HistoryCategory;
+  fecha: string;
+  usuario: string | null;
+  turno: Turno | null;
+  origen: string | null;
+  destino: string | null;
+  detalle: string;
+  lt8?: 'CUMPLIDO' | 'NO_CUMPLIDO' | 'NO_APLICA';
+  id_movimiento?: number;
+  id_mantenimiento?: number;
+}
+export interface EquipmentHistoryResult {
+  data: EquipmentHistoryEvent[];
+  total: number;
+  limit: number;
+  offset: number;
+  orden: 'asc' | 'desc';
+  reincidencia: { ingresos_12m: number; umbral: number; reincidente: boolean };
+}
+
 /** MNT-08 (#34): verde menos de 7 días, ámbar hasta el límite, rojo desde el límite. */
 export type WorkshopSemaphore = 'VERDE' | 'AMBAR' | 'ROJO';
 
@@ -404,6 +442,9 @@ export interface MaintenanceOrder {
   proximo_recordatorio_en_dias?: number | null;
   deposito_propietario_id?: number;
   nombre_servicio_propietario?: string | null;
+  /** MNT-09: reincidencia del equipo (listado y detalle). */
+  ingresos_taller_12m?: number;
+  reincidente?: boolean;
   turno_reporte: Turno | null;
   /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
   services_anteriores?: MaintenanceOrder[];

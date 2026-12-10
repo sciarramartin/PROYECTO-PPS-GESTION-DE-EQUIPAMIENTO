@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { Equipment, EquipmentMeta, EstadoOperativo } from '../../types';
+import { EquipmentHistoryTimeline } from './EquipmentHistoryTimeline';
 
 interface EquipmentFormDrawerProps {
   isOpen: boolean;
@@ -55,6 +56,8 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   const [cuitTercero, setCuitTercero] = useState('');
 
   const [saving, setSaving] = useState(false);
+  // MNT-09: pestañas Ficha / Historial al editar
+  const [vista, setVista] = useState<'FICHA' | 'HISTORIAL'>('FICHA');
   const [error, setError] = useState<string | null>(null);
 
   // Estado para Baja Patrimonial / Eliminación segura
@@ -65,6 +68,7 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
+    setVista('FICHA');
     setShowDangerZone(false);
     setConfirmHardDelete(false);
     setMotivoBaja('');
@@ -222,8 +226,33 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
           </button>
         </div>
 
+        {equipment && (
+          <div className="flex border-b border-slate-200 shrink-0" role="tablist" aria-label="Secciones del equipo">
+            {(['FICHA', 'HISTORIAL'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={vista === v}
+                onClick={() => setVista(v)}
+                className={`flex-1 py-2.5 text-xs font-bold cursor-pointer border-b-2 ${
+                  vista === v ? 'border-cpvs-blue text-cpvs-blue' : 'border-transparent text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                {v === 'FICHA' ? 'Ficha' : 'Historial'}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {equipment && vista === 'HISTORIAL' && (
+          <div className="flex-1 overflow-y-auto p-5">
+            <EquipmentHistoryTimeline idEquipo={equipment.id_equipo} />
+          </div>
+        )}
+
         {/* Body scrollable */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className={`flex-1 overflow-y-auto p-5 space-y-5 ${equipment && vista === 'HISTORIAL' ? 'hidden' : ''}`}>
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
@@ -563,7 +592,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+        <div
+          className={`px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0 ${
+            equipment && vista === 'HISTORIAL' ? 'hidden' : ''
+          }`}
+        >
           <button
             type="button"
             onClick={onClose}

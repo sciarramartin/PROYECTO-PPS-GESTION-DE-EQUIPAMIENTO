@@ -106,6 +106,7 @@ export function ensureConfigSchema(database: DatabaseSync): void {
       ('LT8_MINUTOS', '15', 'ENTERO', 'Tiempo de contacto del producto LT8 en el reingreso de traslados (minutos).', 1),
       ('TALLER_RECORDATORIO_DIAS', '7', 'ENTERO', 'Cada cuántos días se recuerda reclamar un equipo que sigue en el taller.', 1),
       ('TALLER_LIMITE_DIAS', '15', 'ENTERO', 'Días en taller a partir de los cuales la orden se marca como demorada.', 1),
+      ('TALLER_REINCIDENCIA_INGRESOS', '3', 'ENTERO', 'Ingresos a taller en los últimos 12 meses a partir de los cuales el equipo se marca reincidente.', 1),
       ('RETENCION_AVISO_HORAS', '48', 'ENTERO', 'Horas de un equipo en sala a partir de las cuales se avisa la retención.', 1),
       ('RETENCION_CRITICA_HORAS', '72', 'ENTERO', 'Horas de un equipo en sala a partir de las cuales la retención es crítica.', 1),
       ('SERVICE_AVISO_DIAS', '30', 'ENTERO', 'Días de anticipación para avisar el próximo service programado.', 1),

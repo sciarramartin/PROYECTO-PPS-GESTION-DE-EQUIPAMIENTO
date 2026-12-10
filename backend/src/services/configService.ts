@@ -19,6 +19,7 @@ export const CONFIG_DEFS = {
   LT8_MINUTOS: { tipo: 'ENTERO', defecto: 15, min: 1, max: 120, grupo: 'Bioseguridad', etiqueta: 'Tiempo de contacto del LT8', unidad: 'minutos' },
   TALLER_RECORDATORIO_DIAS: { tipo: 'ENTERO', defecto: 7, min: 1, max: 60, grupo: 'Taller', etiqueta: 'Recordatorio de reclamo al taller', unidad: 'días' },
   TALLER_LIMITE_DIAS: { tipo: 'ENTERO', defecto: 15, min: 1, max: 365, grupo: 'Taller', etiqueta: 'Límite de permanencia en taller', unidad: 'días' },
+  TALLER_REINCIDENCIA_INGRESOS: { tipo: 'ENTERO', defecto: 3, min: 2, max: 20, grupo: 'Taller', etiqueta: 'Reincidencia: ingresos a taller en 12 meses', unidad: 'ingresos' },
   RETENCION_AVISO_HORAS: { tipo: 'ENTERO', defecto: 48, min: 1, max: 720, grupo: 'Retención en sala', etiqueta: 'Aviso de retención', unidad: 'horas' },
   RETENCION_CRITICA_HORAS: { tipo: 'ENTERO', defecto: 72, min: 1, max: 720, grupo: 'Retención en sala', etiqueta: 'Retención crítica', unidad: 'horas' },
   SERVICE_AVISO_DIAS: { tipo: 'ENTERO', defecto: 30, min: 1, max: 365, grupo: 'Service', etiqueta: 'Aviso de próximo service', unidad: 'días' },

@@ -32,6 +32,9 @@ export interface Equipment {
   orden_activa_criticidad?: string | null;
   orden_activa_falla?: string | null;
   orden_activa_inconsistencia?: boolean | null;
+  /** MNT-09 (#35): ingresos a taller en los últimos 12 meses y marca de reincidencia. */
+  ingresos_taller_12m?: number;
+  reincidente?: boolean;
   creado_el: string;
   actualizado_el: string;
 }
