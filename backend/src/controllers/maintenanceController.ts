@@ -15,7 +15,7 @@ export class MaintenanceController {
 
   list = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { estado, tipo_taller, id_equipo, remito, folio, serie, antiguedad_min, semaforo, servicio, orden, limit, offset } =
+      const { estado, tipo_taller, id_equipo, remito, folio, serie, antiguedad_min, semaforo, servicio, orden, limit, offset, id_proveedor } =
         req.query;
       const data = this.service.list({
         estado: estado ? String(estado) : undefined,
@@ -28,6 +28,7 @@ export class MaintenanceController {
         semaforo: semaforo ? String(semaforo) : undefined,
         deposito_id: servicio ? Number(servicio) : undefined,
         orden: orden ? String(orden) : undefined,
+        id_proveedor: id_proveedor ? Number(id_proveedor) : undefined,
         limit: limit ? Number(limit) : undefined,
         offset: offset ? Number(offset) : undefined,
       });

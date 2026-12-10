@@ -1230,6 +1230,78 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await request(app).delete(`/api/equipos/${idFicticio}`).set(auth(adminToken))).status).toBe(200);
   });
 
+  it('MNT-25: catálogo de proveedores (ABM, baja lógica, derivación y migración del texto libre)', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const { db, ensureProvidersSchema } = await import('../src/config/database');
+
+    // ABM con nombre único normalizado
+    expect((await request(app).post('/api/proveedores').set(auth(guardiaToken)).send({ nombre: 'Tecme S.A.' })).status).toBe(403);
+    const alta = await request(app).post('/api/proveedores').set(auth(adminToken))
+      .send({ nombre: 'Tecme  S.A.', cuit: '30-12345678-9', telefono: '351 555-0000', email: 'service@tecme.com.ar', contacto: 'Mesa de service' });
+    expect(alta.status).toBe(201);
+    const idTecme = alta.body.data.id_proveedor;
+    expect(alta.body.data.nombre).toBe('Tecme S.A.');
+    expect((await request(app).post('/api/proveedores').set(auth(adminToken)).send({ nombre: 'tecme s.a.' })).status).toBe(409);
+    expect((await request(app).post('/api/proveedores').set(auth(adminToken)).send({ nombre: 'Otro', cuit: '123' })).status).toBe(400);
+    const edit = await request(app).put(`/api/proveedores/${idTecme}`).set(auth(adminToken)).send({ contacto: 'Ing. Pérez' });
+    expect(edit.body.data.contacto).toBe('Ing. Pérez');
+    // Lectura para roles operativos
+    expect((await request(app).get('/api/proveedores').set(auth(guardiaToken))).body.data.some((p: any) => p.id_proveedor === idTecme)).toBe(true);
+
+    // Derivación eligiendo del catálogo
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[8];
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'DISPLAY' });
+    const id = falla.body.data.id_mantenimiento;
+    const der = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'EXTERNO', id_proveedor: idTecme, numero_remito_externo: '0005-00005151', numero_acta_papel: 'Folio 51', libro_servicio_id: 1 });
+    expect(der.status).toBe(200);
+    expect(der.body.data).toMatchObject({ id_proveedor: idTecme, proveedor_externo: 'Tecme S.A.' });
+    const porProveedor = (await request(app).get(`/api/mantenimientos?id_proveedor=${idTecme}`).set(auth(guardiaToken))).body.data;
+    expect(porProveedor.map((o: any) => o.id_mantenimiento)).toEqual([id]);
+
+    // Con órdenes no se elimina: solo baja lógica, y no se puede elegir dado de baja
+    const del = await request(app).delete(`/api/proveedores/${idTecme}`).set(auth(adminToken));
+    expect(del.status).toBe(409);
+    expect(del.body.code).toBe('HISTORY_EXISTS');
+    const baja = await request(app).patch(`/api/proveedores/${idTecme}/estado`).set(auth(adminToken)).send({ activo: false });
+    expect(baja.body.data.activo).toBe(false);
+    expect((await request(app).get('/api/proveedores').set(auth(guardiaToken))).body.data.some((p: any) => p.id_proveedor === idTecme)).toBe(false);
+    expect((await request(app).get('/api/proveedores?incluir_inactivos=1').set(auth(adminToken))).body.data.some((p: any) => p.id_proveedor === idTecme)).toBe(true);
+    const otroEq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[8];
+    const otraFalla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: otroEq.id_equipo, falla_codigo: 'DISPLAY' });
+    const conInactivo = await request(app).post(`/api/mantenimientos/${otraFalla.body.data.id_mantenimiento}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'EXTERNO', id_proveedor: idTecme, numero_remito_externo: '0005-00005152', numero_acta_papel: 'Folio 52', libro_servicio_id: 1 });
+    expect(conInactivo.status).toBe(409);
+    await request(app).post(`/api/mantenimientos/${otraFalla.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken)).send({ motivo: 'Prueba' });
+    // La orden histórica conserva su proveedor
+    expect((await request(app).get(`/api/mantenimientos/${id}`).set(auth(guardiaToken))).body.data.proveedor_externo).toBe('Tecme S.A.');
+
+    // Un proveedor sin órdenes sí se elimina
+    const sinOrdenes = await request(app).post('/api/proveedores').set(auth(adminToken)).send({ nombre: 'Proveedor sin órdenes' });
+    expect((await request(app).delete(`/api/proveedores/${sinOrdenes.body.data.id_proveedor}`).set(auth(adminToken))).status).toBe(200);
+
+    // Migración del texto libre: agrupa por nombre normalizado
+    const { DatabaseSync } = await import('node:sqlite');
+    db.execute("UPDATE mantenimientos_equipos SET id_proveedor = NULL, proveedor_externo = '  leistung   service ' WHERE id_mantenimiento = ?", [id]);
+    const conn = new DatabaseSync(tempDbPath);
+    try {
+      ensureProvidersSchema(conn);
+      ensureProvidersSchema(conn); // idempotente
+    } finally {
+      conn.close();
+    }
+    const migrada = db.queryOne<{ id_proveedor: number; nombre: string }>(
+      'SELECT m.id_proveedor, p.nombre FROM mantenimientos_equipos m JOIN proveedores_service p ON p.id_proveedor = m.id_proveedor WHERE m.id_mantenimiento = ?',
+      [id]
+    );
+    expect(migrada?.nombre).toBe('leistung service');
+    expect(db.query("SELECT id_proveedor FROM proveedores_service WHERE LOWER(nombre) = 'leistung service'").length).toBe(1);
+    await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

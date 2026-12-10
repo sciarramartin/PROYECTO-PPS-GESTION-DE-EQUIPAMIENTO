@@ -402,6 +402,19 @@ export interface PlanillaItem {
   observaciones: string;
 }
 
+/** MNT-25 (#51): proveedor de service externo. */
+export interface ServiceProvider {
+  id_proveedor: number;
+  nombre: string;
+  cuit: string | null;
+  telefono: string | null;
+  email: string | null;
+  contacto: string | null;
+  activo: boolean;
+  creado_el: string;
+  ordenes_count: number;
+}
+
 /** MNT-14 (#40): calidad de datos. */
 export interface DataQualityCase {
   id_equipo: number;

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ConfigPanel } from './ConfigPanel';
 import { DataQualityPanel } from './DataQualityPanel';
+import { ProvidersPanel } from './ProvidersPanel';
 import { api } from '../../services/api';
 import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole, TurnoAsignado, TURNO_LABELS } from '../../types';
 import { formatEquipmentCode } from '../equipment/EquipmentTable';
@@ -87,7 +88,7 @@ interface BackofficeViewProps {
   onGlobalDataChanged: () => void;
 }
 
-type SubTab = 'equipos' | 'calidad' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
+type SubTab = 'equipos' | 'calidad' | 'proveedores' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'ADMIN (Control Total)',
@@ -542,6 +543,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
         {[
           { id: 'equipos', label: 'Equipos y Bajas', icon: Monitor },
           { id: 'calidad', label: 'Calidad de datos', icon: ShieldCheck },
+          { id: 'proveedores', label: 'Proveedores', icon: Boxes },
           { id: 'articulos', label: 'Modelos', icon: Boxes },
           { id: 'tipos', label: 'Tipos de Equipo', icon: Layers },
           { id: 'ubicaciones', label: 'Sectores y Camas', icon: Building2 },
@@ -1361,6 +1363,9 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
 
             {/* 5. LOG DE AUDITORÍA */}
             {subTab === 'configuracion' && <ConfigPanel onNotify={onNotify} />}
+
+            {/* MNT-25: proveedores de service externo */}
+            {subTab === 'proveedores' && <ProvidersPanel onNotify={onNotify} refreshKey={refreshKey} />}
 
             {/* MNT-14: calidad de datos */}
             {subTab === 'calidad' && (

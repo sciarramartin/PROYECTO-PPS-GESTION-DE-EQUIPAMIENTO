@@ -346,6 +346,21 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 
 ---
 
+### 3.9. Tabla `proveedores_service` (Catálogo de proveedores, MNT-25)
+* **Propósito:** Proveedores de service externo para elegir en la derivación en lugar de escribirlos a mano. Script SQL Server: `database/14_proveedores_service.sql`.
+
+| Campo | Tipo SQL | Nulo | Clave / Restricción | Descripción y Regla de Negocio |
+| :--- | :--- | :---: | :---: | :--- |
+| `id_proveedor` | `INT IDENTITY(1,1)` | No | **PK** | Identificador del proveedor. |
+| `nombre` | `VARCHAR(100)` | No | **UK** | Único; el servicio además compara sin mayúsculas ni espacios repetidos. |
+| `cuit` / `telefono` / `email` / `contacto` | `VARCHAR` | Sí | — | Datos de contacto; el CUIT se valida (11 dígitos). |
+| `activo` | `BIT` | No | `DEFAULT 1` | Baja lógica: un proveedor con órdenes no se elimina. |
+| `creado_el` | `DATETIME` | No | — | Fecha generada en el servicio. |
+
+`mantenimientos_equipos.id_proveedor` referencia al catálogo (FK en SQL Server); `proveedor_externo` se conserva como texto histórico. El texto libre de las órdenes externas existentes se migra al catálogo agrupando por nombre normalizado.
+
+---
+
 ## 4. Matriz de Integridad Referencial y Acciones en Cascada
 
 | Tabla Origen (FK) | Columna FK | Tabla Destino (PK) | Columna PK | Acción al Eliminar (`ON DELETE`) |

@@ -33,6 +33,7 @@ import {
   HabilitacionReport,
   PlanillaItem,
   DataQualityReport,
+  ServiceProvider,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -466,6 +467,28 @@ export const api = {
       throw error;
     }
     return res.blob();
+  },
+
+  // --- MNT-25 (#51): proveedores de service externo ---
+  async getProviders(incluirInactivos = false): Promise<ServiceProvider[]> {
+    const json = await apiRequest<{ data: ServiceProvider[] }>(`/proveedores${incluirInactivos ? '?incluir_inactivos=1' : ''}`);
+    return json.data;
+  },
+
+  async createProvider(dto: Partial<ServiceProvider>): Promise<{ message: string; data: ServiceProvider }> {
+    return apiRequest('/proveedores', { method: 'POST', body: JSON.stringify(dto) });
+  },
+
+  async updateProvider(id: number, dto: Partial<ServiceProvider>): Promise<{ message: string; data: ServiceProvider }> {
+    return apiRequest(`/proveedores/${id}`, { method: 'PUT', body: JSON.stringify(dto) });
+  },
+
+  async setProviderActive(id: number, activo: boolean): Promise<{ message: string; data: ServiceProvider }> {
+    return apiRequest(`/proveedores/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) });
+  },
+
+  async deleteProvider(id: number): Promise<{ message: string }> {
+    return apiRequest(`/proveedores/${id}`, { method: 'DELETE' });
   },
 
   // --- MNT-14 (#40): calidad de datos ---

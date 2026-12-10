@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Truck, AlertCircle, Building2, Wrench, History, FileText } from 'lucide-react';
-import { Equipment, Location, MaintenanceOrder, WorkshopType } from '../../types';
+import { Equipment, Location, MaintenanceOrder, ServiceProvider, WorkshopType } from '../../types';
 import { api, ApiError } from '../../services/api';
 
 interface WorkshopDispatchModalProps {
@@ -45,7 +45,10 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
 }) => {
   const [orden, setOrden] = useState<MaintenanceOrder | null>(null);
   const [tipo, setTipo] = useState<WorkshopType>('INTERNO');
-  const [proveedor, setProveedor] = useState('');
+  // MNT-25: proveedor elegido del catálogo (con búsqueda)
+  const [catalogo, setCatalogo] = useState<ServiceProvider[]>([]);
+  const [idProveedor, setIdProveedor] = useState<number | ''>('');
+  const [busqueda, setBusqueda] = useState('');
   const [remito, setRemito] = useState('');
   const [motivoExcepcion, setMotivoExcepcion] = useState('');
   const [folio, setFolio] = useState('');
@@ -64,7 +67,8 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
   useEffect(() => {
     if (!isOpen || !equipment) return;
     setTipo('INTERNO');
-    setProveedor('');
+    setIdProveedor('');
+    setBusqueda('');
     setRemito('');
     setMotivoExcepcion('');
     setFolio('');
@@ -75,16 +79,16 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
 
     if (equipment.orden_activa_id && isAuthenticated) {
       let cancel = false;
-      api
-        .getMaintenanceOrder(equipment.orden_activa_id)
-        .then((o) => {
+      Promise.all([api.getMaintenanceOrder(equipment.orden_activa_id), api.getProviders().catch(() => [] as ServiceProvider[])])
+        .then(([o, provs]) => {
           if (cancel) return;
           setOrden(o);
+          setCatalogo(provs);
           // Sugerencia: el último service externo del mismo equipo (se puede cambiar).
-          const ultimoExterno = o.services_anteriores?.find((s) => s.tipo_taller === 'EXTERNO' && s.proveedor_externo);
-          if (ultimoExterno) {
+          const ultimoExterno = o.services_anteriores?.find((s) => s.tipo_taller === 'EXTERNO' && s.id_proveedor);
+          if (ultimoExterno && provs.some((p) => p.id_proveedor === ultimoExterno.id_proveedor)) {
             setTipo('EXTERNO');
-            setProveedor(ultimoExterno.proveedor_externo || '');
+            setIdProveedor(ultimoExterno.id_proveedor as number);
           }
         })
         .catch(() => undefined);
@@ -106,9 +110,8 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
 
   const remitoTrim = remito.trim();
   const remitoFueraDeFormato = remitoTrim !== '' && !REMITO_REGEX.test(remitoTrim);
-  const proveedoresPrevios = Array.from(
-    new Set((orden?.services_anteriores || []).map((s) => s.proveedor_externo).filter((p): p is string => !!p && p.trim() !== ''))
-  );
+  const proveedorElegido = catalogo.find((p) => p.id_proveedor === idProveedor) ?? null;
+  const filtrados = catalogo.filter((p) => !busqueda.trim() || p.nombre.toLowerCase().includes(busqueda.trim().toLowerCase()) || p.id_proveedor === idProveedor);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,7 +127,7 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
     }
     if (!folio.trim()) return setError('Indicá el folio del libro de actas en el que se registró la entrega.');
     if (!libroId) return setError('Indicá el servicio cuyo libro de actas se usó.');
-    if (tipo === 'EXTERNO' && !proveedor.trim()) return setError('Para un taller externo indicá el proveedor de service.');
+    if (tipo === 'EXTERNO' && !proveedorElegido) return setError('Para un taller externo elegí el proveedor de service del catálogo.');
     if (tipo === 'EXTERNO' && !remitoTrim) return setError('Para un taller externo indicá el número de remito (formato 0000-00000000).');
     if (remitoFueraDeFormato && !motivoExcepcion.trim()) {
       return setError('El remito no tiene el formato oficial 0000-00000000. Corregilo o indicá el motivo de la excepción.');
@@ -137,11 +140,11 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
         tipo_taller: tipo,
         numero_acta_papel: folio.trim(),
         libro_servicio_id: libroId,
-        proveedor_externo: tipo === 'EXTERNO' ? proveedor.trim() : null,
+        id_proveedor: tipo === 'EXTERNO' && proveedorElegido ? proveedorElegido.id_proveedor : null,
         numero_remito_externo: remitoTrim || null,
         motivo_excepcion_remito: remitoFueraDeFormato ? motivoExcepcion.trim() : null,
       });
-      const destino = tipo === 'EXTERNO' ? `service externo (${proveedor.trim()})` : 'taller interno';
+      const destino = tipo === 'EXTERNO' ? `service externo (${proveedorElegido?.nombre ?? ''})` : 'taller interno';
       onSuccess(
         `Orden #${res.data.id_mantenimiento}: ${equipment.nombre_articulo} (${formatEquipmentCode(equipment.numero_sticker)}) derivado a ${destino}. Folio ${folio.trim()}.`
       );
@@ -240,20 +243,36 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
               <label htmlFor="deriv-proveedor" className="text-[11px] font-bold text-slate-700 block">
                 Proveedor de service
               </label>
-              <input
-                id="deriv-proveedor"
-                list="deriv-proveedores"
-                value={proveedor}
-                onChange={(e) => setProveedor(e.target.value)}
-                maxLength={100}
-                placeholder="Nombre del proveedor"
-                className={inputCls}
-              />
-              <datalist id="deriv-proveedores">
-                {proveedoresPrevios.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
+              {catalogo.length === 0 ? (
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                  No hay proveedores cargados. La administración los da de alta en Admin → Proveedores.
+                </p>
+              ) : (
+                <>
+                  <input
+                    type="search"
+                    aria-label="Buscar proveedor"
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                    placeholder="Buscar proveedor..."
+                    className={inputCls}
+                  />
+                  <select
+                    id="deriv-proveedor"
+                    value={idProveedor}
+                    onChange={(e) => setIdProveedor(e.target.value ? Number(e.target.value) : '')}
+                    className={inputCls}
+                  >
+                    <option value="">Elegí un proveedor ({filtrados.length})</option>
+                    {filtrados.map((p) => (
+                      <option key={p.id_proveedor} value={p.id_proveedor}>
+                        {p.nombre}
+                        {p.cuit ? ` · CUIT ${p.cuit}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
             </div>
           )}
 

@@ -236,6 +236,17 @@ export const openApiSpec = {
           responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
         },
     },
+    '/api/proveedores': {
+        get: { tags: ['Proveedores'], summary: 'MNT-25: catálogo de proveedores de service externo (activos; incluir_inactivos=1 para ADMIN)', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Proveedores con cantidad de órdenes' } } },
+        post: { tags: ['Proveedores'], summary: 'Alta de proveedor (ADMIN). Nombre único sin distinguir mayúsculas ni espacios', security: [{ BearerAuth: [] }], responses: { '201': { description: 'Creado' }, '409': { description: 'Nombre duplicado' } } },
+    },
+    '/api/proveedores/{id}': {
+        put: { tags: ['Proveedores'], summary: 'Edición de proveedor (ADMIN)', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Actualizado' } } },
+        delete: { tags: ['Proveedores'], summary: 'Eliminar un proveedor sin órdenes (ADMIN); con órdenes solo baja lógica', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Eliminado' }, '409': { description: 'Tiene órdenes: usar baja lógica' } } },
+    },
+    '/api/proveedores/{id}/estado': {
+        patch: { tags: ['Proveedores'], summary: 'Baja lógica o reactivación { activo }', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Estado cambiado' } } },
+    },
     '/api/reportes/planilla-ministerial': {
         get: {
           tags: ['Reportes'],

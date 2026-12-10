@@ -26,6 +26,8 @@ export interface MaintenanceFilters {
   serie?: string;
   /** MNT-08: servicio dueño del equipo. */
   deposito_id?: number;
+  /** MNT-25: proveedor del catálogo. */
+  id_proveedor?: number;
   limit?: number;
   offset?: number;
 }
@@ -99,6 +101,10 @@ export class MaintenanceRepository {
     if (filters.id_equipo) {
       where.push('m.id_equipo = ?');
       params.push(filters.id_equipo);
+    }
+    if (filters.id_proveedor) {
+      where.push('m.id_proveedor = ?');
+      params.push(filters.id_proveedor);
     }
     if (filters.deposito_id) {
       where.push('e.deposito_propietario_id = ?');

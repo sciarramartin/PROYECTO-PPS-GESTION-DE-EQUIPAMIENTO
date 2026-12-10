@@ -15,6 +15,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, Unauthor
 import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
 import { ConfigService } from './configService';
 import { EquipmentHistoryService } from './equipmentHistoryService';
+import { ProviderService } from './providerService';
 import { calcularProximoService, esFechaValida, fechaClinica } from '../utils/fechas';
 
 /** MNT-04: catálogo corto de fallas frecuentes. */
@@ -97,6 +98,8 @@ export interface MaintenanceListFilters {
   semaforo?: string;
   /** MNT-08: servicio dueño del equipo. */
   deposito_id?: number;
+  /** MNT-25: historial de services por proveedor. */
+  id_proveedor?: number;
   /** MNT-08: solo "antiguedad" (más antiguas primero, por defecto). */
   orden?: string;
   limit?: number;
@@ -230,6 +233,7 @@ export class MaintenanceService {
         folio: cleanText(filters.folio, 50) ?? undefined,
         serie: cleanText(filters.serie, 50) ?? undefined,
         deposito_id: filters.deposito_id && Number.isFinite(filters.deposito_id) ? filters.deposito_id : undefined,
+        id_proveedor: filters.id_proveedor && Number.isFinite(filters.id_proveedor) ? filters.id_proveedor : undefined,
         limit: filters.limit,
         offset: filters.offset,
       })
@@ -430,10 +434,12 @@ export class MaintenanceService {
     if (!acta) throw BadRequestError('Indicá el folio del libro de actas en el que se registró la entrega.');
     const libro = Number(dto.libro_servicio_id);
     if (!libro) throw BadRequestError('Indicá el servicio cuyo libro de actas se usó.');
-    const proveedor = cleanText(dto.proveedor_externo, 100);
     const idProveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
+    // MNT-25: con proveedor del catálogo se guarda también su nombre como texto (histórico).
+    const delCatalogo = idProveedor ? new ProviderService().requireActive(idProveedor) : null;
+    const proveedor = delCatalogo ? delCatalogo.nombre : cleanText(dto.proveedor_externo, 100);
     if (tipo === 'EXTERNO' && !proveedor && !idProveedor) {
-      throw BadRequestError('Para un taller externo indicá el proveedor de service.');
+      throw BadRequestError('Para un taller externo elegí el proveedor de service del catálogo.');
     }
     const remito = validarRemito(dto.numero_remito_externo, dto.motivo_excepcion_remito, tipo === 'EXTERNO');
 
@@ -690,7 +696,10 @@ export class MaintenanceService {
           validarRemito(dto.numero_remito_externo, dto.motivo_excepcion_remito, o.tipo_taller === 'EXTERNO')
         );
       }
-      if (dto.id_proveedor !== undefined) cambios.id_proveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
+      if (dto.id_proveedor !== undefined) {
+        cambios.id_proveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
+        if (cambios.id_proveedor) cambios.proveedor_externo = new ProviderService().requireActive(cambios.id_proveedor).nombre;
+      }
       if (dto.proveedor_externo !== undefined) cambios.proveedor_externo = cleanText(dto.proveedor_externo, 100);
       if (dto.observaciones !== undefined) cambios.observaciones = cleanText(dto.observaciones, 500);
       if (dto.reclamo) cambios.fecha_reclamo = ahora;

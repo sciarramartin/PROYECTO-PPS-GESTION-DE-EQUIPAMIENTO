@@ -12,6 +12,7 @@ import configRoutes from './configRoutes';
 import maintenanceRoutes from './maintenanceRoutes';
 import alertRoutes from './alertRoutes';
 import reportRoutes from './reportRoutes';
+import providerRoutes from './providerRoutes';
 
 const router = Router();
 
@@ -28,5 +29,6 @@ router.use('/configuracion', configRoutes);
 router.use('/mantenimientos', maintenanceRoutes);
 router.use('/alertas', alertRoutes);
 router.use('/reportes', reportRoutes);
+router.use('/proveedores', providerRoutes);
 
 export default router;
