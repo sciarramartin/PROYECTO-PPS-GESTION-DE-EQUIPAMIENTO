@@ -1,3 +1,4 @@
+import { invalidatePublicConfig } from '../components/common/configCache';
 import {
   DashboardSummary,
   Equipment,
@@ -25,6 +26,7 @@ import {
   AuditEntry,
   Turno,
   ShiftReport,
+  ConfigItem,
 } from '../types';
 
 export type PublicConfig = Record<string, string | number> & { LT8_MINUTOS: number };
@@ -362,6 +364,20 @@ export const api = {
     if (filters.usuario_id) params.append('usuario_id', String(filters.usuario_id));
     const json = await apiRequest<{ data: ShiftReport }>(`/movimientos?${params.toString()}`);
     return json.data;
+  },
+
+  async getConfig(): Promise<ConfigItem[]> {
+    const json = await apiRequest<{ data: ConfigItem[] }>('/configuracion');
+    return json.data;
+  },
+
+  async updateConfig(clave: string, valor: string | number): Promise<{ success: boolean; message: string; data: ConfigItem }> {
+    const res = await apiRequest<{ success: boolean; message: string; data: ConfigItem }>(
+      `/configuracion/${encodeURIComponent(clave)}`,
+      { method: 'PUT', body: JSON.stringify({ valor }) }
+    );
+    invalidatePublicConfig();
+    return res;
   },
 
   async getPublicConfig(): Promise<PublicConfig> {

@@ -30,10 +30,11 @@ export interface ShiftReportGroup {
 
 /** Agrega el turno calculado a un movimiento. */
 export function withTurno(m: Movement): Movement {
+  const diurno = new ConfigService().getDayShiftMinutes();
   return {
     ...m,
-    turno_salida: calcularTurno(m.fecha_salida),
-    turno_retorno: calcularTurno(m.fecha_retorno_real),
+    turno_salida: calcularTurno(m.fecha_salida, undefined, diurno),
+    turno_retorno: calcularTurno(m.fecha_retorno_real, undefined, diurno),
   };
 }
 

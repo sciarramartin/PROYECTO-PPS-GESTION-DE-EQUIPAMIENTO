@@ -7,14 +7,15 @@
  *
  * El turno no se guarda en la base: se calcula en el servidor (no es editable)
  * y funciona igual con SQLite y SQL Server. Los límites horarios están
- * pendientes de validar con la usuaria, por eso son constantes en un solo lugar.
+ * pendientes de validar con la usuaria: se editan en la configuración del
+ * sistema (TURNO_DIURNO_DESDE / TURNO_DIURNO_HASTA, MNT-27).
  */
 export type Turno = 'DIURNO' | 'NOCTURNO' | 'FIN_DE_SEMANA';
 
 export const TURNOS: Turno[] = ['DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA'];
 
-export const TURNO_DIURNO_INICIO_HORA = 7;
-export const TURNO_DIURNO_FIN_HORA = 19; // exclusivo
+/** Límites por defecto del turno diurno, en minutos desde las 00:00 (07:00 a 19:00, fin exclusivo). */
+export const TURNO_DIURNO_DEFAULT = { desde: 7 * 60, hasta: 19 * 60 };
 
 /** Zona horaria de la clínica (Córdoba, Argentina). Se puede cambiar con CLINICA_TZ. */
 export function clinicTimeZone(): string {
@@ -35,7 +36,11 @@ export function parseDbTimestamp(value: string | Date): Date {
 
 const WEEKDAY_INDEX: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-export function calcularTurno(value: string | Date | null | undefined, timeZone = clinicTimeZone()): Turno | null {
+export function calcularTurno(
+  value: string | Date | null | undefined,
+  timeZone = clinicTimeZone(),
+  diurno: { desde: number; hasta: number } = TURNO_DIURNO_DEFAULT
+): Turno | null {
   if (!value) return null;
   const date = parseDbTimestamp(value);
   if (Number.isNaN(date.getTime())) return null;
@@ -44,13 +49,16 @@ export function calcularTurno(value: string | Date | null | undefined, timeZone 
     timeZone,
     weekday: 'short',
     hour: '2-digit',
+    minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(date);
   const weekday = WEEKDAY_INDEX[parts.find((p) => p.type === 'weekday')?.value || ''];
   const hour = Number(parts.find((p) => p.type === 'hour')?.value);
+  const minute = Number(parts.find((p) => p.type === 'minute')?.value);
+  const minutes = hour * 60 + minute;
 
   if (weekday === 0 || weekday === 6) return 'FIN_DE_SEMANA';
-  if (hour >= TURNO_DIURNO_INICIO_HORA && hour < TURNO_DIURNO_FIN_HORA) return 'DIURNO';
+  if (minutes >= diurno.desde && minutes < diurno.hasta) return 'DIURNO';
   return 'NOCTURNO';
 }
 

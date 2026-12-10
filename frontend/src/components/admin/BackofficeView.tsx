@@ -20,7 +20,9 @@ import {
   Save,
   Layers,
   MapPin,
+  SlidersHorizontal,
 } from 'lucide-react';
+import { ConfigPanel } from './ConfigPanel';
 import { api } from '../../services/api';
 import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole, TurnoAsignado, TURNO_LABELS } from '../../types';
 import { formatEquipmentCode } from '../equipment/EquipmentTable';
@@ -82,7 +84,7 @@ interface BackofficeViewProps {
   onGlobalDataChanged: () => void;
 }
 
-type SubTab = 'equipos' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'auditoria';
+type SubTab = 'equipos' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'ADMIN (Control Total)',
@@ -540,6 +542,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
           { id: 'ubicaciones', label: 'Sectores y Camas', icon: Building2 },
           { id: 'sedes', label: 'Sedes', icon: MapPin },
           { id: 'usuarios', label: 'Usuarios', icon: Users },
+          { id: 'configuracion', label: 'Configuración', icon: SlidersHorizontal },
           { id: 'auditoria', label: 'Auditoría', icon: History },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -1343,6 +1346,8 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
             )}
 
             {/* 5. LOG DE AUDITORÍA */}
+            {subTab === 'configuracion' && <ConfigPanel onNotify={onNotify} />}
+
             {subTab === 'auditoria' && (
               <div>
                 <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
@@ -1374,6 +1379,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                       <option value="ubicaciones">Ubicaciones</option>
                       <option value="articulos">Modelos / Artículos</option>
                       <option value="usuarios">Usuarios y Sesiones</option>
+                      <option value="configuracion_sistema">Configuración del Sistema</option>
                     </select>
                   </div>
                 </div>

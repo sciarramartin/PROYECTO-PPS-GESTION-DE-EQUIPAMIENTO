@@ -302,9 +302,11 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `tipo` | `VARCHAR(10)` | No | `CHECK IN ('TEXTO', 'ENTERO')`. |
 | `descripcion` | `VARCHAR(300)` | Sí | Explicación para el Backoffice. |
 | `publico` | `BIT` | No | 1 si el frontend lo puede leer sin sesión (`GET /api/configuracion/publica`). |
+| `actualizado_por` | `NUMERIC(18,0)` | Sí | **FK** → `usuarios`. Quién hizo el último cambio. |
 | `actualizado_el` | `DATETIME` | Sí | Última modificación. |
 
-* **Valores iniciales:** `LT8_MINUTOS = 15` (tiempo de contacto del LT8 en el reingreso de traslados, validado con la usuaria el 04/12/2026). Los reingresos guardan en sus observaciones el texto con el que se certificaron (p. ej. `Retorno con LT8 (15 min)`), por lo que un cambio posterior del parámetro no reescribe el historial.
+* **Valores iniciales:** `LT8_MINUTOS = 15` (tiempo de contacto del LT8 en el reingreso de traslados, validado con la usuaria el 04/12/2026), `TALLER_RECORDATORIO_DIAS = 7`, `TALLER_LIMITE_DIAS = 15`, `RETENCION_AVISO_HORAS = 48`, `RETENCION_CRITICA_HORAS = 72`, `SERVICE_AVISO_DIAS = 30`, `TURNO_DIURNO_DESDE = 07:00`, `TURNO_DIURNO_HASTA = 19:00`. Los reingresos guardan en sus observaciones el texto con el que se certificaron (p. ej. `Retorno con LT8 (15 min)`), por lo que un cambio posterior del parámetro no reescribe el historial.
+* **Edición (MNT-27):** pestaña "Configuración" del Backoffice (`GET /api/configuracion` y `PUT /api/configuracion/:clave`, solo ADMIN). El servidor valida tipo, rango y coherencia entre parámetros (aviso < crítica, recordatorio ≤ límite, inicio del turno < fin), cachea los valores y los invalida al cambiar, y registra cada cambio en `auditoria_cambios` con el valor anterior y el nuevo.
 
 ---
 

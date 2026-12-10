@@ -317,3 +317,19 @@ export interface ShiftReport {
   eventos: ShiftReportEvent[];
   por_usuario: Array<{ usuario_id: number | null; nombre_usuario: string; salidas: number; retornos: number; total: number }>;
 }
+
+// MNT-27 (#53): parámetros editables del sistema
+export interface ConfigItem {
+  clave: string;
+  valor: string | number;
+  tipo: 'ENTERO' | 'HORA';
+  grupo: string;
+  etiqueta: string;
+  unidad?: string;
+  min?: number;
+  max?: number;
+  descripcion: string | null;
+  actualizado_por: number | null;
+  nombre_actualizado_por: string | null;
+  actualizado_el: string | null;
+}

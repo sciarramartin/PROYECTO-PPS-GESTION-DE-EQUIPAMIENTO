@@ -180,8 +180,11 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(sinTilde.body.detail || sinTilde.body.message).toContain('LT8 (15 min)');
 
     // Cambiar el valor en la configuración se refleja sin tocar el código
-    const dbMod = await import('../src/config/database');
-    dbMod.db.execute("UPDATE configuracion_sistema SET valor = '20' WHERE clave = 'LT8_MINUTOS'");
+    const put20 = await request(app)
+      .put('/api/configuracion/LT8_MINUTOS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 20 });
+    expect(put20.status).toBe(200);
     try {
       const cfg20 = await request(app).get('/api/configuracion/publica');
       expect(cfg20.body.data.LT8_MINUTOS).toBe(20);
@@ -191,7 +194,10 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
         .send({ id_equipo: eqDisp.id_equipo, desinfeccion_realizada: false });
       expect(sinTilde20.body.detail || sinTilde20.body.message).toContain('LT8 (20 min)');
     } finally {
-      dbMod.db.execute("UPDATE configuracion_sistema SET valor = '15' WHERE clave = 'LT8_MINUTOS'");
+      await request(app)
+        .put('/api/configuracion/LT8_MINUTOS')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ valor: 15 });
     }
   });
 
@@ -299,6 +305,72 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(enTaller.body.data.length).toBe(4);
     const resumen = await request(app).get('/api/dashboard/resumen');
     expect(resumen.status).toBe(200);
+  });
+
+  it('MNT-27: configuración editable por ADMIN, validada y auditada, sin reiniciar', async () => {
+    const sinSesion = await request(app).get('/api/configuracion');
+    expect(sinSesion.status).toBe(401);
+    const guardia = await request(app).get('/api/configuracion').set('Authorization', `Bearer ${guardiaToken}`);
+    expect(guardia.status).toBe(403);
+
+    const all = await request(app).get('/api/configuracion').set('Authorization', `Bearer ${adminToken}`);
+    expect(all.status).toBe(200);
+    const claves = all.body.data.map((i: any) => i.clave);
+    expect(claves).toEqual(
+      expect.arrayContaining([
+        'LT8_MINUTOS', 'TALLER_RECORDATORIO_DIAS', 'TALLER_LIMITE_DIAS', 'RETENCION_AVISO_HORAS',
+        'RETENCION_CRITICA_HORAS', 'SERVICE_AVISO_DIAS', 'TURNO_DIURNO_DESDE', 'TURNO_DIURNO_HASTA',
+      ])
+    );
+
+    const ok = await request(app)
+      .put('/api/configuracion/TALLER_LIMITE_DIAS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 20 });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.valor).toBe(20);
+    expect(ok.body.data.actualizado_por).toBe(1);
+    const pub = await request(app).get('/api/configuracion/publica');
+    expect(pub.body.data.TALLER_LIMITE_DIAS).toBe(20);
+
+    const audit = await request(app)
+      .get('/api/auditoria?entidad=configuracion_sistema')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const entry = audit.body.data.find((a: any) => a.motivo?.includes('TALLER_LIMITE_DIAS'));
+    expect(entry).toBeTruthy();
+    expect(entry.datos_anteriores.valor).toBe(15);
+    expect(entry.datos_nuevos.valor).toBe(20);
+
+    const fueraDeRango = await request(app)
+      .put('/api/configuracion/LT8_MINUTOS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 0 });
+    expect(fueraDeRango.status).toBe(400);
+    const texto = await request(app)
+      .put('/api/configuracion/LT8_MINUTOS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 'quince' });
+    expect(texto.status).toBe(400);
+    const hora = await request(app)
+      .put('/api/configuracion/TURNO_DIURNO_DESDE')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: '7am' });
+    expect(hora.status).toBe(400);
+    const cruzado = await request(app)
+      .put('/api/configuracion/RETENCION_AVISO_HORAS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 80 });
+    expect(cruzado.status).toBe(400);
+    const inexistente = await request(app)
+      .put('/api/configuracion/NO_EXISTE')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 1 });
+    expect(inexistente.status).toBe(404);
+
+    await request(app)
+      .put('/api/configuracion/TALLER_LIMITE_DIAS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 15 });
   });
 
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
