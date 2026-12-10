@@ -240,3 +240,74 @@ export interface CreateReturnDTO {
   usuario_id?: number;
   observaciones?: string;
 }
+
+// ---------------------------------------------------------------------------
+// MNT-01 (#27): órdenes de mantenimiento
+// ---------------------------------------------------------------------------
+export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CERRADA' | 'ANULADA';
+export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
+export type WorkshopType = 'INTERNO' | 'EXTERNO';
+export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
+
+/** Estados en los que la orden está activa (una sola por equipo). */
+export const ACTIVE_MAINTENANCE_STATUSES: MaintenanceStatus[] = ['REPORTADA', 'ABIERTA', 'EN_REPARACION'];
+
+export interface MaintenanceOrder {
+  id_mantenimiento: number;
+  id_equipo: number;
+  estado_orden: MaintenanceStatus;
+  criticidad: MaintenanceCriticality | null;
+  falla_codigo: string | null;
+  falla_declarada: string;
+  fecha_reporte: string;
+  usuario_reporta_id: number;
+  ubicacion_origen_id: number | null;
+  /** Nulo hasta la derivación. */
+  tipo_taller: WorkshopType | null;
+  /** FK al catálogo de proveedores (MNT-25). */
+  id_proveedor: number | null;
+  proveedor_externo: string | null;
+  numero_remito_externo: string | null;
+  /** Servicio cuyo libro de actas se usó. */
+  libro_servicio_id: number | null;
+  numero_acta_papel: string | null;
+  /** Fecha de entrega física al taller; nula mientras está REPORTADA. */
+  fecha_envio: string | null;
+  usuario_entrego_id: number | null;
+  motivo_demora: string | null;
+  fecha_ultimo_recordatorio: string | null;
+  fecha_reclamo: string | null;
+  fecha_devolucion: string | null;
+  numero_serie_devuelto: string | null;
+  usuario_recibio_id: number | null;
+  resultado: MaintenanceResult | null;
+  fecha_cierre: string | null;
+  observaciones: string | null;
+}
+
+/** Paso 1: reporte rápido de falla (bloquea el equipo). */
+export interface CreateFailureReportDTO {
+  id_equipo: number;
+  falla_declarada: string;
+  falla_codigo?: string | null;
+  criticidad?: MaintenanceCriticality;
+  observaciones?: string | null;
+}
+
+/** Paso 2: derivación (entrega física al taller). */
+export interface DeriveToWorkshopDTO {
+  tipo_taller: WorkshopType;
+  id_proveedor?: number | null;
+  proveedor_externo?: string | null;
+  numero_remito_externo?: string | null;
+  libro_servicio_id?: number | null;
+  numero_acta_papel?: string | null;
+}
+
+/** Reingreso desde el taller y cierre. */
+export interface CloseMaintenanceDTO {
+  numero_serie_devuelto: string;
+  resultado: MaintenanceResult;
+  motivo_demora?: string | null;
+  observaciones?: string | null;
+}

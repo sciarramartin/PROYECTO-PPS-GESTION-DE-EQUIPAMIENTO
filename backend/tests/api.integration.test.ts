@@ -287,6 +287,20 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('MNT-01: la base existente queda migrada y el Tablero sigue mostrando los equipos en taller', async () => {
+    const dbMod = await import('../src/config/database');
+    const ordenes = dbMod.db.query<any>('SELECT * FROM mantenimientos_equipos');
+    expect(ordenes.length).toBeGreaterThanOrEqual(4);
+    for (const o of ordenes) {
+      expect(o.usuario_reporta_id).toBeTruthy();
+      expect(o.fecha_reporte).toBeTruthy();
+    }
+    const enTaller = await request(app).get('/api/equipos?estado=EN_MANTENIMIENTO');
+    expect(enTaller.body.data.length).toBe(4);
+    const resumen = await request(app).get('/api/dashboard/resumen');
+    expect(resumen.status).toBe(200);
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

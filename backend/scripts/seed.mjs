@@ -166,17 +166,31 @@ CREATE TABLE IF NOT EXISTS movimientos_equipos (
 CREATE TABLE IF NOT EXISTS mantenimientos_equipos (
     id_mantenimiento INTEGER PRIMARY KEY AUTOINCREMENT,
     id_equipo INTEGER NOT NULL REFERENCES equipos_biomedicos(id_equipo),
-    fecha_envio TEXT DEFAULT CURRENT_TIMESTAMP,
+    estado_orden TEXT NOT NULL DEFAULT 'REPORTADA'
+      CONSTRAINT ck_mantenimientos_estado CHECK (estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA')),
+    criticidad TEXT CONSTRAINT ck_mantenimientos_criticidad CHECK (criticidad IS NULL OR criticidad IN ('CRITICA', 'NORMAL')),
+    falla_codigo TEXT,
     falla_declarada TEXT NOT NULL,
-    tipo_taller TEXT NOT NULL CHECK (tipo_taller IN ('INTERNO', 'EXTERNO')),
+    fecha_reporte TEXT NOT NULL,
+    usuario_reporta_id INTEGER NOT NULL REFERENCES usuarios(id_usuarios),
+    ubicacion_origen_id INTEGER REFERENCES ubicaciones(id_ubicacion),
+    tipo_taller TEXT CONSTRAINT ck_mantenimientos_tipo CHECK (tipo_taller IS NULL OR tipo_taller IN ('INTERNO', 'EXTERNO')),
+    id_proveedor INTEGER,
     proveedor_externo TEXT,
     numero_remito_externo TEXT,
+    libro_servicio_id INTEGER REFERENCES ubicaciones(id_ubicacion),
     numero_acta_papel TEXT,
+    fecha_envio TEXT,
+    usuario_entrego_id INTEGER REFERENCES usuarios(id_usuarios),
+    motivo_demora TEXT,
+    fecha_ultimo_recordatorio TEXT,
+    fecha_reclamo TEXT,
     fecha_devolucion TEXT,
     numero_serie_devuelto TEXT,
-    usuario_entrego_id INTEGER NOT NULL REFERENCES usuarios(id_usuarios),
     usuario_recibio_id INTEGER REFERENCES usuarios(id_usuarios),
-    estado_orden TEXT NOT NULL CHECK (estado_orden IN ('ABIERTA', 'EN_REPARACION', 'CERRADA')) DEFAULT 'ABIERTA'
+    resultado TEXT CONSTRAINT ck_mantenimientos_resultado CHECK (resultado IS NULL OR resultado IN ('REPARADO', 'IRREPARABLE')),
+    fecha_cierre TEXT,
+    observaciones TEXT
 );
 
 CREATE TABLE IF NOT EXISTS tipos_equipo (
@@ -417,8 +431,8 @@ try {
   equiposEnTaller.forEach((eq, idx) => {
     db.prepare(
       `INSERT INTO mantenimientos_equipos
-       (id_equipo, fecha_envio, falla_declarada, tipo_taller, proveedor_externo, numero_remito_externo, numero_acta_papel, usuario_entrego_id, estado_orden)
-       VALUES (?, datetime('now', '-5 days'), ?, 'INTERNO', 'Taller Bioingeniería CPVS', 'REM-2026-089', 'Folio 42 Libro UTI', 3, 'EN_REPARACION')`
+       (id_equipo, fecha_reporte, usuario_reporta_id, fecha_envio, falla_declarada, tipo_taller, proveedor_externo, numero_remito_externo, numero_acta_papel, usuario_entrego_id, estado_orden)
+       VALUES (?, datetime('now', '-5 days'), 3, datetime('now', '-5 days'), ?, 'INTERNO', 'Taller Bioingeniería CPVS', 'REM-2026-089', 'Folio 42 Libro UTI', 3, 'EN_REPARACION')`
     ).run(eq.id_equipo, fallas[idx % fallas.length]);
   });
 

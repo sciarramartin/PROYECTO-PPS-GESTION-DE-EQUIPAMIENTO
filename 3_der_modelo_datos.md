@@ -213,11 +213,43 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 
 ---
 
-### 3.4. Tabla `mantenimientos_equipos` (Blindaje de Taller y Control Anti-Fuga)
-* **Propósito:** Controla las salidas a service técnico interno o externo, digitalizando folios de libros descentralizados de guardia y validando estrictamente el número de serie al volver.
+### 3.4. Tabla `mantenimientos_equipos` (Órdenes de mantenimiento, MNT-01)
+* **Propósito:** Registra el ciclo completo de una reparación: reporte de falla (bloquea el equipo), derivación al taller interno o externo con remito y folio del libro de actas, demora, reingreso con validación estricta de número de serie y resultado.
+* **Flujo en dos pasos:** `REPORTADA` (falla informada, equipo bloqueado, aún no entregado) → `ABIERTA` (entregado al taller) → `EN_REPARACION` → `CERRADA`; también `ANULADA`. La orden no lleva campos de desinfección LT8.
+* **Migración:** SQLite se migra sola al iniciar el backend (`ensureMaintenanceSchema()` en `backend/src/config/database.ts`), reconstruyendo la tabla en una transacción e idempotente. SQL Server: `database/03_migration_mantenimiento.sql`. Las órdenes existentes se conservan: `usuario_entrego_id` → `usuario_reporta_id` y `fecha_envio` → `fecha_reporte`.
 
-| Campo | Tipo SQL | Nulo | Clave / Restricción | Descripción y Regla de Negocio |
+| Campo | Tipo SQL Server (SQLite) | Nulo | Clave / Restricción | Descripción y Regla de Negocio |
 | :--- | :--- | :---: | :---: | :--- |
+| `id_mantenimiento` | `INT IDENTITY(1,1)` (`INTEGER PK AUTOINCREMENT`) | No | **PK** | Identificador de la orden. |
+| `id_equipo` | `INT` | No | **FK** → `equipos_biomedicos` | Equipo con falla. |
+| `estado_orden` | `VARCHAR(20)` | No | `CHECK IN ('REPORTADA','ABIERTA','EN_REPARACION','CERRADA','ANULADA')`, default `REPORTADA` | Ciclo de la orden. |
+| `criticidad` | `VARCHAR(10)` | Sí | `CHECK IN ('CRITICA','NORMAL')` | Gravedad informada al reportar. |
+| `falla_codigo` | `VARCHAR(30)` | Sí | — | Código del catálogo corto de fallas. |
+| `falla_declarada` | `VARCHAR(255)` | No | — | Síntoma reportado. |
+| `fecha_reporte` | `DATETIME` | No | — | Momento del reporte de falla. |
+| `usuario_reporta_id` | `NUMERIC(18,0)` (`INTEGER`) | No | **FK** → `usuarios` | Quién reportó la falla. |
+| `ubicacion_origen_id` | `INT` | Sí | **FK** → `ubicaciones` | De dónde salió el equipo. |
+| `tipo_taller` | `VARCHAR(20)` | Sí | `CHECK IN ('INTERNO','EXTERNO')` | Nulo hasta la derivación. |
+| `id_proveedor` | `INT` | Sí | FK al catálogo de MNT-25 | Proveedor de service externo. |
+| `proveedor_externo` | `VARCHAR(100)` | Sí | — | Texto libre (histórico). |
+| `numero_remito_externo` | `VARCHAR(50)` | Sí | — | Remito oficial para inspecciones. |
+| `libro_servicio_id` | `INT` | Sí | **FK** → `ubicaciones` | Servicio cuyo libro de actas se usó. |
+| `numero_acta_papel` | `VARCHAR(50)` | Sí | — | Folio del libro de entrega y recibo. |
+| `fecha_envio` | `DATETIME` | Sí | — | Entrega física al taller (nula mientras está `REPORTADA`). |
+| `usuario_entrego_id` | `NUMERIC(18,0)` | Sí | **FK** → `usuarios` | Quién entregó el equipo (nulo hasta la derivación). |
+| `motivo_demora` | `VARCHAR(255)` | Sí | — | Repuesto, falta de calibración, etc. |
+| `fecha_ultimo_recordatorio` | `DATETIME` | Sí | — | Último recordatorio de seguimiento (cada 7 días). |
+| `fecha_reclamo` | `DATETIME` | Sí | — | Último reclamo al taller. |
+| `fecha_devolucion` | `DATETIME` | Sí | — | Reingreso desde el taller. |
+| `numero_serie_devuelto` | `VARCHAR(50)` | Sí | — | **Control anti-intercambio:** debe coincidir con `numero_serie`. |
+| `usuario_recibio_id` | `NUMERIC(18,0)` | Sí | **FK** → `usuarios` | Quién recibió el equipo reparado. |
+| `resultado` | `VARCHAR(15)` | Sí | `CHECK IN ('REPARADO','IRREPARABLE')` | Resultado de la reparación. |
+| `fecha_cierre` | `DATETIME` | Sí | — | Cierre de la orden. |
+| `observaciones` | `VARCHAR(500)` | Sí | — | Notas libres. |
+
+* **Índices:** `(id_equipo, estado_orden)`, `(estado_orden, fecha_envio)` y un índice **único filtrado** sobre `id_equipo` para los estados `REPORTADA`, `ABIERTA` y `EN_REPARACION`: un equipo no puede tener dos órdenes activas (SQLite lo soporta como índice parcial; el servicio también lo valida).
+
+--- | :--- | :---: | :---: | :--- |
 | `id_mantenimiento` | `INT IDENTITY(1,1)` | No | **PK** | Identificador de la orden de reparación. |
 | `id_equipo` | `INT` | No | **FK** $\rightarrow$ `equipos_biomedicos` | Activo averiado ingresado a mantenimiento. |
 | `fecha_envio` | `DATETIME` | No | `DEFAULT GETDATE()` | Fecha y hora de retiro físico por mantenimiento. |

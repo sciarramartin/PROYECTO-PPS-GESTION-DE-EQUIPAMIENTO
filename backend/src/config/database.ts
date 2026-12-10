@@ -115,6 +115,144 @@ export function ensureRolesSchema(database: DatabaseSync): void {
   }
 }
 
+/**
+ * MNT-01 (#27): modelo de órdenes de mantenimiento.
+ *
+ * Flujo en dos pasos: REPORTADA (falla informada, equipo bloqueado, aún no
+ * entregado) -> ABIERTA (entregado al taller) -> EN_REPARACION -> CERRADA,
+ * más ANULADA. Como SQLite no permite modificar CHECK ni la nulidad con
+ * ALTER TABLE, la migración reconstruye la tabla en una transacción,
+ * conservando todas las filas. Es idempotente: si la tabla ya tiene
+ * `usuario_reporta_id` no se reconstruye.
+ */
+export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
+  CREATE TABLE ${tableName} (
+    id_mantenimiento INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_equipo INTEGER NOT NULL REFERENCES equipos_biomedicos(id_equipo),
+    estado_orden TEXT NOT NULL DEFAULT 'REPORTADA'
+      CONSTRAINT ck_mantenimientos_estado CHECK (estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA')),
+    criticidad TEXT CONSTRAINT ck_mantenimientos_criticidad CHECK (criticidad IS NULL OR criticidad IN ('CRITICA', 'NORMAL')),
+    falla_codigo TEXT,
+    falla_declarada TEXT NOT NULL,
+    fecha_reporte TEXT NOT NULL,
+    usuario_reporta_id INTEGER NOT NULL REFERENCES usuarios(id_usuarios),
+    ubicacion_origen_id INTEGER REFERENCES ubicaciones(id_ubicacion),
+    tipo_taller TEXT CONSTRAINT ck_mantenimientos_tipo CHECK (tipo_taller IS NULL OR tipo_taller IN ('INTERNO', 'EXTERNO')),
+    id_proveedor INTEGER,
+    proveedor_externo TEXT,
+    numero_remito_externo TEXT,
+    libro_servicio_id INTEGER REFERENCES ubicaciones(id_ubicacion),
+    numero_acta_papel TEXT,
+    fecha_envio TEXT,
+    usuario_entrego_id INTEGER REFERENCES usuarios(id_usuarios),
+    motivo_demora TEXT,
+    fecha_ultimo_recordatorio TEXT,
+    fecha_reclamo TEXT,
+    fecha_devolucion TEXT,
+    numero_serie_devuelto TEXT,
+    usuario_recibio_id INTEGER REFERENCES usuarios(id_usuarios),
+    resultado TEXT CONSTRAINT ck_mantenimientos_resultado CHECK (resultado IS NULL OR resultado IN ('REPARADO', 'IRREPARABLE')),
+    fecha_cierre TEXT,
+    observaciones TEXT
+  );
+`;
+
+export const MAINTENANCE_ACTIVE_STATES = ['REPORTADA', 'ABIERTA', 'EN_REPARACION'] as const;
+
+function ensureMaintenanceIndexes(database: DatabaseSync): void {
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS ix_mantenimientos_equipo_estado ON mantenimientos_equipos (id_equipo, estado_orden);
+    CREATE INDEX IF NOT EXISTS ix_mantenimientos_estado_envio ON mantenimientos_equipos (estado_orden, fecha_envio);
+  `);
+  // Una sola orden activa por equipo. Si datos viejos tuvieran duplicados, no se
+  // crea el índice (el servicio igual lo valida) y se deja aviso en el log.
+  const dup = database
+    .prepare(
+      `SELECT id_equipo FROM mantenimientos_equipos
+       WHERE estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION')
+       GROUP BY id_equipo HAVING COUNT(*) > 1 LIMIT 1`
+    )
+    .get();
+  if (dup) {
+    logger.warn({ id_equipo: (dup as any).id_equipo }, '[DB] Hay equipos con más de una orden activa: no se creó el índice único.');
+    return;
+  }
+  database.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_mantenimientos_orden_activa ON mantenimientos_equipos (id_equipo)
+      WHERE estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION');
+  `);
+}
+
+export function ensureMaintenanceSchema(database: DatabaseSync): void {
+  const cols = database.prepare("PRAGMA table_info('mantenimientos_equipos')").all() as Array<{ name: string }>;
+  const names = new Set(cols.map((c) => c.name));
+
+  // Base sin la tabla (o con equipos aún no creados): se crea directo con el modelo nuevo.
+  if (cols.length === 0) {
+    const hasEquipos = database
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'equipos_biomedicos'")
+      .get();
+    if (!hasEquipos) return;
+    database.exec(MAINTENANCE_TABLE_DDL('mantenimientos_equipos'));
+    ensureMaintenanceIndexes(database);
+    return;
+  }
+
+  if (names.has('usuario_reporta_id')) {
+    ensureMaintenanceIndexes(database);
+    return;
+  }
+
+  // Reconstrucción: las FKs se desactivan fuera de la transacción (SQLite lo exige).
+  database.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    database.exec('BEGIN IMMEDIATE;');
+    try {
+      database.exec('DROP TABLE IF EXISTS mantenimientos_equipos_new;');
+      database.exec(MAINTENANCE_TABLE_DDL('mantenimientos_equipos_new'));
+      database.exec(`
+        INSERT INTO mantenimientos_equipos_new (
+          id_mantenimiento, id_equipo, estado_orden, falla_declarada,
+          fecha_reporte, usuario_reporta_id,
+          tipo_taller, proveedor_externo, numero_remito_externo, numero_acta_papel,
+          fecha_envio, usuario_entrego_id,
+          fecha_devolucion, numero_serie_devuelto, usuario_recibio_id
+        )
+        SELECT
+          id_mantenimiento, id_equipo, estado_orden, falla_declarada,
+          COALESCE(fecha_envio, CURRENT_TIMESTAMP), usuario_entrego_id,
+          tipo_taller, proveedor_externo, numero_remito_externo, numero_acta_papel,
+          fecha_envio, usuario_entrego_id,
+          fecha_devolucion, numero_serie_devuelto, usuario_recibio_id
+        FROM mantenimientos_equipos;
+      `);
+      const before = database.prepare('SELECT COUNT(*) AS n FROM mantenimientos_equipos').get() as { n: number };
+      const after = database.prepare('SELECT COUNT(*) AS n FROM mantenimientos_equipos_new').get() as { n: number };
+      if (Number(before.n) !== Number(after.n)) {
+        throw new Error(`Migración de mantenimientos: se copiaron ${after.n} de ${before.n} filas.`);
+      }
+      database.exec('DROP TABLE mantenimientos_equipos;');
+      database.exec('ALTER TABLE mantenimientos_equipos_new RENAME TO mantenimientos_equipos;');
+      ensureMaintenanceIndexes(database);
+      const fkErrors = database.prepare("PRAGMA foreign_key_check('mantenimientos_equipos')").all();
+      if (fkErrors.length > 0) {
+        throw new Error(`Migración de mantenimientos: ${fkErrors.length} referencias inválidas.`);
+      }
+      database.exec('COMMIT;');
+      logger.info({ filas: Number(after.n) }, '[DB] mantenimientos_equipos migrada al modelo MNT-01.');
+    } catch (error) {
+      try {
+        database.exec('ROLLBACK;');
+      } catch {
+        // ignore
+      }
+      throw error;
+    }
+  } finally {
+    database.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
 export class SqliteDatabase implements IDatabase {
   private db: DatabaseSync;
   private txDepth = 0;
@@ -138,6 +276,7 @@ export class SqliteDatabase implements IDatabase {
     ensureAuditSchema(this.db);
     ensureConfigSchema(this.db);
     ensureRolesSchema(this.db);
+    ensureMaintenanceSchema(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');
   }
