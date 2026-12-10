@@ -161,10 +161,10 @@ FASE 1: MVP 1 - NÚCLEO OPERATIVO Y TRAZABILIDAD BASE (SEMANAS 1 A 3)
 * **MVP Objetivo:** MVP 1  
 * **Estructura Ágil:**
   * **Como:** Supervisor que recibe un equipo retornado a su servicio base,
-  * **Quiero:** Confirmar la restitución del activo mediante un tilde obligatorio que certifique el cumplimiento del protocolo de desinfección con producto LT8 (5 min de contacto),
+  * **Quiero:** Confirmar la restitución del activo mediante un tilde obligatorio que certifique el cumplimiento del protocolo de desinfección con producto LT8 (15 min de contacto),
   * **Para:** Que el equipo pase inmediatamente a `DISPONIBLE` asegurando la trazabilidad sanitaria sin crear estados intermedios burocráticos que desfasen el sistema.
 * **Criterios de Aceptación:**
-  1. El modal de confirmación de retorno presenta el checkbox obligatorio: `[✓] Desinfección con LT8 realizada (Protocolo 5 min)`.
+  1. El modal de confirmación de retorno presenta el checkbox obligatorio: `[✓] Desinfección con LT8 realizada (Protocolo 15 min)`.
   2. Si el checkbox no está marcado, el botón de confirmar permanece deshabilitado.
   3. Al confirmar, el estado del equipo conmuta directamente a `DISPONIBLE`, se asigna su `ubicacion_actual_id` al servicio propietario y se guarda `desinfeccion_realizada = 1` en el movimiento.
   4. Los metadatos de auditoría legal quedan respaldados de forma transparente mediante `fecha_retorno_real = GETDATE()` y `usuario_recibe_id = ID del usuario logueado`.

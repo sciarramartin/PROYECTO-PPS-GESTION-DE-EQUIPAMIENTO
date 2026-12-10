@@ -8,6 +8,7 @@ import authRoutes from './authRoutes';
 import articleRoutes from './articleRoutes';
 import userRoutes from './userRoutes';
 import equipmentTypeRoutes from './equipmentTypeRoutes';
+import configRoutes from './configRoutes';
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use('/ubicaciones', locationRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/movimientos', movementRoutes);
 router.use('/auditoria', auditRoutes);
+router.use('/configuracion', configRoutes);
 
 export default router;

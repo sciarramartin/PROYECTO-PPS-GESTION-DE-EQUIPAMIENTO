@@ -127,7 +127,7 @@ erDiagram
         datetime fecha_salida "Inicio de préstamo"
         datetime fecha_retorno_estimada "Cálculo auto (+48h)"
         datetime fecha_retorno_real "Momento de devolución"
-        bit desinfeccion_realizada "1: Protocolo LT8 5 min cumplido"
+        bit desinfeccion_realizada "1: Protocolo LT8 15 min cumplido"
         numeric usuario_envia_id FK "Opcional (Supervisor emisor)"
         numeric usuario_recibe_id FK "Responsable de retorno y LT8"
         string estado_movimiento "EN_CURSO / DEVUELTO / RECLAMADO"
@@ -205,7 +205,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `fecha_salida` | `DATETIME` | No | `DEFAULT GETDATE()` | Momento exacto del despacho físico. |
 | `fecha_retorno_estimada`| `DATETIME` | Sí | — | Cálculo automático del sistema (`fecha_salida + 48 hs`) para alerta de retención. |
 | `fecha_retorno_real` | `DATETIME` | Sí | — | Momento en que el supervisor confirma la devolución en la app. |
-| `desinfeccion_realizada`| `BIT` | No | `DEFAULT 0` | **Tilde de Bioseguridad:** 1 si se cumplió el protocolo LT8 (5 min) al reingreso. |
+| `desinfeccion_realizada`| `BIT` | No | `DEFAULT 0` | **Tilde de Bioseguridad:** 1 si se cumplió el protocolo LT8 (15 min) al reingreso. |
 | `usuario_envia_id` | `NUMERIC(18,0)` | Sí | **FK** $\rightarrow$ `usuarios` | Supervisor que despachó el equipo (Nullable en urgencias de piso). |
 | `usuario_recibe_id` | `NUMERIC(18,0)` | Sí | **FK** $\rightarrow$ `usuarios` | **Responsable legal:** Usuario logueado que recibe y certifica la desinfección LT8. |
 | `estado_movimiento` | `VARCHAR(20)` | No | `CHECK IN ('EN_CURSO', 'DEVUELTO', 'RECLAMADO')` | Ciclo del movimiento. Pasa a `DEVUELTO` al confirmar la restitución. |
@@ -244,6 +244,20 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `nombre` | `VARCHAR(100)` | No | Nombre y apellido del profesional. |
 | `rol` | `VARCHAR(30)` | No | `CHECK IN ('ADMIN', 'SUPERVISOR_AREA', 'SUPERVISOR_GENERAL', 'TECNICO')`<br>• `ADMIN`: Alejandra (Control total, auditoría y reportes).<br>• `SUPERVISOR_AREA`: Turno L-V en servicios cerrados.<br>• `SUPERVISOR_GENERAL`: Cobertura 24/7 con móvil corporativo.<br>• `TECNICO`: Personal de mantenimiento y bioingeniería. |
 | `activo` | `CHAR(1)` / `BIT` | No | Estado de habilitación del usuario. |
+
+### 3.6. Tabla `configuracion_sistema` (Parámetros editables)
+* **Propósito:** Centraliza los parámetros operativos (umbrales y tiempos) para que la aplicación no tenga valores fijos en el código. Se crea de forma idempotente al iniciar el backend (SQLite) y con `database/04_configuracion_sistema.sql` (SQL Server).
+
+| Campo | Tipo SQL | Nulo | Descripción y Regla de Negocio |
+| :--- | :--- | :---: | :--- |
+| `clave` | `VARCHAR(50)` | No | **PK.** Nombre del parámetro, p. ej. `LT8_MINUTOS`. |
+| `valor` | `VARCHAR(200)` | No | Valor almacenado como texto. |
+| `tipo` | `VARCHAR(10)` | No | `CHECK IN ('TEXTO', 'ENTERO')`. |
+| `descripcion` | `VARCHAR(300)` | Sí | Explicación para el Backoffice. |
+| `publico` | `BIT` | No | 1 si el frontend lo puede leer sin sesión (`GET /api/configuracion/publica`). |
+| `actualizado_el` | `DATETIME` | Sí | Última modificación. |
+
+* **Valores iniciales:** `LT8_MINUTOS = 15` (tiempo de contacto del LT8 en el reingreso de traslados, validado con la usuaria el 04/12/2026). Los reingresos guardan en sus observaciones el texto con el que se certificaron (p. ej. `Retorno con LT8 (15 min)`), por lo que un cambio posterior del parámetro no reescribe el historial.
 
 ---
 

@@ -25,6 +25,8 @@ import {
   AuditEntry,
 } from '../types';
 
+export type PublicConfig = Record<string, string | number> & { LT8_MINUTOS: number };
+
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
 const TOKEN_STORAGE_KEY = 'cpvs_auth_token';
 
@@ -341,6 +343,11 @@ export const api = {
   async getMovementHistory(id_equipo?: number): Promise<Movement[]> {
     const url = id_equipo ? `/movimientos/historial?id_equipo=${id_equipo}` : '/movimientos/historial';
     const json = await apiRequest<{ data: Movement[] }>(url);
+    return json.data;
+  },
+
+  async getPublicConfig(): Promise<PublicConfig> {
+    const json = await apiRequest<{ data: PublicConfig }>('/configuracion/publica');
     return json.data;
   },
 

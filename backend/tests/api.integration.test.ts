@@ -163,6 +163,36 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(retWithoutLt8.status).toBe(400);
   });
 
+  it('MNT-22: LT8 de 15 minutos sale de la configuración y se usa en el mensaje de error', async () => {
+    const cfg = await request(app).get('/api/configuracion/publica');
+    expect(cfg.status).toBe(200);
+    expect(cfg.body.data.LT8_MINUTOS).toBe(15);
+
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const eqDisp = disp.body.data[0];
+    const sinTilde = await request(app)
+      .post('/api/movimientos/retorno')
+      .set('Authorization', `Bearer ${guardiaToken}`)
+      .send({ id_equipo: eqDisp.id_equipo, desinfeccion_realizada: false });
+    expect(sinTilde.status).toBe(400);
+    expect(sinTilde.body.detail || sinTilde.body.message).toContain('LT8 (15 min)');
+
+    // Cambiar el valor en la configuración se refleja sin tocar el código
+    const dbMod = await import('../src/config/database');
+    dbMod.db.execute("UPDATE configuracion_sistema SET valor = '20' WHERE clave = 'LT8_MINUTOS'");
+    try {
+      const cfg20 = await request(app).get('/api/configuracion/publica');
+      expect(cfg20.body.data.LT8_MINUTOS).toBe(20);
+      const sinTilde20 = await request(app)
+        .post('/api/movimientos/retorno')
+        .set('Authorization', `Bearer ${guardiaToken}`)
+        .send({ id_equipo: eqDisp.id_equipo, desinfeccion_realizada: false });
+      expect(sinTilde20.body.detail || sinTilde20.body.message).toContain('LT8 (20 min)');
+    } finally {
+      dbMod.db.execute("UPDATE configuracion_sistema SET valor = '15' WHERE clave = 'LT8_MINUTOS'");
+    }
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

@@ -33,6 +33,14 @@ const formatEquipmentCode = (sticker: string | null | undefined): string => {
   return /^\d+$/.test(sticker) ? `#${sticker.padStart(2, '0')}` : sticker;
 };
 
+// MNT-22: el historial muestra el tiempo LT8 con el que se certificó cada
+// reingreso (queda guardado en las observaciones). Los registros anteriores al
+// cambio no lo tienen y se muestran sin minutos, sin reescribir el historial.
+const lt8TitleFor = (observaciones: string | null | undefined): string => {
+  const match = observaciones?.match(/LT8 \((\d+) min\)/);
+  return match ? `Protocolo LT8 conforme (${match[1]} min)` : 'Protocolo LT8 conforme';
+};
+
 const formatDateTime = (value: string | null | undefined): string => {
   if (!value) return '—';
   const iso = value.includes('T') ? value : value.replace(' ', 'T');
@@ -435,7 +443,10 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         </div>
                       </div>
                       {mov.desinfeccion_realizada ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                        <span
+                          title={lt8TitleFor(mov.observaciones)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0"
+                        >
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>LT8 Conforme</span>
                         </span>
@@ -515,7 +526,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                       <td className="py-3 px-3 text-center">
                         {mov.desinfeccion_realizada ? (
                           <span
-                            title="Protocolo LT8 conforme (5 min)"
+                            title={lt8TitleFor(mov.observaciones)}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />

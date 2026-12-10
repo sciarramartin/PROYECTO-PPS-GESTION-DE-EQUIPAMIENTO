@@ -1,9 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { MovementService } from '../services/movementService';
 import { BadRequestError } from '../errors/AppError';
+import { ConfigService } from '../services/configService';
 
 export class MovementController {
   private service = new MovementService();
+  private config = new ConfigService();
 
   createLoan = (req: Request, res: Response, next: NextFunction): void => {
     try {
@@ -47,7 +49,7 @@ export class MovementController {
         desinfeccion_realizada !== 'true'
       ) {
         throw BadRequestError(
-          'Protocolo de Bioseguridad: Se debe certificar la desinfección con producto LT8 (5 min).'
+          `Protocolo de Bioseguridad: Se debe certificar la desinfección con producto ${this.config.getLt8Label()}.`
         );
       }
 
@@ -60,7 +62,7 @@ export class MovementController {
 
       res.status(200).json({
         success: true,
-        message: 'Reingreso de equipo y certificación LT8 registrados exitosamente.',
+        message: `Reingreso de equipo y certificación ${this.config.getLt8Label()} registrados exitosamente.`,
         correlationId: req.correlationId,
         data: movement,
       });

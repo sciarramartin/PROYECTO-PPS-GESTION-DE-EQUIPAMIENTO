@@ -1,8 +1,11 @@
 import { MovementRepository } from '../repositories/movementRepository';
 import { Movement, CreateLoanDTO, CreateReturnDTO } from '../models/types';
+import { ConfigService } from './configService';
+import { BadRequestError } from '../errors/AppError';
 
 export class MovementService {
   private repository = new MovementRepository();
+  private config = new ConfigService();
 
   registerLoan(dto: CreateLoanDTO): Movement {
     if (!dto.id_equipo) {
@@ -20,7 +23,9 @@ export class MovementService {
       throw new Error('El ID de equipo es obligatorio.');
     }
     if (!dto.desinfeccion_realizada) {
-      throw new Error('Es obligatorio certificar la desinfección con producto LT8 (Protocolo 5 min).');
+      throw BadRequestError(
+        `Es obligatorio certificar la desinfección con producto LT8 (Protocolo ${this.config.getLt8Minutes()} min).`
+      );
     }
 
     return this.repository.createReturn(dto);

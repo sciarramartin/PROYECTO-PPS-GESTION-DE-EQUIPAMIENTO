@@ -189,6 +189,13 @@ export const openApiSpec = {
         responses: { '200': { description: 'Reingreso confirmado' }, '400': { description: 'Falta tilde LT8' } },
       },
     },
+    '/api/configuracion/publica': {
+      get: {
+        tags: ['Configuración'],
+        summary: 'Parámetros públicos del sistema (p. ej. LT8_MINUTOS)',
+        responses: { '200': { description: 'Mapa clave/valor de la configuración pública' } },
+      },
+    },
     '/api/auditoria': {
       get: {
         tags: ['Auditoría (Backoffice)'],
