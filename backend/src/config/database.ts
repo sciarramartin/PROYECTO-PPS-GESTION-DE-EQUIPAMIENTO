@@ -288,6 +288,86 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
   }
 }
 
+/** MNT-07 (#33): texto con el que se identifican las órdenes de regularización. */
+export const REGULARIZACION_FALLA = 'Regularización: equipo en taller sin orden de mantenimiento registrada';
+
+/**
+ * MNT-07 (#33): ningún equipo EN_MANTENIMIENTO puede quedar sin orden activa.
+ * A los que no la tengan se les crea una orden ABIERTA de regularización.
+ * Se excluyen los que cerraron su última orden como IRREPARABLE: quedan en
+ * taller a la espera de la baja patrimonial (MNT-24). Idempotente; la fecha se
+ * genera acá y viaja como parámetro (compatible con SQL Server, ver
+ * database/08_regularizacion_taller.sql).
+ */
+export function regularizeWorkshopOrders(database: DatabaseSync, ahora = new Date()): number {
+  const hasTables = database
+    .prepare(
+      `SELECT COUNT(*) AS n FROM sqlite_master
+       WHERE type = 'table' AND name IN ('equipos_biomedicos', 'mantenimientos_equipos', 'usuarios')`
+    )
+    .get() as { n: number };
+  if (Number(hasTables.n) < 3) return 0;
+
+  const huerfanos = database
+    .prepare(
+      `SELECT e.id_equipo, e.numero_serie, e.ubicacion_actual_id
+       FROM equipos_biomedicos e
+       WHERE e.estado_operativo = 'EN_MANTENIMIENTO'
+         AND NOT EXISTS (
+           SELECT 1 FROM mantenimientos_equipos m
+           WHERE m.id_equipo = e.id_equipo AND m.estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION'))
+         AND NOT EXISTS (
+           SELECT 1 FROM mantenimientos_equipos u
+           WHERE u.id_equipo = e.id_equipo AND u.resultado = 'IRREPARABLE'
+             AND u.id_mantenimiento = (SELECT MAX(x.id_mantenimiento) FROM mantenimientos_equipos x WHERE x.id_equipo = e.id_equipo))
+       ORDER BY e.id_equipo`
+    )
+    .all() as Array<{ id_equipo: number; numero_serie: string; ubicacion_actual_id: number | null }>;
+  if (huerfanos.length === 0) return 0;
+
+  const usuario = database
+    .prepare(
+      `SELECT id_usuarios FROM usuarios
+       ORDER BY CASE WHEN rol = 'ADMIN' THEN 0 ELSE 1 END, id_usuarios`
+    )
+    .get() as { id_usuarios: number } | undefined;
+  if (!usuario) {
+    logger.warn({ equipos: huerfanos.length }, '[DB] Hay equipos en taller sin orden y no hay usuarios para regularizarlos.');
+    return 0;
+  }
+
+  const fecha = ahora.toISOString().slice(0, 19).replace('T', ' ');
+  const insert = database.prepare(
+    `INSERT INTO mantenimientos_equipos (
+       id_equipo, estado_orden, criticidad, falla_declarada, fecha_reporte,
+       usuario_reporta_id, ubicacion_origen_id, fecha_envio, observaciones
+     ) VALUES (?, 'ABIERTA', 'NORMAL', ?, ?, ?, ?, ?, ?)`
+  );
+  database.exec('BEGIN IMMEDIATE;');
+  try {
+    for (const eq of huerfanos) {
+      insert.run(
+        eq.id_equipo,
+        REGULARIZACION_FALLA,
+        fecha,
+        usuario.id_usuarios,
+        eq.ubicacion_actual_id ?? null,
+        fecha,
+        'regularización'
+      );
+    }
+    database.exec('COMMIT;');
+  } catch (error) {
+    database.exec('ROLLBACK;');
+    throw error;
+  }
+  logger.warn(
+    { equipos: huerfanos.map((e) => e.numero_serie) },
+    `[DB] MNT-07: se crearon ${huerfanos.length} órdenes ABIERTA de regularización para equipos en taller sin orden.`
+  );
+  return huerfanos.length;
+}
+
 export class SqliteDatabase implements IDatabase {
   private db: DatabaseSync;
   private txDepth = 0;
@@ -312,6 +392,7 @@ export class SqliteDatabase implements IDatabase {
     ensureConfigSchema(this.db);
     ensureRolesSchema(this.db);
     ensureMaintenanceSchema(this.db);
+    regularizeWorkshopOrders(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');
   }

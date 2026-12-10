@@ -841,6 +841,22 @@ export const App: React.FC = () => {
           showToast('success', 'Inventario Actualizado', msg);
           loadData();
         }}
+        onOpenFlow={(eq, flow) => {
+          // MNT-07: el estado se cambia desde su flujo, no desde la ficha.
+          if (flow === 'DERIVAR' && !canDispatch) {
+            showToast('error', 'Acción no permitida', 'Solo ADMIN y Supervisor General derivan equipos al taller.');
+            return;
+          }
+          if (flow === 'RECIBIR' && !canReceiveFromWorkshop) {
+            showToast('error', 'Acción no permitida', 'Tu rol no recibe equipos del taller.');
+            return;
+          }
+          setIsEquipmentDrawerOpen(false);
+          setEditingEquipment(null);
+          if (flow === 'DERIVAR') handleOpenDispatch(eq);
+          else if (flow === 'RECIBIR') handleOpenWorkshopReturn(eq);
+          else setActiveTab('traslados');
+        }}
       />
 
       <LocationFormModal

@@ -110,9 +110,14 @@ export const openApiSpec = {
       put: {
         tags: ['Equipos (Backoffice)'],
         summary: 'Editar equipo biomédico (solo ADMIN)',
+        description:
+          'MNT-07: no cambia el estado operativo. En Paciente y En Taller solo cambian por traslados y órdenes de mantenimiento; la baja y la reactivación tienen sus propias rutas.',
         security: [{ BearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
-        responses: { '200': { description: 'Equipo actualizado' }, '409': { description: 'Serie o QR duplicado' } },
+        responses: {
+          '200': { description: 'Equipo actualizado' },
+          '409': { description: 'Serie o QR duplicado, o cambio de estado que corresponde a otro flujo (STATUS_MANAGED_BY_FLOW)' },
+        },
       },
       delete: {
         tags: ['Equipos (Backoffice)'],

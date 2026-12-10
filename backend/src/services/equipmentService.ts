@@ -2,7 +2,51 @@ import { db } from '../config/database';
 import { EquipmentRepository } from '../repositories/equipmentRepository';
 import { AuditRepository } from '../repositories/auditRepository';
 import { AuthUser, CreateEquipmentDTO, Equipment, UpdateEquipmentDTO } from '../models/types';
-import { BadRequestError, NotFoundError } from '../errors/AppError';
+import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
+
+const ESTADOS_VALIDOS = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA'];
+
+/**
+ * MNT-07 (#33): el estado operativo no se edita a mano. "En Paciente" y
+ * "En Taller" solo cambian por sus flujos (traslados y órdenes de
+ * mantenimiento); la baja y la reactivación tienen sus propias acciones.
+ * Devuelve el motivo del rechazo o null si el cambio no toca el estado.
+ */
+function motivoCambioEstado(
+  actual: Equipment,
+  pedido: string
+): { mensaje: string; flujo: string } | null {
+  if (pedido === actual.estado_operativo) return null;
+  const orden = actual.orden_activa_id ? ` (orden #${actual.orden_activa_id})` : '';
+  if (pedido === 'EN_MANTENIMIENTO') {
+    return {
+      mensaje: 'Para enviar un equipo al taller usá "Reportar falla": el estado En Taller solo cambia con una orden de mantenimiento.',
+      flujo: 'REPORTE_FALLA',
+    };
+  }
+  if (pedido === 'EN_USO') {
+    return {
+      mensaje: 'Para asignar un equipo a un paciente registrá el préstamo en Traslados: el estado En Paciente solo cambia con un traslado.',
+      flujo: 'PRESTAMO',
+    };
+  }
+  if (actual.estado_operativo === 'EN_MANTENIMIENTO') {
+    return {
+      mensaje: `El equipo está En Taller${orden}: sale de ese estado al recibirlo del taller o al anular la orden.`,
+      flujo: 'ORDEN_MANTENIMIENTO',
+    };
+  }
+  if (actual.estado_operativo === 'EN_USO') {
+    return {
+      mensaje: 'El equipo está En Paciente: sale de ese estado al registrar la devolución (reingreso con LT8) en Traslados.',
+      flujo: 'DEVOLUCION',
+    };
+  }
+  if (pedido === 'DE_BAJA') {
+    return { mensaje: 'Para dar de baja un equipo usá "Baja patrimonial" e indicá el motivo.', flujo: 'BAJA' };
+  }
+  return { mensaje: 'Para volver a habilitar un equipo dado de baja usá "Reactivar".', flujo: 'REACTIVACION' };
+}
 
 export class EquipmentService {
   private repo = new EquipmentRepository();
@@ -36,9 +80,17 @@ export class EquipmentService {
     if (!dto.articulo_id || !dto.numero_serie?.trim() || !dto.deposito_propietario_id) {
       throw BadRequestError('Modelo (artículo), N° de Serie y Servicio Propietario son obligatorios.');
     }
+    // MNT-07: todo equipo nuevo entra Disponible; el resto de los estados llega por sus flujos.
+    if (dto.estado_operativo !== undefined && dto.estado_operativo !== null && dto.estado_operativo !== 'DISPONIBLE') {
+      throw BadRequestError(
+        'Un equipo nuevo se da de alta Disponible. Para enviarlo al taller o a un paciente usá "Reportar falla" o Traslados.',
+        { field: 'estado_operativo' },
+        'STATUS_MANAGED_BY_FLOW'
+      );
+    }
 
     return db.transaction(() => {
-      const created = this.repo.create(dto);
+      const created = this.repo.create({ ...dto, estado_operativo: 'DISPONIBLE' });
       this.auditRepo.log({
         entidad: 'equipos_biomedicos',
         entidad_id: created.id_equipo,
@@ -59,7 +111,28 @@ export class EquipmentService {
       if (!before) {
         throw NotFoundError(`Equipo con ID ${id} no encontrado.`);
       }
-      const updated = this.repo.update(id, dto);
+      // MNT-07 (#33): el estado operativo no se cambia por la edición de la ficha.
+      const { estado_operativo: estadoPedido, ...datos } = dto;
+      if (estadoPedido !== undefined && estadoPedido !== null) {
+        const pedido = String(estadoPedido).toUpperCase();
+        if (!ESTADOS_VALIDOS.includes(pedido)) {
+          throw BadRequestError(`Estado operativo inválido. Permitidos: ${ESTADOS_VALIDOS.join(', ')}`);
+        }
+        const rechazo = motivoCambioEstado(before, pedido);
+        if (rechazo) {
+          throw ConflictError(
+            rechazo.mensaje,
+            {
+              estado_actual: before.estado_operativo,
+              estado_pedido: pedido,
+              flujo: rechazo.flujo,
+              orden_activa_id: before.orden_activa_id ?? null,
+            },
+            'STATUS_MANAGED_BY_FLOW'
+          );
+        }
+      }
+      const updated = this.repo.update(id, datos);
       this.auditRepo.log({
         entidad: 'equipos_biomedicos',
         entidad_id: id,

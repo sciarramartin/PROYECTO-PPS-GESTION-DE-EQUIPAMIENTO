@@ -184,7 +184,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `numero_serie` | `VARCHAR(50)` | No | **UK** | Número de serie de fábrica. **Único e inmutable**; previene la duplicación y fugas. |
 | `numero_sticker` | `VARCHAR(20)` | Sí | — | Identificador visible a simple vista (ej. **1 al 32** para bombas Lexx). |
 | `codigo_qr` | `VARCHAR(64)` | No | **UK** | Token/Hash alfanumérico único para renderizado y escaneo de código QR. |
-| `estado_operativo` | `VARCHAR(20)` | No | `CHECK IN ('DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA')` | Estado del activo. Inicializa en `DISPONIBLE`. |
+| `estado_operativo` | `VARCHAR(20)` | No | `CHECK IN ('DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA')` | Estado del activo. Inicializa en `DISPONIBLE`. No se edita en la ficha (MNT-07): `EN_USO` y `EN_MANTENIMIENTO` cambian solo por traslados y órdenes de mantenimiento; `DE_BAJA` por la baja y la reactivación. Todo equipo `EN_MANTENIMIENTO` tiene una orden activa, salvo el cerrado como `IRREPARABLE` a la espera de la baja (script `database/08_regularizacion_taller.sql`). |
 | `deposito_propietario_id`| `NUMERIC(18,0)`| No | **FK** $\rightarrow$ `depositos` | Servicio clínico dueño patrimonial (ej. UTIP, Neonatología, UTI). |
 | `ubicacion_actual_id` | `INT` | No | **FK** $\rightarrow$ `ubicaciones` | Ubicación física en tiempo real (dónde está operando hoy). |
 | `habilitado_ministerio`| `BIT` | No | `DEFAULT 1` | 1: Declarado oficialmente ante el Ministerio / 0: En trámite o flota internación. |

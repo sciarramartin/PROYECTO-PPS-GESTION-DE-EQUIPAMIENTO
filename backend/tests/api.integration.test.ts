@@ -691,6 +691,93 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await request(app).get(`/api/equipos/${eqC.id_equipo}`)).body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
   });
 
+  it('MNT-07: En Taller y En Paciente solo cambian por sus flujos; baja y reactivación siguen permitidas', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const disponibles = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data;
+    const eq = disponibles[0];
+
+    // Cambio directo a En Taller: rechazado con el flujo correcto
+    const aTaller = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ estado_operativo: 'EN_MANTENIMIENTO' });
+    expect(aTaller.status).toBe(409);
+    expect(aTaller.body.code).toBe('STATUS_MANAGED_BY_FLOW');
+    expect(JSON.stringify(aTaller.body)).toMatch(/Reportar falla/);
+
+    const aPaciente = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ estado_operativo: 'EN_USO' });
+    expect(aPaciente.status).toBe(409);
+    expect(aPaciente.body.code).toBe('STATUS_MANAGED_BY_FLOW');
+
+    const aBaja = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ estado_operativo: 'DE_BAJA' });
+    expect(aBaja.status).toBe(409);
+
+    const invalido = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ estado_operativo: 'ROTO' });
+    expect(invalido.status).toBe(400);
+
+    // Mismo estado + otros datos: se guarda normalmente
+    const mismo = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ estado_operativo: 'DISPONIBLE', habilitado_ministerio: true });
+    expect(mismo.status).toBe(200);
+    expect(mismo.body.data.estado_operativo).toBe('DISPONIBLE');
+
+    // Salir de En Taller a mano: rechazado e informa la orden vigente
+    const enTaller = (await request(app).get('/api/equipos?estado=EN_MANTENIMIENTO')).body.data
+      .find((e: any) => e.orden_activa_id);
+    expect(enTaller).toBeTruthy();
+    const salir = await request(app).put(`/api/equipos/${enTaller.id_equipo}`).set(auth(adminToken))
+      .send({ estado_operativo: 'DISPONIBLE' });
+    expect(salir.status).toBe(409);
+    expect(salir.body.code).toBe('STATUS_MANAGED_BY_FLOW');
+    expect((await request(app).get(`/api/equipos/${enTaller.id_equipo}`)).body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
+
+    // Alta con estado distinto de Disponible: rechazada
+    const altaTaller = await request(app).post('/api/equipos').set(auth(adminToken))
+      .send({ articulo_id: 1001, numero_serie: 'TEST-MNT07-ALTA', deposito_propietario_id: 1, estado_operativo: 'EN_MANTENIMIENTO' });
+    expect(altaTaller.status).toBe(400);
+    expect(altaTaller.body.code).toBe('STATUS_MANAGED_BY_FLOW');
+
+    // Baja y reactivación por sus rutas: permitidas
+    const baja = await request(app).patch(`/api/equipos/${eq.id_equipo}/baja`).set(auth(adminToken))
+      .send({ motivo: 'Prueba MNT-07' });
+    expect(baja.status).toBe(200);
+    expect(baja.body.data.estado_operativo).toBe('DE_BAJA');
+    const react = await request(app).patch(`/api/equipos/${eq.id_equipo}/reactivar`).set(auth(adminToken)).send({});
+    expect(react.status).toBe(200);
+    expect(react.body.data.estado_operativo).toBe('DISPONIBLE');
+  });
+
+  it('MNT-07: la regularización crea una orden ABIERTA para equipos en taller sin orden y es idempotente', async () => {
+    const { DatabaseSync } = await import('node:sqlite');
+    const { db, regularizeWorkshopOrders, REGULARIZACION_FALLA } = await import('../src/config/database');
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[1];
+    // Dato heredado: equipo marcado en taller sin orden (como permitía el selector viejo)
+    db.execute("UPDATE equipos_biomedicos SET estado_operativo = 'EN_MANTENIMIENTO' WHERE id_equipo = ?", [eq.id_equipo]);
+
+    const conn = new DatabaseSync(tempDbPath);
+    try {
+      expect(regularizeWorkshopOrders(conn)).toBe(1);
+      expect(regularizeWorkshopOrders(conn)).toBe(0);
+    } finally {
+      conn.close();
+    }
+
+    const ficha = (await request(app).get(`/api/equipos/${eq.id_equipo}`)).body.data;
+    expect(ficha.orden_activa_estado).toBe('ABIERTA');
+    expect(ficha.orden_activa_falla).toBe(REGULARIZACION_FALLA);
+
+    // Ningún equipo en taller queda sin orden activa (salvo los irreparables a la espera de la baja)
+    const huerfanos = db.query<{ id_equipo: number }>(
+      `SELECT e.id_equipo FROM equipos_biomedicos e
+       WHERE e.estado_operativo = 'EN_MANTENIMIENTO'
+         AND NOT EXISTS (SELECT 1 FROM mantenimientos_equipos m WHERE m.id_equipo = e.id_equipo
+                         AND m.estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION'))
+         AND NOT EXISTS (SELECT 1 FROM mantenimientos_equipos u WHERE u.id_equipo = e.id_equipo AND u.resultado = 'IRREPARABLE')`
+    );
+    expect(huerfanos).toEqual([]);
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

@@ -19,13 +19,28 @@ interface EquipmentFormDrawerProps {
   onClose: () => void;
   equipment: Equipment | null;
   onSuccess: (message: string) => void;
+  /**
+   * MNT-07 (#33): el estado no se edita en la ficha. Abre el flujo que lo
+   * gobierna: la orden de mantenimiento (derivar o recibir) o los traslados.
+   */
+  onOpenFlow?: (equipment: Equipment, flow: EquipmentFlow) => void;
 }
+
+export type EquipmentFlow = 'DERIVAR' | 'RECIBIR' | 'TRASLADOS';
+
+const ESTADO_ETIQUETA: Record<EstadoOperativo, { texto: string; clase: string }> = {
+  DISPONIBLE: { texto: 'Disponible', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  EN_USO: { texto: 'En Paciente', clase: 'bg-blue-50 text-blue-700 border-blue-200' },
+  EN_MANTENIMIENTO: { texto: 'En Taller', clase: 'bg-amber-50 text-amber-800 border-amber-200' },
+  DE_BAJA: { texto: 'De Baja', clase: 'bg-slate-100 text-slate-600 border-slate-300' },
+};
 
 export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   isOpen,
   onClose,
   equipment,
   onSuccess,
+  onOpenFlow,
 }) => {
   const [meta, setMeta] = useState<EquipmentMeta | null>(null);
   const [articuloId, setArticuloId] = useState<number>(1001);
@@ -34,7 +49,6 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   const [codigoQr, setCodigoQr] = useState('');
   const [qrManuallyEdited, setQrManuallyEdited] = useState(false);
   const [depositoId, setDepositoId] = useState<number>(1);
-  const [estadoOperativo, setEstadoOperativo] = useState<EstadoOperativo>('DISPONIBLE');
   const [habilitadoMinisterio, setHabilitadoMinisterio] = useState(true);
   const [esPropio, setEsPropio] = useState(true);
   const [propietarioTercero, setPropietarioTercero] = useState('');
@@ -75,7 +89,6 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
       setCodigoQr(equipment.codigo_qr);
       setQrManuallyEdited(true);
       setDepositoId(equipment.deposito_propietario_id);
-      setEstadoOperativo(equipment.estado_operativo);
       setHabilitadoMinisterio(Boolean(equipment.habilitado_ministerio));
       setEsPropio(Boolean(equipment.es_propio));
       setPropietarioTercero(equipment.propietario_tercero || '');
@@ -87,7 +100,6 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
       setCodigoQr('');
       setQrManuallyEdited(false);
       setDepositoId(1);
-      setEstadoOperativo('DISPONIBLE');
       setHabilitadoMinisterio(true);
       setEsPropio(true);
       setPropietarioTercero('');
@@ -121,7 +133,7 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
         numero_sticker: numeroSticker.trim() || null,
         codigo_qr: codigoQr.trim() || undefined,
         deposito_propietario_id: Number(depositoId),
-        estado_operativo: estadoOperativo,
+        // MNT-07: el estado operativo no viaja; lo cambian sus flujos.
         habilitado_ministerio: habilitadoMinisterio,
         es_propio: esPropio,
         propietario_tercero: !esPropio ? propietarioTercero.trim() || null : null,
@@ -302,20 +314,62 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Estado Operativo</label>
-                <select
-                  value={estadoOperativo}
-                  onChange={(e) => setEstadoOperativo(e.target.value as EstadoOperativo)}
-                  disabled={equipment?.estado_operativo === 'DE_BAJA'}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cpvs-blue/20 focus:border-cpvs-blue disabled:opacity-60"
-                >
-                  <option value="DISPONIBLE">Disponible</option>
-                  <option value="EN_USO">En Uso (Paciente)</option>
-                  <option value="EN_MANTENIMIENTO">En Taller / Mantenimiento</option>
-                  {equipment?.estado_operativo === 'DE_BAJA' && <option value="DE_BAJA">De Baja</option>}
-                </select>
+                <span className="block text-xs font-bold text-slate-700 mb-1">Estado Operativo</span>
+                {(() => {
+                  const estado: EstadoOperativo = equipment?.estado_operativo ?? 'DISPONIBLE';
+                  const etiqueta = ESTADO_ETIQUETA[estado];
+                  return (
+                    <span
+                      data-testid="estado-operativo-solo-lectura"
+                      className={`inline-flex items-center w-full px-3 py-2 text-xs font-bold border rounded-xl ${etiqueta.clase}`}
+                    >
+                      {etiqueta.texto}
+                    </span>
+                  );
+                })()}
               </div>
             </div>
+
+            {/* MNT-07: el estado solo cambia por su flujo; se muestra la orden o el traslado vigente */}
+            {(() => {
+              const estado: EstadoOperativo = equipment?.estado_operativo ?? 'DISPONIBLE';
+              const orden = equipment?.orden_activa_id;
+              const ordenEstado = equipment?.orden_activa_estado;
+              let texto: string;
+              let accion: { flow: EquipmentFlow; label: string } | null = null;
+              if (!equipment) {
+                texto = 'Todo equipo nuevo se da de alta Disponible. Después cambia de estado con un traslado o un reporte de falla.';
+              } else if (estado === 'EN_MANTENIMIENTO' && orden) {
+                texto = `En taller por la orden de mantenimiento #${orden} (${ordenEstado ?? 'activa'}).`;
+                if (ordenEstado === 'REPORTADA') accion = { flow: 'DERIVAR', label: `Ver orden #${orden} y derivar al taller` };
+                else if (ordenEstado === 'ABIERTA' || ordenEstado === 'EN_REPARACION') {
+                  accion = { flow: 'RECIBIR', label: `Ver orden #${orden} y recibir del taller` };
+                }
+              } else if (estado === 'EN_MANTENIMIENTO') {
+                texto = 'En taller sin orden activa (cerrada como irreparable): pendiente de baja patrimonial.';
+              } else if (estado === 'EN_USO') {
+                texto = `En paciente por un traslado en curso${equipment.nombre_ubicacion_actual ? ` (${equipment.nombre_ubicacion_actual})` : ''}. Sale de este estado al registrar la devolución con LT8.`;
+                accion = { flow: 'TRASLADOS', label: 'Ver traslado vigente' };
+              } else if (estado === 'DE_BAJA') {
+                texto = 'Dado de baja patrimonial. Se vuelve a habilitar con "Reactivar".';
+              } else {
+                texto = 'Para enviarlo al taller usá "Reportar falla"; para asignarlo a un paciente, registrá un préstamo en Traslados.';
+              }
+              return (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-2">
+                  <p>{texto}</p>
+                  {accion && equipment && onOpenFlow && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenFlow(equipment, accion!.flow)}
+                      className="text-xs font-bold text-cpvs-blue underline underline-offset-2 hover:text-blue-800 cursor-pointer"
+                    >
+                      {accion.label}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Switches de Regulación y Propiedad */}
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
