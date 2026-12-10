@@ -86,8 +86,11 @@ export const openApiSpec = {
     '/api/equipos': {
       get: {
         tags: ['Equipos'],
-        summary: 'Listar equipos biomédicos (opcional incluir_baja=true)',
-        responses: { '200': { description: 'Lista de equipos' } },
+        summary: 'Listar equipos biomédicos (filtros estado, categoria, deposito_id, habilitado=1|0; opcional incluir_baja=true)',
+        parameters: [
+          { name: 'habilitado', in: 'query', schema: { type: 'string', enum: ['1', '0'] }, description: 'MNT-12: 1 habilitados, 0 en trámite' },
+        ],
+        responses: { '200': { description: 'Lista de equipos' }, '400': { description: 'Parámetro habilitado inválido' } },
       },
       post: {
         tags: ['Equipos (Backoffice)'],
@@ -231,6 +234,14 @@ export const openApiSpec = {
           tags: ['Mantenimiento'],
           summary: 'MNT-08: registrar un reclamo al taller o al proveedor (fecha y nota)',
           responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
+        },
+    },
+    '/api/reportes/habilitacion': {
+        get: {
+          tags: ['Reportes'],
+          summary: 'MNT-12: habilitación ministerial por servicio y por familia (total, habilitados, en trámite, diferencia)',
+          security: [{ BearerAuth: [] }],
+          responses: { '200': { description: 'Totales, servicios y familias' }, '403': { description: 'Solo ADMIN y Supervisor General' } },
         },
     },
     '/api/alertas': {

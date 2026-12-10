@@ -53,11 +53,22 @@ export class EquipmentRepository {
       ON mo.id_equipo = e.id_equipo AND mo.estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION')
   `;
 
-  findAll(filters?: { estado?: string; categoria?: string; deposito_id?: number; incluir_baja?: boolean }): Equipment[] {
+  findAll(filters?: {
+    estado?: string;
+    categoria?: string;
+    deposito_id?: number;
+    incluir_baja?: boolean;
+    /** MNT-12: 1 habilitados, 0 en trámite. */
+    habilitado?: 0 | 1;
+  }): Equipment[] {
     let sql = this.baseSelect;
     const conditions: string[] = [];
     const params: any[] = [];
 
+    if (filters?.habilitado === 0 || filters?.habilitado === 1) {
+      conditions.push('e.habilitado_ministerio = ?');
+      params.push(filters.habilitado);
+    }
     if (filters?.estado) {
       conditions.push('e.estado_operativo = ?');
       params.push(filters.estado);

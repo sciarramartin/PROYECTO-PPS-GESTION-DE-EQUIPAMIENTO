@@ -185,6 +185,8 @@ export interface DashboardSummary {
   /** MNT-08: órdenes activas que superan el límite de días en taller. */
   taller_en_rojo?: number;
   taller_en_ambar?: number;
+  /** MNT-12: habilitación ministerial (sin bajas). */
+  habilitacion?: { habilitados: number; en_tramite: number; total: number };
   bombas: {
     total: number;
     disponibles: number;
@@ -368,6 +370,20 @@ export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
 /** MNT-11 (#37): tipo de mantenimiento. */
 export type MaintenanceType = 'PREVENTIVO' | 'CORRECTIVO';
+/** MNT-12 (#38): reporte de habilitación ministerial. */
+export interface HabilitacionItem {
+  total: number;
+  habilitados: number;
+  en_tramite: number;
+  diferencia: number;
+  porcentaje_habilitado: number;
+}
+export interface HabilitacionReport {
+  totales: HabilitacionItem;
+  servicios: Array<HabilitacionItem & { deposito_id: number; nombre_servicio: string }>;
+  familias: Array<HabilitacionItem & { categoria: string; nombre: string }>;
+}
+
 /** MNT-10 (#36): alerta operativa calculada en el backend. */
 export interface OperationalAlert {
   id_alerta: number;

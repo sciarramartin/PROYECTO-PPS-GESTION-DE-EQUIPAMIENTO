@@ -183,6 +183,8 @@ export interface DashboardSummary {
   /** MNT-08: órdenes activas que superan el límite de días en taller. */
   taller_en_rojo?: number;
   taller_en_ambar?: number;
+  /** MNT-12: habilitación ministerial (sin bajas). */
+  habilitacion?: { habilitados: number; en_tramite: number; total: number };
   categorias: CategorySummary[];
   bombas: {
     total: number;

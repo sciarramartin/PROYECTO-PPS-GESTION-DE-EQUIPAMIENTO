@@ -1078,6 +1078,48 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ motivo: 'Carga de prueba' });
   });
 
+  it('MNT-12: filtro por habilitación ministerial y reporte por servicio', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const todos = (await request(app).get('/api/equipos')).body.data;
+    const hab = (await request(app).get('/api/equipos?habilitado=1')).body.data;
+    const tram = (await request(app).get('/api/equipos?habilitado=0')).body.data;
+    expect(hab.every((e: any) => Number(e.habilitado_ministerio) === 1)).toBe(true);
+    expect(tram.every((e: any) => Number(e.habilitado_ministerio) === 0)).toBe(true);
+    expect(hab.length + tram.length).toBe(todos.length);
+    expect((await request(app).get('/api/equipos?habilitado=2')).status).toBe(400);
+
+    // Se combina con estado y servicio
+    const dep = todos[0].deposito_propietario_id;
+    const combinado = (await request(app).get(`/api/equipos?habilitado=0&estado=DISPONIBLE&deposito_id=${dep}`)).body.data;
+    expect(combinado.every((e: any) =>
+      Number(e.habilitado_ministerio) === 0 && e.estado_operativo === 'DISPONIBLE' && e.deposito_propietario_id === dep)).toBe(true);
+
+    // Reporte: solo roles de gestión
+    expect((await request(app).get('/api/reportes/habilitacion')).status).toBe(401);
+    const supArea = (await request(app).post('/api/auth/login').send({ login_name: 'sup_uti', password: '1234' })).body.data.token;
+    expect((await request(app).get('/api/reportes/habilitacion').set(auth(supArea))).status).toBe(403);
+    const rep = await request(app).get('/api/reportes/habilitacion').set(auth(adminToken));
+    expect(rep.status).toBe(200);
+    const { totales, servicios, familias } = rep.body.data;
+
+    // Los conteos coinciden con el inventario
+    expect(totales.total).toBe(todos.length);
+    expect(totales.habilitados).toBe(hab.length);
+    expect(totales.en_tramite).toBe(tram.length);
+    expect(totales.diferencia).toBe(totales.total - totales.habilitados);
+    for (const s of servicios) {
+      const delServicio = todos.filter((e: any) => e.deposito_propietario_id === s.deposito_id);
+      expect(s.total).toBe(delServicio.length);
+      expect(s.habilitados).toBe(delServicio.filter((e: any) => Number(e.habilitado_ministerio) === 1).length);
+      expect(s.diferencia).toBe(s.total - s.habilitados);
+    }
+    expect(familias.reduce((n: number, f: any) => n + f.total, 0)).toBe(todos.length);
+
+    // Tarjeta del Tablero
+    const tablero = (await request(app).get('/api/dashboard/resumen')).body.data;
+    expect(tablero.habilitacion).toEqual({ habilitados: hab.length, en_tramite: tram.length, total: todos.length });
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

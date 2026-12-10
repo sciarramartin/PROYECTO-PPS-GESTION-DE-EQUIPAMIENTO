@@ -1,15 +1,19 @@
 import { Request, Response, NextFunction } from 'express';
 import { EquipmentService } from '../services/equipmentService';
 import { EquipmentHistoryService } from '../services/equipmentHistoryService';
-import { NotFoundError } from '../errors/AppError';
+import { BadRequestError, NotFoundError } from '../errors/AppError';
 
 export class EquipmentController {
   private service = new EquipmentService();
 
   getAll = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { estado, categoria, deposito_id, incluir_baja } = req.query;
+      const { estado, categoria, deposito_id, incluir_baja, habilitado } = req.query;
+      if (habilitado !== undefined && habilitado !== '0' && habilitado !== '1') {
+        throw BadRequestError('El parámetro habilitado debe ser 1 (habilitados) o 0 (en trámite).');
+      }
       const filters = {
+        habilitado: habilitado === '1' ? (1 as const) : habilitado === '0' ? (0 as const) : undefined,
         estado: estado as string | undefined,
         categoria: categoria as string | undefined,
         deposito_id: deposito_id ? Number(deposito_id) : undefined,

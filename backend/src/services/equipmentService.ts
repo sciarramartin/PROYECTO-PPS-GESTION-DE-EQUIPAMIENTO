@@ -120,6 +120,7 @@ export class EquipmentService {
     categoria?: string;
     deposito_id?: number;
     incluir_baja?: boolean;
+    habilitado?: 0 | 1;
   }): Equipment[] {
     return this.withReincidencia(this.repo.findAll(filters));
   }

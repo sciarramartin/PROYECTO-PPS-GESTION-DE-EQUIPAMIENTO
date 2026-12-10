@@ -23,6 +23,7 @@ import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { EquipmentHistoryModal } from './components/equipment/EquipmentHistoryModal';
+import { HabilitacionReportModal } from './components/reports/HabilitacionReportModal';
 import { LocationFormModal } from './components/locations/LocationFormModal';
 import { BackofficeView } from './components/admin/BackofficeView';
 import { HelpCenterView } from './components/help/HelpCenterView';
@@ -150,6 +151,8 @@ export const App: React.FC = () => {
   const [workshopReturnEquipment, setWorkshopReturnEquipment] = useState<Equipment | null>(null);
   // MNT-09: historial del equipo
   const [historyEquipment, setHistoryEquipment] = useState<Equipment | null>(null);
+  // MNT-12: reporte de habilitación ministerial
+  const [isHabilitacionOpen, setIsHabilitacionOpen] = useState(false);
 
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
@@ -600,6 +603,15 @@ export const App: React.FC = () => {
               summary={summary} 
               onFilterCategory={handleFilterCategory}
               onOpenWorkshop={() => setActiveTab('taller')}
+              onOpenHabilitacion={() => {
+                if (!currentUser) {
+                  handleOpenLogin('Iniciá sesión para ver el reporte de habilitación.');
+                } else if (currentUser.rol !== 'ADMIN' && currentUser.rol !== 'SUPERVISOR_GENERAL') {
+                  showToast('error', 'Acción no permitida', 'El reporte de habilitación es para la administración y el Supervisor General.');
+                } else {
+                  setIsHabilitacionOpen(true);
+                }
+              }}
             />
 
             <ServiceStockBreakdownView 
@@ -871,6 +883,7 @@ export const App: React.FC = () => {
       />
 
       <EquipmentHistoryModal equipment={historyEquipment} onClose={() => setHistoryEquipment(null)} />
+      <HabilitacionReportModal isOpen={isHabilitacionOpen} onClose={() => setIsHabilitacionOpen(false)} />
 
       <EquipmentFormDrawer
         isOpen={isEquipmentDrawerOpen}

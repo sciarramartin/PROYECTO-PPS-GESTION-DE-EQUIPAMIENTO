@@ -83,13 +83,16 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 }) => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedService, setSelectedService] = useState<string>('ALL');
+  // MNT-12: habilitación ministerial ('ALL', '1' habilitados, '0' en trámite)
+  const [selectedHabilitacion, setSelectedHabilitacion] = useState<string>('ALL');
   const [isMobileFilterExpanded, setIsMobileFilterExpanded] = useState<boolean>(false);
   // Paginación incremental: evita renderizar (y scrollear) las 64+ filas de una sola vez
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
   const activeDropdownCount = (selectedCategory !== 'ALL' ? 1 : 0) + 
                               (selectedStatus !== 'ALL' ? 1 : 0) + 
-                              (selectedService !== 'ALL' ? 1 : 0);
+                              (selectedService !== 'ALL' ? 1 : 0) +
+                              (selectedHabilitacion !== 'ALL' ? 1 : 0);
 
   // Obtener categorías únicas dinámicamente de los datos reales
   const uniqueCategories = useMemo(() => {
@@ -131,6 +134,9 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
       // Filtro de Servicio Propietario
       if (selectedService !== 'ALL' && item.nombre_servicio_propietario !== selectedService) return false;
 
+      // Filtro de Habilitación Ministerial (MNT-12)
+      if (selectedHabilitacion !== 'ALL' && (Number(item.habilitado_ministerio) === 1 ? '1' : '0') !== selectedHabilitacion) return false;
+
       // Búsqueda de texto (Sticker, Serial, QR, Habitación, Servicio)
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase().trim();
@@ -144,22 +150,24 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 
       return true;
     });
-  }, [equipment, selectedCategory, selectedStatus, selectedService, searchQuery]);
+  }, [equipment, selectedCategory, selectedStatus, selectedService, selectedHabilitacion, searchQuery]);
 
   // Al cambiar filtros o búsqueda se vuelve a la primera página
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [selectedCategory, selectedStatus, selectedService, searchQuery]);
+  }, [selectedCategory, selectedStatus, selectedService, selectedHabilitacion, searchQuery]);
 
   const visibleEquipment = filteredEquipment.slice(0, visibleCount);
   const remainingCount = filteredEquipment.length - visibleEquipment.length;
 
-  const hasActiveFilters = selectedCategory !== 'ALL' || selectedStatus !== 'ALL' || selectedService !== 'ALL' || searchQuery.trim() !== '';
+  const hasActiveFilters =
+    selectedCategory !== 'ALL' || selectedStatus !== 'ALL' || selectedService !== 'ALL' || selectedHabilitacion !== 'ALL' || searchQuery.trim() !== '';
 
   const clearAllFilters = () => {
     setSelectedCategory('ALL');
     setSelectedStatus('ALL');
     setSelectedService('ALL');
+    setSelectedHabilitacion('ALL');
     setSearchQuery('');
   };
 
@@ -336,6 +344,20 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
               </div>
+
+              <div className="relative col-span-2">
+                <select
+                  aria-label="Habilitación ministerial"
+                  value={selectedHabilitacion}
+                  onChange={(e) => setSelectedHabilitacion(e.target.value)}
+                  className="w-full appearance-none pl-2 pr-6 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none"
+                >
+                  <option value="ALL">Habilitación (Todas)</option>
+                  <option value="1">✓ Habilitados por el Ministerio</option>
+                  <option value="0">⏳ En trámite / fuera de planilla</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
+              </div>
             </div>
           )}
 
@@ -385,6 +407,22 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   {uniqueServices.map(svc => (
                     <option key={svc} value={svc}>{svc}</option>
                   ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
+              </div>
+
+              {/* 4. Habilitación ministerial (MNT-12) */}
+
+              <div className="relative">
+                <select
+                  aria-label="Habilitación ministerial"
+                  value={selectedHabilitacion}
+                  onChange={(e) => setSelectedHabilitacion(e.target.value)}
+                  className="appearance-none pl-3 pr-8 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-cpvs-blue/20 focus:border-cpvs-blue cursor-pointer transition-all"
+                >
+                  <option value="ALL">Habilitación (Todas)</option>
+                  <option value="1">✓ Habilitados por el Ministerio</option>
+                  <option value="0">⏳ En trámite / fuera de planilla</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
               </div>
@@ -439,6 +477,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
                 Servicio: {selectedService}
                 <button onClick={() => setSelectedService('ALL')} className="hover:text-slate-900 cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {selectedHabilitacion !== 'ALL' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
+                Habilitación: {selectedHabilitacion === '1' ? 'Habilitados' : 'En trámite'}
+                <button onClick={() => setSelectedHabilitacion('ALL')} className="hover:text-slate-900 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
               </span>

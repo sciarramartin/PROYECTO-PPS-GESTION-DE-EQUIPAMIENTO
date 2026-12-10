@@ -30,6 +30,7 @@ import {
   MaintenanceOrder,
   EquipmentHistoryResult,
   OperationalAlert,
+  HabilitacionReport,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -428,6 +429,12 @@ export const api = {
 
   async patchMaintenance(id: number, dto: PatchMaintenanceDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
     return apiRequest(`/mantenimientos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+  },
+
+  // --- MNT-12 (#38): reporte de habilitación ministerial ---
+  async getHabilitacionReport(): Promise<HabilitacionReport> {
+    const json = await apiRequest<{ data: HabilitacionReport }>('/reportes/habilitacion');
+    return json.data;
   },
 
   // --- MNT-10 (#36): alertas operativas ---

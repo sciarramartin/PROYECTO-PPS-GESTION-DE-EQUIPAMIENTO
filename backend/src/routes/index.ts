@@ -11,6 +11,7 @@ import equipmentTypeRoutes from './equipmentTypeRoutes';
 import configRoutes from './configRoutes';
 import maintenanceRoutes from './maintenanceRoutes';
 import alertRoutes from './alertRoutes';
+import reportRoutes from './reportRoutes';
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.use('/auditoria', auditRoutes);
 router.use('/configuracion', configRoutes);
 router.use('/mantenimientos', maintenanceRoutes);
 router.use('/alertas', alertRoutes);
+router.use('/reportes', reportRoutes);
 
 export default router;
