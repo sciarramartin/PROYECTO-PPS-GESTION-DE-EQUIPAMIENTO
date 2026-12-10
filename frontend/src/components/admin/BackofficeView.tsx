@@ -78,6 +78,8 @@ interface BackofficeViewProps {
   refreshKey?: number;
   onOpenCreateEquipment: () => void;
   onOpenEditEquipment: (eq: Equipment) => void;
+  /** MNT-13: exportar la planilla ministerial. */
+  onOpenPlanilla?: () => void;
   onOpenCreateLocation: () => void;
   onOpenEditLocation: (loc: Location) => void;
   onNotify: (type: 'success' | 'error' | 'info', title: string, message: string) => void;
@@ -98,6 +100,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   refreshKey = 0,
   onOpenCreateEquipment,
   onOpenEditEquipment,
+  onOpenPlanilla,
   onOpenCreateLocation,
   onOpenEditLocation,
   onNotify,
@@ -599,6 +602,15 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     ))}
                   </div>
 
+                  {onOpenPlanilla && (
+                    <button
+                      type="button"
+                      onClick={onOpenPlanilla}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 cursor-pointer shrink-0"
+                    >
+                      <span>Exportar planilla</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={onOpenCreateEquipment}

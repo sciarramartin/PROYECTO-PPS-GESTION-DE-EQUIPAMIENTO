@@ -236,6 +236,20 @@ export const openApiSpec = {
           responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
         },
     },
+    '/api/reportes/planilla-ministerial': {
+        get: {
+          tags: ['Reportes'],
+          summary: 'MNT-13: planilla para Regulación Sanitaria (servicio, equipo, marca, modelo, serie, tipo de mantenimiento, último service, condición, CUIT, observaciones con remito)',
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            { name: 'formato', in: 'query', schema: { type: 'string', enum: ['json', 'xlsx'] } },
+            { name: 'servicio', in: 'query', schema: { type: 'integer' } },
+            { name: 'sede', in: 'query', schema: { type: 'integer' } },
+            { name: 'incluir_bajas', in: 'query', schema: { type: 'string', enum: ['1'] } },
+          ],
+          responses: { '200': { description: 'Filas en JSON o archivo .xlsx' }, '400': { description: 'Formato inválido' } },
+        },
+    },
     '/api/reportes/habilitacion': {
         get: {
           tags: ['Reportes'],

@@ -55,6 +55,8 @@ interface EquipmentTableProps {
   onOpenEditEquipment?: (eq: Equipment) => void;
   /** MNT-09: línea de tiempo del equipo. */
   onOpenHistory?: (eq: Equipment) => void;
+  /** MNT-13: exportar la planilla ministerial. */
+  onOpenPlanilla?: () => void;
 }
 
 /** MNT-11: fecha AAAA-MM-DD como DD/MM/AAAA. */
@@ -80,6 +82,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   onOpenCreateEquipment,
   onOpenEditEquipment,
   onOpenHistory,
+  onOpenPlanilla,
 }) => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedService, setSelectedService] = useState<string>('ALL');
@@ -228,6 +231,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 
           {/* Botones de Acción Global Rápida */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenPlanilla && (
+              <button
+                onClick={onOpenPlanilla}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                title="Exportar la planilla para Regulación Sanitaria (PDF o Excel)"
+              >
+                <span>Exportar planilla</span>
+              </button>
+            )}
             {isAdmin && (
               <button
                 onClick={() => onOpenCreateEquipment?.()}

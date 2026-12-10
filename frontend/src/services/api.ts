@@ -31,6 +31,7 @@ import {
   EquipmentHistoryResult,
   OperationalAlert,
   HabilitacionReport,
+  PlanillaItem,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -90,6 +91,14 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   }
 
   return json as T;
+}
+
+function planillaQuery(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }, formato: 'json' | 'xlsx'): string {
+  const p = new URLSearchParams({ formato });
+  if (f.servicio) p.append('servicio', String(f.servicio));
+  if (f.sede) p.append('sede', String(f.sede));
+  if (f.incluir_bajas) p.append('incluir_bajas', '1');
+  return p.toString();
 }
 
 export const api = {
@@ -435,6 +444,27 @@ export const api = {
   async getHabilitacionReport(): Promise<HabilitacionReport> {
     const json = await apiRequest<{ data: HabilitacionReport }>('/reportes/habilitacion');
     return json.data;
+  },
+
+  // --- MNT-13 (#39): planilla ministerial ---
+  async getPlanillaMinisterial(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }): Promise<PlanillaItem[]> {
+    const json = await apiRequest<{ data: PlanillaItem[] }>(`/reportes/planilla-ministerial?${planillaQuery(f, 'json')}`);
+    return json.data;
+  },
+
+  /** Descarga el Excel generado en el servidor (con la sesión del usuario). */
+  async downloadPlanillaXlsx(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }): Promise<Blob> {
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/reportes/planilla-ministerial?${planillaQuery(f, 'xlsx')}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      const error = new Error(json?.message || json?.detail || `Error HTTP ${res.status}`) as ApiError;
+      error.status = res.status;
+      throw error;
+    }
+    return res.blob();
   },
 
   // --- MNT-10 (#36): alertas operativas ---

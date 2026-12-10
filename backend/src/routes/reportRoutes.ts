@@ -9,5 +9,6 @@ const controller = new ReportController();
 router.use(authenticate, requireRole(PERMISOS.REPORTES_GESTION));
 
 router.get('/habilitacion', controller.habilitacion);
+router.get('/planilla-ministerial', controller.planilla);
 
 export default router;

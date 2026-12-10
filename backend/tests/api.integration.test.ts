@@ -1120,6 +1120,72 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(tablero.habilitacion).toEqual({ habilitados: hab.length, en_tramite: tram.length, total: todos.length });
   });
 
+  it('MNT-13: planilla ministerial en JSON y Excel con remito de los equipos en service externo', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const zlib = await import('node:zlib');
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[7];
+
+    // Equipo en service externo con remito
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'NO_ENCIENDE' });
+    const id = falla.body.data.id_mantenimiento;
+    const der = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: '0002-00003939', numero_acta_papel: 'Folio 39', libro_servicio_id: 1 });
+    expect(der.status).toBe(200);
+
+    expect((await request(app).get('/api/reportes/planilla-ministerial')).status).toBe(401);
+    const t0 = Date.now();
+    const json = await request(app).get('/api/reportes/planilla-ministerial?formato=json').set(auth(adminToken));
+    expect(json.status).toBe(200);
+    expect(Date.now() - t0).toBeLessThan(3000);
+    const activos = (await request(app).get('/api/equipos')).body.data;
+    expect(json.body.count).toBe(activos.length);
+    const fila = json.body.data.find((f: any) => f.numero_serie === eq.numero_serie);
+    expect(fila.observaciones).toContain('0002-00003939');
+    expect(fila.observaciones).toContain('service externo');
+    for (const k of ['servicio', 'equipo', 'marca', 'modelo', 'numero_serie', 'tipo_mantenimiento', 'fecha_ultimo_service', 'condicion', 'cuit_propietario']) {
+      expect(fila).toHaveProperty(k);
+    }
+
+    // Filtro por servicio; las bajas solo si se piden
+    const porServicio = await request(app)
+      .get(`/api/reportes/planilla-ministerial?servicio=${eq.deposito_propietario_id}`).set(auth(adminToken));
+    expect(porServicio.body.data.every((f: any) => f.servicio === fila.servicio)).toBe(true);
+    const conBajas = await request(app).get('/api/reportes/planilla-ministerial?incluir_bajas=1').set(auth(adminToken));
+    expect(conBajas.body.count).toBeGreaterThanOrEqual(json.body.count);
+    expect((await request(app).get('/api/reportes/planilla-ministerial?formato=pdf').set(auth(adminToken))).status).toBe(400);
+
+    // Excel: paquete .xlsx válido con la hoja y los datos
+    const xlsx = await request(app).get('/api/reportes/planilla-ministerial?formato=xlsx').set(auth(adminToken))
+      .buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(xlsx.status).toBe(200);
+    expect(xlsx.headers['content-type']).toContain('spreadsheetml');
+    const buf: Buffer = xlsx.body;
+    expect(buf.subarray(0, 2).toString()).toBe('PK');
+    // Recorre las entradas locales del ZIP y descomprime la hoja
+    let off = 0;
+    let hoja = '';
+    while (buf.readUInt32LE(off) === 0x04034b50) {
+      const comp = buf.readUInt32LE(off + 18);
+      const nameLen = buf.readUInt16LE(off + 26);
+      const extra = buf.readUInt16LE(off + 28);
+      const name = buf.subarray(off + 30, off + 30 + nameLen).toString('utf8');
+      const data = buf.subarray(off + 30 + nameLen + extra, off + 30 + nameLen + extra + comp);
+      if (name === 'xl/worksheets/sheet1.xml') hoja = zlib.inflateRawSync(data).toString('utf8');
+      off += 30 + nameLen + extra + comp;
+    }
+    expect(hoja).toContain('N° de serie');
+    expect(hoja).toContain(eq.numero_serie);
+    expect(hoja).toContain('0002-00003939');
+
+    await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

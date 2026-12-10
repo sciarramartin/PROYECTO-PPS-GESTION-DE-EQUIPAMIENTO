@@ -24,6 +24,7 @@ import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { EquipmentHistoryModal } from './components/equipment/EquipmentHistoryModal';
 import { HabilitacionReportModal } from './components/reports/HabilitacionReportModal';
+import { PlanillaMinisterialModal } from './components/reports/PlanillaMinisterialModal';
 import { LocationFormModal } from './components/locations/LocationFormModal';
 import { BackofficeView } from './components/admin/BackofficeView';
 import { HelpCenterView } from './components/help/HelpCenterView';
@@ -153,6 +154,9 @@ export const App: React.FC = () => {
   const [historyEquipment, setHistoryEquipment] = useState<Equipment | null>(null);
   // MNT-12: reporte de habilitación ministerial
   const [isHabilitacionOpen, setIsHabilitacionOpen] = useState(false);
+  // MNT-13: planilla para Regulación Sanitaria
+  const [isPlanillaOpen, setIsPlanillaOpen] = useState(false);
+  const canExportPlanilla = !!currentUser && (currentUser.rol === 'ADMIN' || currentUser.rol === 'SUPERVISOR_GENERAL');
 
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
@@ -645,6 +649,7 @@ export const App: React.FC = () => {
                 setEditingEquipment(eq);
                 setIsEquipmentDrawerOpen(true);
               }}
+              onOpenPlanilla={canExportPlanilla ? () => setIsPlanillaOpen(true) : undefined}
               onOpenHistory={(eq) => {
                 if (!currentUser) {
                   handleOpenLogin('Iniciá sesión para ver el historial del equipo.');
@@ -722,6 +727,7 @@ export const App: React.FC = () => {
               setEditingEquipment(eq);
               setIsEquipmentDrawerOpen(true);
             }}
+            onOpenPlanilla={() => setIsPlanillaOpen(true)}
             onOpenCreateLocation={() => {
               setEditingLocation(null);
               setIsLocationModalOpen(true);
@@ -884,6 +890,7 @@ export const App: React.FC = () => {
 
       <EquipmentHistoryModal equipment={historyEquipment} onClose={() => setHistoryEquipment(null)} />
       <HabilitacionReportModal isOpen={isHabilitacionOpen} onClose={() => setIsHabilitacionOpen(false)} />
+      <PlanillaMinisterialModal isOpen={isPlanillaOpen} onClose={() => setIsPlanillaOpen(false)} />
 
       <EquipmentFormDrawer
         isOpen={isEquipmentDrawerOpen}

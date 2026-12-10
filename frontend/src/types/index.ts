@@ -384,6 +384,24 @@ export interface HabilitacionReport {
   familias: Array<HabilitacionItem & { categoria: string; nombre: string }>;
 }
 
+/** MNT-13 (#39): fila de la planilla para Regulación Sanitaria. */
+export interface PlanillaItem {
+  servicio: string;
+  sede: string;
+  equipo: string;
+  marca: string;
+  modelo: string;
+  numero_serie: string;
+  sticker: string;
+  tipo_mantenimiento: string;
+  fecha_ultimo_service: string;
+  condicion: string;
+  propietario: string;
+  cuit_propietario: string;
+  habilitado: string;
+  observaciones: string;
+}
+
 /** MNT-10 (#36): alerta operativa calculada en el backend. */
 export interface OperationalAlert {
   id_alerta: number;
