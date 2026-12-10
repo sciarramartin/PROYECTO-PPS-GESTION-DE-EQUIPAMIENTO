@@ -80,6 +80,27 @@ export function ensureAuditSchema(database: DatabaseSync): void {
   `);
 }
 
+/**
+ * Configuración del sistema (MNT-22 / MNT-27): parámetros clave-valor que la
+ * aplicación lee en lugar de usar textos o números fijos en el código.
+ * Idempotente: crea la tabla si no existe y agrega los valores por defecto sin
+ * pisar los que ya se hayan modificado.
+ */
+export function ensureConfigSchema(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS configuracion_sistema (
+      clave TEXT PRIMARY KEY,
+      valor TEXT NOT NULL,
+      tipo TEXT NOT NULL DEFAULT 'TEXTO' CHECK (tipo IN ('TEXTO', 'ENTERO')),
+      descripcion TEXT,
+      publico INTEGER NOT NULL DEFAULT 0,
+      actualizado_el TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT OR IGNORE INTO configuracion_sistema (clave, valor, tipo, descripcion, publico) VALUES
+      ('LT8_MINUTOS', '15', 'ENTERO', 'Tiempo de contacto del producto LT8 en el reingreso de traslados (minutos).', 1);
+  `);
+}
+
 export class SqliteDatabase implements IDatabase {
   private db: DatabaseSync;
   private txDepth = 0;
@@ -101,6 +122,7 @@ export class SqliteDatabase implements IDatabase {
       this.db.exec('PRAGMA journal_mode = WAL;');
     }
     ensureAuditSchema(this.db);
+    ensureConfigSchema(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');
   }

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, ShieldCheck, CheckCircle2, AlertCircle, Building, MapPin, Sparkles, AlertTriangle } from 'lucide-react';
 import { Equipment, Location } from '../../types';
 import { api } from '../../services/api';
+import { useLt8Minutes } from '../common/useSystemConfig';
 
 interface ReturnModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
   const [selectedDestinationId, setSelectedDestinationId] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const lt8Minutos = useLt8Minutes();
 
   const destinationOptions = useMemo(
     () => locationList.filter((loc) => loc.activo).sort((a, b) => a.nombre.localeCompare(b.nombre)),
@@ -73,7 +75,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!desinfeccionRealizada) {
-      setError('Protocolo Sanitario Obligatorio: Debes certificar la desinfección con producto LT8 antes de retornar el equipo.');
+      setError(`Protocolo Sanitario Obligatorio: Debes certificar la desinfección con producto LT8 (${lt8Minutos} min) antes de retornar el equipo.`);
       return;
     }
 
@@ -209,7 +211,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
               <span>Protocolo Sanitario Oficial CPVS (Producto LT8)</span>
             </div>
             <p className="text-emerald-800 text-[11px] leading-relaxed">
-              El producto <strong>LT8</strong> (Amonio Cuaternario de 5ta generación) requiere un tiempo mínimo de acción de <strong>5 minutos</strong> sobre la carcasa plástica, panel táctil y cables del equipo para eliminar patógenos hospitalarios antes de reintegrarlo a disponibilidad.
+              El producto <strong>LT8</strong> (Amonio Cuaternario de 5ta generación) requiere un tiempo mínimo de contacto de <strong>{lt8Minutos} minutos</strong> sobre la carcasa plástica, panel táctil y cables del equipo para eliminar patógenos hospitalarios antes de reintegrarlo a disponibilidad.
             </p>
           </div>
 
@@ -229,7 +231,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
               />
               <div className="text-xs">
                 <span className="font-bold text-slate-900 block">
-                  Certifico desinfección conforme con producto LT8 (5 min)
+                  Certifico desinfección conforme con producto LT8 ({lt8Minutos} min)
                 </span>
                 <span className="text-slate-500 text-[11px] block mt-0.5">
                   El equipo queda sanitizado, seco y apto para ser conectado inmediatamente a un nuevo paciente.
@@ -267,7 +269,7 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
               type="submit"
               disabled={loading || !desinfeccionRealizada}
               className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md hover:shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer"
-              title={!desinfeccionRealizada ? 'Debes certificar la desinfección con LT8 para habilitar el botón' : ''}
+              title={!desinfeccionRealizada ? `Debes certificar la desinfección con LT8 (${lt8Minutos} min) para habilitar el botón` : ''}
             >
               {loading ? (
                 <>

@@ -24,6 +24,7 @@ import {
   Download,
   Smartphone
 } from 'lucide-react';
+import { useLt8Minutes } from '../common/useSystemConfig';
 import { canPromptInstall, isStandalone, onInstallAvailability, promptInstall } from '../../services/pwaInstall';
 
 interface HelpCenterViewProps {
@@ -54,6 +55,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
   onStartGuidedTour,
   isAdmin
 }) => {
+  const lt8Minutos = useLt8Minutes();
   const [faqSearch, setFaqSearch] = useState('');
   const [openFaqId, setOpenFaqId] = useState<string | null>('faq-1');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -109,7 +111,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Uso diario',
         question: '¿Qué hago cuando el paciente deja de usar el equipo?',
         answer:
-          'Entrá a la pestaña "Traslados" (o escaneá el QR del equipo directamente). Tocá "Reingreso" sobre el equipo en uso y marcá la confirmación sanitaria LT8 (limpieza/desinfección). Si el equipo tuvo algún desperfecto, podés derivarlo a Mantenimiento/Taller desde ahí mismo.',
+          `Entrá a la pestaña "Traslados" (o escaneá el QR del equipo directamente). Tocá "Reingreso" sobre el equipo en uso y marcá la confirmación sanitaria LT8 (limpieza/desinfección con ${lt8Minutos} minutos de contacto, en un solo tilde). Si el equipo tuvo algún desperfecto, podés derivarlo a Mantenimiento/Taller desde ahí mismo.`,
         actionLabel: 'Ir a Traslados',
         onAction: () => onNavigateTab('traslados')
       },
@@ -164,7 +166,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         onAction: () => (isAdmin ? onNavigateTab('admin') : onOpenLogin())
       }
     ],
-    [isAdmin, onNavigateTab, onOpenLoan, onOpenLogin, onOpenScanner]
+    [isAdmin, lt8Minutos, onNavigateTab, onOpenLoan, onOpenLogin, onOpenScanner]
   );
 
   const filteredFaqs = useMemo(() => {
@@ -363,7 +365,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
             {
               step: '4',
               title: 'Reingreso y Limpieza',
-              text: 'Cuando se libera, registrás la devolución con limpieza LT8 para que vuelva a estar libre.'
+              text: `Cuando se libera, registrás la devolución con limpieza LT8 (${lt8Minutos} min de contacto) para que vuelva a estar libre.`
             }
           ].map((item, idx) => (
             <div

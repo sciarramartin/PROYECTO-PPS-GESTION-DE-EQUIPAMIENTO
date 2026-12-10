@@ -57,10 +57,10 @@ flowchart TD
     F --> G["Aviso a Supervisión General (Vía Celular Corporativo / WhatsApp)"]
     G --> H["Supervisor General retira el equipo físico de la habitación"]
     
-    H --> I["PROTOCOLO FÍSICO DE BIOSEGURIDAD LT8 (5 min)"]
+    H --> I["PROTOCOLO FÍSICO DE BIOSEGURIDAD LT8 (15 min)"]
     subgraph Protocolo_LT8["Procedimiento en Sala"]
         I1["1. Pulverización con producto LT8"]
-        I2["2. Espera obligatoria de 5 minutos (Acción biocida)"]
+        I2["2. Espera obligatoria de 15 minutos (Acción biocida)"]
         I3["3. Secado con paño seco limpio"]
         I1 --> I2 --> I3
     end
@@ -116,9 +116,9 @@ flowchart TD
 * Se confirmó que Supervisión General cuenta con una **línea móvil corporativa oficial y un grupo institucional de WhatsApp**. Cuando un piso de internación desocupa una bomba ("queda dispuesta"), hoy avisan por esta vía.
 
 ### H. Desinfección con LT8 y Solución por "Checkbox de Bioseguridad"
-* **Protocolo Hospitalario Físico:** La desinfección de equipos entre pacientes se realiza mediante pulverización con desinfectante hospitalario **LT8**, requiriendo un **tiempo de contacto de 5 minutos** y posterior secado con paño seco antes de considerarse nuevamente apto para su uso.
-* **Decisión de Diseño (Cero Fricción vs. Sobreingeniería):** Se evaluó y descartó crear un estado intermedio `EN_DESINFECCION` en el software, dado que un lapso de 5 minutos provocaría desfasajes con la realidad (el personal higieniza el equipo y lo usa, olvidando dar el segundo clic en el sistema, lo que dejaría equipos "bloqueados" artificialmente en pantalla).
-* **Solución Adoptada (Checkbox de Bioseguridad al Reingreso):** Al momento en que el Supervisor confirma el retorno del equipo a su servicio base en la web, la interfaz incluye un tilde de confirmación obligatorio: `[✓] Desinfección con LT8 realizada (Protocolo 5 min)`.
+* **Protocolo Hospitalario Físico:** La desinfección de equipos entre pacientes se realiza mediante pulverización con desinfectante hospitalario **LT8**, requiriendo un **tiempo de contacto de 15 minutos** y posterior secado con paño seco antes de considerarse nuevamente apto para su uso.
+* **Decisión de Diseño (Cero Fricción vs. Sobreingeniería):** Se evaluó y descartó crear un estado intermedio `EN_DESINFECCION` en el software, dado que un lapso de 15 minutos provocaría desfasajes con la realidad (el personal higieniza el equipo y lo usa, olvidando dar el segundo clic en el sistema, lo que dejaría equipos "bloqueados" artificialmente en pantalla).
+* **Solución Adoptada (Checkbox de Bioseguridad al Reingreso):** Al momento en que el Supervisor confirma el retorno del equipo a su servicio base en la web, la interfaz incluye un tilde de confirmación obligatorio: `[✓] Desinfección con LT8 realizada (Protocolo 15 min)`.
 * **Resultado:** Con un solo clic, el equipo pasa directamente a `DISPONIBLE`. La confirmación se respalda mediante el campo booleano `desinfeccion_realizada = 1`, cuyos metadatos de auditoría legal (quién y cuándo) quedan cubiertos de forma natural por los campos de retorno ya existentes (`fecha_retorno_real` y `usuario_recibe_id`), evitando duplicar columnas innecesarias en la base de datos.
 
 ### I. Esquema de Roles y Coberturas Horarias en la Aplicación Web
@@ -278,7 +278,7 @@ erDiagram
         datetime fecha_salida
         datetime fecha_retorno_estimada
         datetime fecha_retorno_real
-        bit desinfeccion_realizada "1: Desinfectado con LT8 (5 min)"
+        bit desinfeccion_realizada "1: Desinfectado con LT8 (15 min)"
         numeric usuario_envia_id FK "FK a usuarios"
         numeric usuario_recibe_id FK "FK a usuarios (Responsable de retorno y LT8)"
         string estado_movimiento "EN_CURSO / DEVUELTO / RECLAMADO"
@@ -319,7 +319,7 @@ erDiagram
 5. **Módulo de Respaldo para Inspecciones Sanitarias:**  
    Capacidad de exportar con un solo clic el listado de habilitación oficial exigido por el Ministerio de Salud de Córdoba, adjuntando automáticamente los números de remito de aquellos equipos que figuren ausentes por mantenimiento.
 6. **Auditoría de Bioseguridad (Checkbox LT8 sin estados muertos):**  
-   Al confirmar el reingreso de un equipo a su servicio propietario, el sistema exige tildar la confirmación de desinfección con LT8 (5 min). Esto pasa el equipo a `DISPONIBLE` inmediatamente y registra fecha, hora y usuario responsable para auditorías de infecciones intrahospitalarias sin crear estados transitorios innecesarios que desfasen el sistema.
+   Al confirmar el reingreso de un equipo a su servicio propietario, el sistema exige tildar la confirmación de desinfección con LT8 (15 min). Esto pasa el equipo a `DISPONIBLE` inmediatamente y registra fecha, hora y usuario responsable para auditorías de infecciones intrahospitalarias sin crear estados transitorios innecesarios que desfasen el sistema.
 7. **Bloqueo Inmediato por Falla Crítica (Anti-Uso en Sala):**  
    Al declarar una anomalía funcional (fallas en alarmas de presión, errores de volumen tidal/mínimo, fallas de display o parámetros mecánicos), el sistema debe cambiar de inmediato el estado del equipo a `EN_MANTENIMIENTO` / `NO_DISPONIBLE` y retirarlo del stock de cama activa. Esto impide que equipos averiados permanezcan a pie de cama y puedan ser conectados por error a otro paciente.
 

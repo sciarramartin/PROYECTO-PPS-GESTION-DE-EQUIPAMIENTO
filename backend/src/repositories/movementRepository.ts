@@ -1,8 +1,11 @@
 import { db } from '../config/database';
 import { Movement, CreateLoanDTO, CreateReturnDTO } from '../models/types';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
+import { ConfigService } from '../services/configService';
 
 export class MovementRepository {
+  private config = new ConfigService();
+
   private baseSelect = `
     SELECT 
       m.id_movimiento,
@@ -200,8 +203,14 @@ export class MovementRepository {
 
   createReturn(dto: CreateReturnDTO): Movement {
     if (!dto.desinfeccion_realizada) {
-      throw BadRequestError('Bioseguridad obligatoria: Se requiere certificar la desinfección con producto LT8 (Protocolo 5 min).');
+      throw BadRequestError(
+        `Bioseguridad obligatoria: Se requiere certificar la desinfección con producto LT8 (Protocolo ${this.config.getLt8Minutes()} min).`
+      );
     }
+
+    // Texto con el que se certifica el reingreso: queda guardado tal cual en el
+    // historial aunque luego cambie la configuración (MNT-22).
+    const lt8Label = this.config.getLt8Label();
 
     return db.transaction(() => {
       // 1. Obtener datos actuales del equipo
@@ -251,7 +260,7 @@ export class MovementRepository {
           destinoUbicacionId,
           dto.observaciones || null,
           dto.observaciones || null,
-          `Retorno con LT8: ${dto.observaciones || 'Conforme'}`,
+          `Retorno con ${lt8Label}: ${dto.observaciones || 'Conforme'}`,
           activo.id_movimiento
         ]);
         movId = activo.id_movimiento;
@@ -289,7 +298,7 @@ export class MovementRepository {
           destinoUbicacionId,
           destinoUbicacionId,
           usuarioRecibeId,
-          `Reingreso directo con desinfección LT8. ${dto.observaciones || ''}`
+          `Reingreso directo con desinfección ${lt8Label}. ${dto.observaciones || ''}`
         ]);
         movId = insertRes.lastInsertRowid;
       }

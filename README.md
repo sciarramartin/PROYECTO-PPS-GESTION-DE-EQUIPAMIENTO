@@ -31,7 +31,7 @@ Conforme a la metodología ágil del proyecto (Fase 1: Núcleo Operativo y Traza
   *Buscador reactivo con autocompletado instantáneo por identificador visual, número de serie o código QR, que informa en tiempo real la ubicación física actual, estado operativo y servicio propietario de cualquier equipo.*
 
 * **US-07: Reingreso de Equipo con Tilde de Bioseguridad LT8 en 1 Clic (5 SP)**  
-  *Protocolo sanitario de restitución de activo al servicio base propietario con certificación obligatoria del protocolo de sanitización con producto LT8 (Amonio Cuaternario de 5ta generación / 5 minutos de contacto). El botón de confirmación se encuentra blindado contra errores (Heurística 5 de Nielsen: Prevención de errores) hasta que el operador certifique el procedimiento.*
+  *Protocolo sanitario de restitución de activo al servicio base propietario con certificación obligatoria del protocolo de sanitización con producto LT8 (Amonio Cuaternario de 5ta generación / 15 minutos de contacto). El botón de confirmación se encuentra blindado contra errores (Heurística 5 de Nielsen: Prevención de errores) hasta que el operador certifique el procedimiento.*
 
 ---
 
