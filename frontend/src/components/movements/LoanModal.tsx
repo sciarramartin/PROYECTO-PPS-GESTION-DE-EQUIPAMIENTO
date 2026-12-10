@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Zap, MapPin, Building, Clock, CheckCircle2, AlertCircle, Search, Filter } from 'lucide-react';
 import { Equipment, Location } from '../../types';
-import { api } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 
 interface LoanModalProps {
   isOpen: boolean;
@@ -11,6 +11,12 @@ interface LoanModalProps {
   preselectedEquipment?: Equipment | null;
   preselectedLocationId?: number | null;
   onSuccess: (message: string) => void;
+  /** MNT-03: hay sesión iniciada con un rol que puede registrar movimientos. */
+  isAuthenticated: boolean;
+  /** Pide iniciar sesión sin cerrar este modal (lo cargado se conserva). */
+  onRequireLogin: (reason: string, sessionExpired?: boolean) => void;
+  /** Mientras otro modal (login) está encima, ESC no cierra este. */
+  suspendEscape?: boolean;
 }
 
 const formatEquipmentCode = (sticker: string | null | undefined): string => {
@@ -26,7 +32,10 @@ export const LoanModal: React.FC<LoanModalProps> = ({
   locationList,
   preselectedEquipment,
   preselectedLocationId,
-  onSuccess
+  onSuccess,
+  isAuthenticated,
+  onRequireLogin,
+  suspendEscape = false,
 }) => {
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<number | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState<number | null>(null);
@@ -63,13 +72,13 @@ export const LoanModal: React.FC<LoanModalProps> = ({
   // Manejar tecla ESC para cerrar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !suspendEscape) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, suspendEscape]);
 
   // Equipos disponibles para préstamo
   const availableEquipment = useMemo(() => {
@@ -126,6 +135,12 @@ export const LoanModal: React.FC<LoanModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      const reason = 'Para registrar el traslado tenés que iniciar sesión con tu usuario. Lo que cargaste se mantiene.';
+      setError(reason);
+      onRequireLogin(reason);
+      return;
+    }
     if (!selectedEquipmentId || !selectedLocationId) {
       setError('Por favor selecciona el equipo biomédico y la habitación de destino.');
       return;
@@ -145,6 +160,12 @@ export const LoanModal: React.FC<LoanModalProps> = ({
       onSuccess(`Traslado registrado: ${res.data.nombre_articulo} (#${res.data.numero_sticker}) asignado a ${res.data.nombre_ubicacion_destino}.`);
       onClose();
     } catch (err: any) {
+      if ((err as ApiError)?.status === 401) {
+        const reason = 'Tu sesión venció. Iniciá sesión de nuevo para registrar el traslado; lo que cargaste se mantiene.';
+        setError(reason);
+        onRequireLogin(reason, true);
+        return;
+      }
       console.error('Error al registrar traslado:', err);
       setError(err.message || 'No se pudo registrar el traslado del equipo.');
     } finally {

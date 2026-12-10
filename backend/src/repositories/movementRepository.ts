@@ -1,7 +1,8 @@
 import { db } from '../config/database';
 import { Movement, CreateLoanDTO, CreateReturnDTO } from '../models/types';
-import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
+import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { ConfigService } from '../services/configService';
+import { addHoursDbTimestamp, nowDbTimestamp } from '../utils/turno';
 
 export class MovementRepository {
   private config = new ConfigService();
@@ -65,6 +66,35 @@ export class MovementRepository {
       ORDER BY m.fecha_salida DESC
     `;
     return db.query<Movement>(sql);
+  }
+
+  /** Sin usuario autenticado no hay movimiento: nunca se atribuye a otra persona. */
+  private requireUserId(usuarioId?: number): number {
+    if (!usuarioId) {
+      throw UnauthorizedError('Debe iniciar sesión para registrar movimientos de equipos.');
+    }
+    return usuarioId;
+  }
+
+  /** Movimientos (abiertos y cerrados) cuya salida o retorno cae en el rango [desde, hasta]. */
+  findInRange(desde?: string, hasta?: string, usuarioId?: number, limit = 500): Movement[] {
+    const conditions: string[] = [];
+    const params: any[] = [];
+    if (desde) {
+      conditions.push('(m.fecha_salida >= ? OR m.fecha_retorno_real >= ?)');
+      params.push(desde, desde);
+    }
+    if (hasta) {
+      conditions.push('(m.fecha_salida <= ? OR m.fecha_retorno_real <= ?)');
+      params.push(hasta, hasta);
+    }
+    if (usuarioId) {
+      conditions.push('(m.usuario_envia_id = ? OR m.usuario_recibe_id = ?)');
+      params.push(usuarioId, usuarioId);
+    }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    params.push(limit);
+    return db.query<Movement>(`${this.baseSelect} ${where} ORDER BY m.fecha_salida DESC LIMIT ?`, params);
   }
 
   findHistory(id_equipo?: number, limit = 50): Movement[] {
@@ -146,8 +176,11 @@ export class MovementRepository {
       }
 
       const origenId = eq.ubicacion_actual_id;
-      const usuarioEnviaId = dto.usuario_id || 2; // Por defecto: Supervisor de Guardia
+      // MNT-03: el movimiento queda siempre a nombre del usuario autenticado.
+      const usuarioEnviaId = this.requireUserId(dto.usuario_id);
       const horasEstimadas = dto.horas_retorno_estimado || 24;
+      const ahora = nowDbTimestamp();
+      const retornoEstimado = addHoursDbTimestamp(horasEstimadas);
 
       // 2. Insertar movimiento
       const insertSql = `
@@ -165,8 +198,8 @@ export class MovementRepository {
           ?,
           ?,
           ?,
-          datetime('now'),
-          datetime('now', '+' || ? || ' hours'),
+          ?,
+          ?,
           0,
           ?,
           'EN_CURSO',
@@ -178,7 +211,8 @@ export class MovementRepository {
         dto.id_equipo,
         origenId,
         dto.ubicacion_destino_id,
-        horasEstimadas,
+        ahora,
+        retornoEstimado,
         usuarioEnviaId,
         dto.observaciones || 'Préstamo operativo rápido'
       ]);
@@ -188,9 +222,9 @@ export class MovementRepository {
         UPDATE equipos_biomedicos
         SET estado_operativo = 'EN_USO',
             ubicacion_actual_id = ?,
-            actualizado_el = datetime('now')
+            actualizado_el = ?
         WHERE id_equipo = ?
-      `, [dto.ubicacion_destino_id, dto.id_equipo]);
+      `, [dto.ubicacion_destino_id, ahora, dto.id_equipo]);
 
       // 4. Retornar el movimiento creado
       const movimientoCreado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [res.lastInsertRowid]);
@@ -238,14 +272,16 @@ export class MovementRepository {
 
       // 3. Buscar movimiento activo
       const activo = this.findActiveByEquipmentId(dto.id_equipo);
-      const usuarioRecibeId = dto.usuario_id || 1; // Por defecto: Alejandra o Supervisor receptor
+      // MNT-03: el reingreso queda siempre a nombre del usuario autenticado.
+      const usuarioRecibeId = this.requireUserId(dto.usuario_id);
+      const ahora = nowDbTimestamp();
 
       let movId: number | bigint;
       if (activo) {
         // Cerrar movimiento existente
         db.execute(`
           UPDATE movimientos_equipos
-          SET fecha_retorno_real = datetime('now'),
+          SET fecha_retorno_real = ?,
               desinfeccion_realizada = 1,
               usuario_recibe_id = ?,
               estado_movimiento = 'DEVUELTO',
@@ -256,6 +292,7 @@ export class MovementRepository {
               END
           WHERE id_movimiento = ?
         `, [
+          ahora,
           usuarioRecibeId,
           destinoUbicacionId,
           dto.observaciones || null,
@@ -284,10 +321,10 @@ export class MovementRepository {
             ?,
             ?,
             ?,
-            datetime('now', '-1 hour'),
-            datetime('now'),
+            ?,
+            ?,
             1,
-            2,
+            NULL,
             ?,
             'DEVUELTO',
             ?
@@ -297,6 +334,8 @@ export class MovementRepository {
           eq.ubicacion_actual_id,
           destinoUbicacionId,
           destinoUbicacionId,
+          ahora,
+          ahora,
           usuarioRecibeId,
           `Reingreso directo con desinfección ${lt8Label}. ${dto.observaciones || ''}`
         ]);
@@ -308,9 +347,9 @@ export class MovementRepository {
         UPDATE equipos_biomedicos
         SET estado_operativo = ?,
             ubicacion_actual_id = ?,
-            actualizado_el = datetime('now')
+            actualizado_el = ?
         WHERE id_equipo = ?
-      `, [nuevoEstado, destinoUbicacionId, dto.id_equipo]);
+      `, [nuevoEstado, destinoUbicacionId, ahora, dto.id_equipo]);
 
       // 4. Retornar movimiento cerrado
       const movimientoActualizado = db.queryOne<Movement>(`${this.baseSelect} WHERE m.id_movimiento = ?`, [movId]);

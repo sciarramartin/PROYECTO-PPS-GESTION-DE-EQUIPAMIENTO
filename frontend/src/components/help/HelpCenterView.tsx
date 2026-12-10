@@ -102,7 +102,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Uso diario',
         question: '¿Cómo entrego o asigno un equipo a una habitación o paciente?',
         answer:
-          'Tocá el botón azul "+ Asignar equipo a sala" arriba de la pantalla. Elegí el equipo disponible (ej. Bomba #09 o Respirador R-01), seleccioná la sala o cama destino, completá quién lo entrega/recibe y confirmá. El stock se descuenta solo al instante.',
+          'Tocá el botón azul "+ Asignar equipo a sala" arriba de la pantalla. Elegí el equipo disponible (ej. Bomba #09 o Respirador R-01), seleccioná la sala o cama destino y confirmá. Para registrar el movimiento tenés que tener la sesión iniciada con tu usuario: queda a tu nombre con el turno (diurno, nocturno o fin de semana). El stock se descuenta solo al instante.',
         actionLabel: 'Probar ahora: Asignar equipo',
         onAction: onOpenLoan
       },

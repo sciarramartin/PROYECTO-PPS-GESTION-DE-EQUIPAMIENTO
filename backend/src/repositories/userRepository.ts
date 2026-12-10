@@ -1,5 +1,5 @@
 import { db } from '../config/database';
-import { AuthUser, UserRole } from '../models/types';
+import { AuthUser, TurnoAsignado, UserRole } from '../models/types';
 import { ConflictError, NotFoundError } from '../errors/AppError';
 
 export interface UserRow {
@@ -10,12 +10,13 @@ export interface UserRow {
   email: string | null;
   activo: 'S' | 'N';
   rol: UserRole;
+  turno_asignado?: TurnoAsignado | null;
 }
 
 export class UserRepository {
   findAll(): AuthUser[] {
     const rows = db.query<UserRow>(
-      `SELECT id_usuarios, login_name, nombre, email, activo, rol
+      `SELECT id_usuarios, login_name, nombre, email, activo, rol, turno_asignado
        FROM usuarios
        ORDER BY activo = 'S' DESC, id_usuarios ASC`
     );
@@ -26,12 +27,13 @@ export class UserRepository {
       email: row.email,
       rol: row.rol,
       activo: row.activo,
+      turno_asignado: row.turno_asignado ?? null,
     }));
   }
 
   findByLogin(loginName: string): UserRow | null {
     return db.queryOne<UserRow>(
-      `SELECT id_usuarios, login_name, clave, nombre, email, activo, rol
+      `SELECT id_usuarios, login_name, clave, nombre, email, activo, rol, turno_asignado
        FROM usuarios
        WHERE LOWER(login_name) = LOWER(?)`,
       [loginName.trim()]
@@ -40,7 +42,7 @@ export class UserRepository {
 
   findById(id: number): AuthUser | null {
     const row = db.queryOne<UserRow>(
-      `SELECT id_usuarios, login_name, nombre, email, activo, rol
+      `SELECT id_usuarios, login_name, nombre, email, activo, rol, turno_asignado
        FROM usuarios
        WHERE id_usuarios = ?`,
       [id]
@@ -53,6 +55,7 @@ export class UserRepository {
       email: row.email,
       rol: row.rol,
       activo: row.activo,
+      turno_asignado: row.turno_asignado ?? null,
     };
   }
 
@@ -69,6 +72,7 @@ export class UserRepository {
     nombre: string;
     email?: string | null;
     rol: UserRole;
+    turno_asignado?: TurnoAsignado | null;
   }): AuthUser {
     const cleanLogin = data.login_name.trim().toLowerCase();
     const existing = this.findByLogin(cleanLogin);
@@ -77,9 +81,9 @@ export class UserRepository {
     }
 
     const res = db.execute(
-      `INSERT INTO usuarios (login_name, clave, nombre, email, activo, rol)
-       VALUES (?, ?, ?, ?, 'S', ?)`,
-      [cleanLogin, data.passwordHash, data.nombre.trim(), data.email?.trim() || null, data.rol]
+      `INSERT INTO usuarios (login_name, clave, nombre, email, activo, rol, turno_asignado)
+       VALUES (?, ?, ?, ?, 'S', ?, ?)`,
+      [cleanLogin, data.passwordHash, data.nombre.trim(), data.email?.trim() || null, data.rol, data.turno_asignado ?? null]
     );
 
     return this.findById(Number(res.lastInsertRowid))!;
@@ -91,6 +95,7 @@ export class UserRepository {
       nombre?: string;
       email?: string | null;
       rol?: UserRole;
+      turno_asignado?: TurnoAsignado | null;
       passwordHash?: string;
     }
   ): AuthUser {
@@ -103,12 +108,14 @@ export class UserRepository {
       `UPDATE usuarios
        SET nombre = ?,
            email = ?,
-           rol = ?
+           rol = ?,
+           turno_asignado = ?
        WHERE id_usuarios = ?`,
       [
         data.nombre !== undefined ? data.nombre.trim() : current.nombre,
         data.email !== undefined ? (data.email ? data.email.trim() : null) : current.email,
         data.rol ?? current.rol,
+        data.turno_asignado !== undefined ? data.turno_asignado : current.turno_asignado ?? null,
         id,
       ]
     );

@@ -23,6 +23,8 @@ import {
   CreateUserDTO,
   UpdateUserDTO,
   AuditEntry,
+  Turno,
+  ShiftReport,
 } from '../types';
 
 export type PublicConfig = Record<string, string | number> & { LT8_MINUTOS: number };
@@ -50,6 +52,9 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+/** Error de la API con el código HTTP (401 = sin sesión o vencida, 403 = rol sin permiso). */
+export type ApiError = Error & { status?: number; code?: string };
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -67,7 +72,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 
   if (!res.ok || (json && json.success === false)) {
     const errMsg = json?.message || json?.detail || `Error HTTP ${res.status}`;
-    throw new Error(errMsg);
+    const error = new Error(errMsg) as ApiError;
+    error.status = res.status;
+    error.code = json?.code;
+    throw error;
   }
 
   return json as T;
@@ -343,6 +351,16 @@ export const api = {
   async getMovementHistory(id_equipo?: number): Promise<Movement[]> {
     const url = id_equipo ? `/movimientos/historial?id_equipo=${id_equipo}` : '/movimientos/historial';
     const json = await apiRequest<{ data: Movement[] }>(url);
+    return json.data;
+  },
+
+  async getShiftReport(filters: { turno?: Turno; desde?: string; hasta?: string; usuario_id?: number }): Promise<ShiftReport> {
+    const params = new URLSearchParams();
+    if (filters.turno) params.append('turno', filters.turno);
+    if (filters.desde) params.append('desde', filters.desde);
+    if (filters.hasta) params.append('hasta', filters.hasta);
+    if (filters.usuario_id) params.append('usuario_id', String(filters.usuario_id));
+    const json = await apiRequest<{ data: ShiftReport }>(`/movimientos?${params.toString()}`);
     return json.data;
   },
 

@@ -244,6 +244,21 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `nombre` | `VARCHAR(100)` | No | Nombre y apellido del profesional. |
 | `rol` | `VARCHAR(30)` | No | `CHECK IN ('ADMIN', 'SUPERVISOR_AREA', 'SUPERVISOR_GENERAL', 'TECNICO')`<br>• `ADMIN`: Alejandra (Control total, auditoría y reportes).<br>• `SUPERVISOR_AREA`: Turno L-V en servicios cerrados.<br>• `SUPERVISOR_GENERAL`: Cobertura 24/7 con móvil corporativo.<br>• `TECNICO`: Personal de mantenimiento y bioingeniería. |
 | `activo` | `CHAR(1)` / `BIT` | No | Estado de habilitación del usuario. |
+| `turno_asignado` | `VARCHAR(15)` | Sí | `CHECK IN ('DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA', 'ROTATIVO')`. Turno habitual del operador, para organizar a los supervisores en el Backoffice (MNT-03). Script SQL Server: `database/05_roles_turnos.sql`. |
+
+* **Identidad obligatoria (MNT-03):** préstamos y retornos exigen sesión (`401` sin sesión, `403` si el rol no está habilitado). El usuario del movimiento sale siempre del token; se ignora cualquier `usuario_id` enviado en el cuerpo y no existen usuarios por defecto.
+* **Turno del movimiento:** no se persiste. El servidor lo calcula a partir de `fecha_salida` y `fecha_retorno_real` en hora de Córdoba: `DIURNO` (lunes a viernes 07:00–18:59), `NOCTURNO` (resto de lunes a viernes) y `FIN_DE_SEMANA` (sábado y domingo). Límites horarios pendientes de validar con la usuaria.
+* **Matriz de permisos:** definida en `backend/src/config/permissions.ts`.
+
+| Acción | ADMIN | SUPERVISOR_GENERAL | SUPERVISOR_AREA | TECNICO |
+| :--- | :---: | :---: | :---: | :---: |
+| Préstamos y retornos | ✓ | ✓ (24 h) | ✓ (L-V) | |
+| Reportar falla | ✓ | ✓ | ✓ | |
+| Derivar a taller | ✓ | ✓ | | |
+| Recibir del taller y cerrar orden | ✓ | ✓ | | ✓ |
+| Consultar órdenes | ✓ | ✓ | ✓ | ✓ |
+| Reporte de movimientos por turno | ✓ | ✓ | | |
+| Backoffice | ✓ | | | |
 
 ### 3.6. Tabla `configuracion_sistema` (Parámetros editables)
 * **Propósito:** Centraliza los parámetros operativos (umbrales y tiempos) para que la aplicación no tenga valores fijos en el código. Se crea de forma idempotente al iniciar el backend (SQLite) y con `database/04_configuracion_sistema.sql` (SQL Server).

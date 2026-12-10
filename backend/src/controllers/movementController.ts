@@ -9,7 +9,7 @@ export class MovementController {
 
   createLoan = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { id_equipo, ubicacion_destino_id, usuario_id, observaciones, horas_retorno_estimado } = req.body;
+      const { id_equipo, ubicacion_destino_id, observaciones, horas_retorno_estimado } = req.body;
 
       if (!id_equipo || !ubicacion_destino_id) {
         throw BadRequestError('Debe especificar el equipo y la ubicación de destino.');
@@ -18,7 +18,8 @@ export class MovementController {
       const movement = this.service.registerLoan({
         id_equipo: Number(id_equipo),
         ubicacion_destino_id: Number(ubicacion_destino_id),
-        usuario_id: req.user?.id_usuarios || (usuario_id ? Number(usuario_id) : undefined),
+        // MNT-03: el usuario sale siempre de la sesión; se ignora cualquier usuario_id del cuerpo.
+        usuario_id: req.user?.id_usuarios,
         observaciones: observaciones ? String(observaciones) : undefined,
         horas_retorno_estimado: horas_retorno_estimado ? Number(horas_retorno_estimado) : undefined,
       });
@@ -36,7 +37,7 @@ export class MovementController {
 
   createReturn = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { id_equipo, desinfeccion_realizada, usuario_id, observaciones, ubicacion_destino_id } = req.body;
+      const { id_equipo, desinfeccion_realizada, observaciones, ubicacion_destino_id } = req.body;
 
       if (!id_equipo) {
         throw BadRequestError('Debe especificar el ID de equipo a reingresar.');
@@ -57,7 +58,8 @@ export class MovementController {
         id_equipo: Number(id_equipo),
         desinfeccion_realizada: true,
         ubicacion_destino_id: ubicacion_destino_id ? Number(ubicacion_destino_id) : undefined,
-        usuario_id: req.user?.id_usuarios || (usuario_id ? Number(usuario_id) : undefined),
+        // MNT-03: el usuario sale siempre de la sesión; se ignora cualquier usuario_id del cuerpo.
+        usuario_id: req.user?.id_usuarios,
         observaciones: observaciones ? String(observaciones) : undefined,
       });
 
@@ -67,6 +69,21 @@ export class MovementController {
         correlationId: req.correlationId,
         data: movement,
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getShiftReport = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const { turno, desde, hasta, usuario_id } = req.query;
+      const report = this.service.getShiftReport({
+        turno: turno ? (String(turno).toUpperCase() as any) : undefined,
+        desde: desde ? String(desde) : undefined,
+        hasta: hasta ? String(hasta) : undefined,
+        usuario_id: usuario_id ? Number(usuario_id) : undefined,
+      });
+      res.json({ success: true, count: report.eventos.length, data: report });
     } catch (error) {
       next(error);
     }
