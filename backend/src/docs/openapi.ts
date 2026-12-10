@@ -202,6 +202,28 @@ export const openApiSpec = {
         responses: { '200': { description: 'Eventos y totales por usuario' }, '401': { description: 'Sin sesión' }, '403': { description: 'Rol sin permiso' } },
       },
     },
+    '/api/mantenimientos': {
+        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado, tipo_taller, id_equipo, antiguedad_min; más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller y turno_reporte' } } },
+    },
+    '/api/mantenimientos/falla': {
+        post: { tags: ['Mantenimiento'], summary: 'Reportar falla: crea la orden REPORTADA, bloquea el equipo y cierra el traslado activo', responses: { '201': { description: 'Orden creada' }, '404': { description: 'Equipo inexistente' }, '409': { description: 'Orden activa o equipo de baja' } } },
+    },
+    '/api/mantenimientos/{id}': {
+        get: { tags: ['Mantenimiento'], summary: 'Detalle de una orden', responses: { '200': { description: 'Orden' }, '404': { description: 'No existe' } } },
+        patch: { tags: ['Mantenimiento'], summary: 'Datos complementarios (motivo de demora, remito, proveedor, reclamo, EN_REPARACION)', responses: { '200': { description: 'Orden actualizada' }, '409': { description: 'Orden cerrada o transición inválida' } } },
+    },
+    '/api/mantenimientos/{id}/derivar': {
+        post: { tags: ['Mantenimiento'], summary: 'Entrega al taller (REPORTADA -> ABIERTA) con folio del libro de actas', responses: { '200': { description: 'Orden ABIERTA' }, '409': { description: 'Transición inválida' } } },
+    },
+    '/api/mantenimientos/{id}/recibir': {
+        post: { tags: ['Mantenimiento'], summary: 'Reingreso con verificación de número de serie y resultado (-> CERRADA)', responses: { '200': { description: 'Orden CERRADA' }, '409': { description: 'Serie distinta (SERIAL_MISMATCH) o transición inválida' } } },
+    },
+    '/api/mantenimientos/{id}/anular': {
+        post: { tags: ['Mantenimiento'], summary: 'Anular por error de carga (desde REPORTADA o ABIERTA)', responses: { '200': { description: 'Orden ANULADA' }, '409': { description: 'Transición inválida' } } },
+    },
+    '/api/equipos/{id}/mantenimientos': {
+        get: { tags: ['Mantenimiento'], summary: 'Órdenes de mantenimiento de un equipo', responses: { '200': { description: 'Historial de órdenes' } } },
+    },
     '/api/configuracion/publica': {
       get: {
         tags: ['Configuración'],

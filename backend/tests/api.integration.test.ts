@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 
 const sourceDb = path.resolve(__dirname, '../../database/clinica_biomedico.sqlite');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpvs-test-'));
@@ -371,6 +371,165 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .put('/api/configuracion/TALLER_LIMITE_DIAS')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ valor: 15 });
+  });
+
+  it('MNT-02: falla -> derivar -> en reparación -> recibir, con estados del equipo, permisos y auditoría', async () => {
+    const tecnico = await request(app).post('/api/auth/login').send({ login_name: 'pbassi', password: '1234' });
+    const tecToken = tecnico.body.data.token;
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+    // Equipo en una cama: reportar la falla cierra el traslado activo
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const eq = disp.body.data[0];
+    const loan = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
+    expect(loan.status).toBe(201);
+
+    const sinSesion = await request(app).post('/api/mantenimientos/falla').send({ id_equipo: eq.id_equipo, falla_declarada: 'x' });
+    expect(sinSesion.status).toBe(401);
+    const tecFalla = await request(app).post('/api/mantenimientos/falla').set(auth(tecToken))
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'x' });
+    expect(tecFalla.status).toBe(403);
+
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA', falla_declarada: 'Alarma de oclusión permanente', criticidad: 'CRITICA' });
+    expect(falla.status).toBe(201);
+    const orden = falla.body.data;
+    expect(orden.estado_orden).toBe('REPORTADA');
+    expect(orden.usuario_reporta_id).toBe(2);
+    expect(orden.tipo_taller).toBeNull();
+    expect(orden.ubicacion_origen_id).toBe(8);
+    expect(orden.turno_reporte).toBeTruthy();
+
+    const eqDespues = await request(app).get(`/api/equipos/${eq.id_equipo}`);
+    expect(eqDespues.body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
+    const activos = await request(app).get('/api/movimientos/activos');
+    expect(activos.body.data.some((m: any) => m.id_equipo === eq.id_equipo)).toBe(false);
+    const hist = await request(app).get(`/api/movimientos/historial?id_equipo=${eq.id_equipo}`);
+    const cerrado = hist.body.data.find((m: any) => m.id_movimiento === loan.body.data.id_movimiento);
+    expect(cerrado.estado_movimiento).toBe('DEVUELTO');
+    expect(cerrado.observaciones).toContain('Cierre por falla');
+    expect(cerrado.desinfeccion_realizada).toBeFalsy();
+
+    // Segunda orden para el mismo equipo -> 409
+    const dup = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Otra' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.code).toBe('ACTIVE_ORDER_EXISTS');
+    // El equipo bloqueado no se puede prestar
+    const prestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
+    expect(prestamo.status).toBe(409);
+
+    // Transición inválida: recibir una orden REPORTADA
+    const recibirAntes = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/recibir`).set(auth(tecToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
+    expect(recibirAntes.status).toBe(409);
+    expect(recibirAntes.body.code).toBe('INVALID_TRANSITION');
+
+    // Derivar: validaciones y permisos
+    const sinActa = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'INTERNO', libro_servicio_id: 1 });
+    expect(sinActa.status).toBe(400);
+    const tecDeriva = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(tecToken))
+      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 1', libro_servicio_id: 1 });
+    expect(tecDeriva.status).toBe(403);
+    const externoSinProveedor = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'EXTERNO', numero_acta_papel: 'Folio 1', libro_servicio_id: 1 });
+    expect(externoSinProveedor.status).toBe(400);
+
+    const derivada = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: 'R-0001', numero_acta_papel: 'Folio 12', libro_servicio_id: 1 });
+    expect(derivada.status).toBe(200);
+    expect(derivada.body.data.estado_orden).toBe('ABIERTA');
+    expect(derivada.body.data.usuario_entrego_id).toBe(2);
+    expect(derivada.body.data.fecha_envio).toBeTruthy();
+
+    // Datos complementarios y paso a EN_REPARACION (técnico)
+    const enRep = await request(app).patch(`/api/mantenimientos/${orden.id_mantenimiento}`).set(auth(tecToken))
+      .send({ estado_orden: 'EN_REPARACION', motivo_demora: 'Espera de repuesto', reclamo: true });
+    expect(enRep.status).toBe(200);
+    expect(enRep.body.data.estado_orden).toBe('EN_REPARACION');
+    expect(enRep.body.data.fecha_reclamo).toBeTruthy();
+    const anularTarde = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/anular`).set(auth(guardiaToken))
+      .send({ motivo: 'error' });
+    expect(anularTarde.status).toBe(409);
+
+    // Filtros del listado
+    const lista = await request(app).get('/api/mantenimientos?estado=EN_REPARACION&tipo_taller=EXTERNO').set(auth(tecToken));
+    expect(lista.status).toBe(200);
+    expect(lista.body.data.every((o: any) => o.estado_orden === 'EN_REPARACION' && o.tipo_taller === 'EXTERNO')).toBe(true);
+    expect(lista.body.data.some((o: any) => o.id_mantenimiento === orden.id_mantenimiento)).toBe(true);
+    const viejas = await request(app).get('/api/mantenimientos?estado=EN_REPARACION&antiguedad_min=3').set(auth(tecToken));
+    expect(viejas.body.data.some((o: any) => o.id_mantenimiento === orden.id_mantenimiento)).toBe(false);
+    expect(viejas.body.data.length).toBeGreaterThanOrEqual(4); // las 4 órdenes semilla tienen 5 días
+
+    // Recibir: serie distinta -> 409; serie correcta -> CERRADA y equipo DISPONIBLE
+    const serieMal = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/recibir`).set(auth(tecToken))
+      .send({ numero_serie_verificado: 'OTRA-SERIE', resultado: 'REPARADO' });
+    expect(serieMal.status).toBe(409);
+    expect(serieMal.body.code).toBe('SERIAL_MISMATCH');
+    const recibida = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/recibir`).set(auth(tecToken))
+      .send({ numero_serie_verificado: ` ${eq.numero_serie.toLowerCase()} `, resultado: 'REPARADO' });
+    expect(recibida.status).toBe(200);
+    expect(recibida.body.data.estado_orden).toBe('CERRADA');
+    expect(recibida.body.data.usuario_recibio_id).toBe(3);
+    const eqFinal = await request(app).get(`/api/equipos/${eq.id_equipo}`);
+    expect(eqFinal.body.data.estado_operativo).toBe('DISPONIBLE');
+
+    const porEquipo = await request(app).get(`/api/equipos/${eq.id_equipo}/mantenimientos`).set(auth(adminToken));
+    expect(porEquipo.body.data[0].id_mantenimiento).toBe(orden.id_mantenimiento);
+
+    const audit = await request(app).get('/api/auditoria?entidad=mantenimientos_equipos').set(auth(adminToken));
+    const pasos = audit.body.data.filter((a: any) => a.entidad_id === orden.id_mantenimiento);
+    expect(pasos.length).toBeGreaterThanOrEqual(4); // alta, derivar, en reparación, recibir
+  });
+
+  it('MNT-02: anulación, equipo de baja, inexistente y rollback ante error', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const [eqA, eqB] = disp.body.data;
+
+    const noExiste = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: 999999, falla_declarada: 'x' });
+    expect(noExiste.status).toBe(404);
+
+    // Anulación por error de carga: el equipo vuelve a DISPONIBLE
+    const f = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eqA.id_equipo, falla_declarada: 'Cargado por error' });
+    const sinMotivo = await request(app).post(`/api/mantenimientos/${f.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken)).send({});
+    expect(sinMotivo.status).toBe(400);
+    const anulada = await request(app).post(`/api/mantenimientos/${f.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken))
+      .send({ motivo: 'Equipo equivocado' });
+    expect(anulada.status).toBe(200);
+    expect(anulada.body.data.estado_orden).toBe('ANULADA');
+    expect((await request(app).get(`/api/equipos/${eqA.id_equipo}`)).body.data.estado_operativo).toBe('DISPONIBLE');
+
+    // Rollback: si falla la auditoría a mitad de la derivación no queda nada a medias
+    const f2 = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eqA.id_equipo, falla_declarada: 'Pantalla rota' });
+    expect(f2.status).toBe(201);
+    const { AuditRepository } = await import('../src/repositories/auditRepository');
+    const spy = vi.spyOn(AuditRepository.prototype, 'log').mockImplementationOnce(() => {
+      throw new Error('Falla simulada');
+    });
+    const fallida = await request(app).post(`/api/mantenimientos/${f2.body.data.id_mantenimiento}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 3', libro_servicio_id: 1 });
+    spy.mockRestore();
+    expect(fallida.status).toBe(500);
+    const tras = await request(app).get(`/api/mantenimientos/${f2.body.data.id_mantenimiento}`).set(auth(guardiaToken));
+    expect(tras.body.data.estado_orden).toBe('REPORTADA');
+    expect(tras.body.data.fecha_envio).toBeNull();
+    expect(tras.body.data.usuario_entrego_id).toBeNull();
+    await request(app).post(`/api/mantenimientos/${f2.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
+
+    // Equipo de baja: no admite reporte de falla
+    const baja = await request(app).patch(`/api/equipos/${eqB.id_equipo}/baja`).set(auth(adminToken)).send({ motivo: 'Prueba de baja' });
+    expect(baja.status).toBe(200);
+    const fallaBaja = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eqB.id_equipo, falla_declarada: 'x' });
+    expect(fallaBaja.status).toBe(409);
+    await request(app).patch(`/api/equipos/${eqB.id_equipo}/reactivar`).set(auth(adminToken)).send({});
   });
 
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {

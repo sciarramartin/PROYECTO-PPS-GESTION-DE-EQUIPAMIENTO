@@ -10,6 +10,12 @@ export interface IDatabase {
   transaction<T>(fn: () => T): T;
   execRaw(sql: string): void;
   close(): void;
+  /**
+   * Cláusula de paginación portable (MNT-26): `LIMIT ? OFFSET ?` en SQLite y
+   * `OFFSET ? ROWS FETCH NEXT ? ROWS ONLY` en SQL Server. Devuelve el texto y
+   * los parámetros en el orden correcto para el motor.
+   */
+  paginate(limit: number, offset?: number): { sql: string; params: number[] };
 }
 
 export function ensureAuditSchema(database: DatabaseSync): void {
@@ -353,6 +359,10 @@ export class SqliteDatabase implements IDatabase {
 
   execRaw(sql: string): void {
     this.db.exec(sql);
+  }
+
+  paginate(limit: number, offset = 0): { sql: string; params: number[] } {
+    return { sql: 'LIMIT ? OFFSET ?', params: [Math.max(0, Math.floor(limit)), Math.max(0, Math.floor(offset))] };
   }
 
   close(): void {

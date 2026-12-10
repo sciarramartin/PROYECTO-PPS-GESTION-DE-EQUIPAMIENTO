@@ -1,0 +1,439 @@
+import { db } from '../config/database';
+import { MaintenanceRepository, MaintenanceOrderView, MaintenanceWritable } from '../repositories/maintenanceRepository';
+import { AuditRepository } from '../repositories/auditRepository';
+import {
+  ACTIVE_MAINTENANCE_STATUSES,
+  AuthUser,
+  CreateFailureReportDTO,
+  DeriveToWorkshopDTO,
+  MaintenanceCriticality,
+  MaintenanceResult,
+  MaintenanceStatus,
+  WorkshopType,
+} from '../models/types';
+import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
+import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
+import { ConfigService } from './configService';
+
+const STATUSES: MaintenanceStatus[] = ['REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA'];
+const CRITICIDADES: MaintenanceCriticality[] = ['CRITICA', 'NORMAL'];
+const TALLERES: WorkshopType[] = ['INTERNO', 'EXTERNO'];
+const RESULTADOS: MaintenanceResult[] = ['REPARADO', 'IRREPARABLE'];
+
+/**
+ * Máquina de estados (MNT-02):
+ *   REPORTADA -> ABIERTA -> EN_REPARACION -> CERRADA
+ *   ABIERTA -> CERRADA (reingreso directo sin pasar por EN_REPARACION)
+ *   REPORTADA | ABIERTA -> ANULADA (error de carga)
+ */
+const TRANSITIONS: Record<MaintenanceStatus, MaintenanceStatus[]> = {
+  REPORTADA: ['ABIERTA', 'ANULADA'],
+  ABIERTA: ['EN_REPARACION', 'CERRADA', 'ANULADA'],
+  EN_REPARACION: ['CERRADA'],
+  CERRADA: [],
+  ANULADA: [],
+};
+
+export interface MaintenanceOrderDTO extends MaintenanceOrderView {
+  /** Días desde la entrega al taller (o desde el reporte si aún no se entregó). */
+  dias_en_taller: number;
+  turno_reporte: Turno | null;
+}
+
+export interface MaintenanceListFilters {
+  estado?: string;
+  tipo_taller?: string;
+  id_equipo?: number;
+  antiguedad_min?: number;
+  limit?: number;
+  offset?: number;
+}
+
+interface EquipmentRow {
+  id_equipo: number;
+  numero_serie: string;
+  estado_operativo: string;
+  deposito_propietario_id: number;
+  ubicacion_actual_id: number;
+}
+
+function cleanText(value: unknown, max = 255): string | null {
+  if (value === undefined || value === null) return null;
+  const t = String(value).trim();
+  if (!t) return null;
+  return t.slice(0, max);
+}
+
+function normalizeSerial(value: string): string {
+  return value.replace(/\s+/g, '').toUpperCase();
+}
+
+export class MaintenanceService {
+  private repo = new MaintenanceRepository();
+  private audit = new AuditRepository();
+  private config = new ConfigService();
+
+  // ---------------------------------------------------------------- lectura
+  private toDTO(o: MaintenanceOrderView, now = new Date()): MaintenanceOrderDTO {
+    const desde = o.fecha_envio || o.fecha_reporte;
+    const hasta = o.fecha_devolucion || o.fecha_cierre;
+    const fin = hasta ? parseDbTimestamp(hasta) : now;
+    const ini = desde ? parseDbTimestamp(desde) : now;
+    const dias = Math.max(0, Math.floor((fin.getTime() - ini.getTime()) / 86400000));
+    return {
+      ...o,
+      dias_en_taller: dias,
+      turno_reporte: calcularTurno(o.fecha_reporte, undefined, this.config.getDayShiftMinutes()),
+    };
+  }
+
+  getById(id: number): MaintenanceOrderDTO {
+    const o = this.repo.findById(id);
+    if (!o) throw NotFoundError(`Orden de mantenimiento ${id} no encontrada.`);
+    return this.toDTO(o);
+  }
+
+  list(filters: MaintenanceListFilters): MaintenanceOrderDTO[] {
+    const estados = filters.estado
+      ? filters.estado.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
+      : undefined;
+    if (estados?.some((e) => !STATUSES.includes(e as MaintenanceStatus))) {
+      throw BadRequestError(`Estado inválido. Permitidos: ${STATUSES.join(', ')}`);
+    }
+    const tipo = filters.tipo_taller ? filters.tipo_taller.toUpperCase() : undefined;
+    if (tipo && !TALLERES.includes(tipo as WorkshopType)) {
+      throw BadRequestError(`Tipo de taller inválido. Permitidos: ${TALLERES.join(', ')}`);
+    }
+    const rows = this.repo
+      .findMany({
+        estados: estados as MaintenanceStatus[] | undefined,
+        tipo_taller: tipo as WorkshopType | undefined,
+        id_equipo: filters.id_equipo,
+        limit: filters.limit,
+        offset: filters.offset,
+      })
+      .map((o) => this.toDTO(o));
+    const min = filters.antiguedad_min;
+    const filtered = min !== undefined && Number.isFinite(min) ? rows.filter((o) => o.dias_en_taller >= min) : rows;
+    // Más antiguas primero (la antigüedad se calcula en el servicio, no en SQL)
+    return filtered.sort((a, b) => b.dias_en_taller - a.dias_en_taller || a.id_mantenimiento - b.id_mantenimiento);
+  }
+
+  listByEquipment(idEquipo: number): MaintenanceOrderDTO[] {
+    this.getEquipment(idEquipo);
+    return this.repo
+      .findMany({ id_equipo: idEquipo })
+      .map((o) => this.toDTO(o))
+      .sort((a, b) => b.id_mantenimiento - a.id_mantenimiento);
+  }
+
+  // ---------------------------------------------------------------- helpers
+  private requireActor(actor?: AuthUser): AuthUser {
+    if (!actor) throw UnauthorizedError('Debe iniciar sesión para operar órdenes de mantenimiento.');
+    return actor;
+  }
+
+  private getEquipment(idEquipo: number): EquipmentRow {
+    const eq = db.queryOne<EquipmentRow>(
+      `SELECT id_equipo, numero_serie, estado_operativo, deposito_propietario_id, ubicacion_actual_id
+       FROM equipos_biomedicos WHERE id_equipo = ?`,
+      [idEquipo]
+    );
+    if (!eq) throw NotFoundError(`Equipo con ID ${idEquipo} no encontrado.`);
+    return eq;
+  }
+
+  private getOrder(id: number): MaintenanceOrderView {
+    const o = this.repo.findById(id);
+    if (!o) throw NotFoundError(`Orden de mantenimiento ${id} no encontrada.`);
+    return o;
+  }
+
+  private assertTransition(o: MaintenanceOrderView, to: MaintenanceStatus): void {
+    if (!TRANSITIONS[o.estado_orden].includes(to)) {
+      throw ConflictError(
+        `La orden #${o.id_mantenimiento} está ${o.estado_orden} y no puede pasar a ${to}.`,
+        { estado_actual: o.estado_orden, estado_pedido: to, permitidos: TRANSITIONS[o.estado_orden] },
+        'INVALID_TRANSITION'
+      );
+    }
+  }
+
+  private setEquipment(idEquipo: number, estado: string, ubicacionId: number | null, ahora: string): void {
+    if (ubicacionId) {
+      db.execute(
+        'UPDATE equipos_biomedicos SET estado_operativo = ?, ubicacion_actual_id = ?, actualizado_el = ? WHERE id_equipo = ?',
+        [estado, ubicacionId, ahora, idEquipo]
+      );
+    } else {
+      db.execute('UPDATE equipos_biomedicos SET estado_operativo = ?, actualizado_el = ? WHERE id_equipo = ?', [
+        estado, ahora, idEquipo,
+      ]);
+    }
+  }
+
+  /** Ubicación del depósito del servicio propietario (mismo criterio que el reingreso). */
+  private ownerLocation(eq: EquipmentRow): number | null {
+    const row = db.queryOne<{ id_ubicacion: number }>(
+      `SELECT id_ubicacion FROM ubicaciones WHERE id_deposito_legacy = ? AND activo = 1 ORDER BY id_ubicacion`,
+      [eq.deposito_propietario_id]
+    );
+    return row?.id_ubicacion ?? null;
+  }
+
+  private workshopLocation(): number | null {
+    const row = db.queryOne<{ id_ubicacion: number }>(
+      `SELECT id_ubicacion FROM ubicaciones WHERE tipo_ubicacion = 'TALLER' AND activo = 1 ORDER BY id_ubicacion`
+    );
+    return row?.id_ubicacion ?? null;
+  }
+
+  private log(
+    accion: 'INSERT' | 'UPDATE' | 'STATUS_CHANGE',
+    id: number,
+    actor: AuthUser,
+    antes: unknown,
+    despues: unknown,
+    motivo: string,
+    correlationId?: string
+  ): void {
+    this.audit.log({
+      entidad: 'mantenimientos_equipos',
+      entidad_id: id,
+      accion,
+      usuario_id: actor.id_usuarios,
+      usuario_nombre: actor.nombre,
+      datos_anteriores: antes,
+      datos_nuevos: despues,
+      motivo,
+      correlation_id: correlationId,
+    });
+  }
+
+  // ------------------------------------------------------- 1. reporte de falla
+  reportFailure(dto: CreateFailureReportDTO, actorIn?: AuthUser, correlationId?: string): MaintenanceOrderDTO {
+    const actor = this.requireActor(actorIn);
+    const idEquipo = Number(dto.id_equipo);
+    if (!idEquipo) throw BadRequestError('Debe indicar el equipo con falla.');
+    const falla = cleanText(dto.falla_declarada);
+    if (!falla) throw BadRequestError('Describí la falla del equipo.');
+    const criticidad = dto.criticidad ? (String(dto.criticidad).toUpperCase() as MaintenanceCriticality) : 'NORMAL';
+    if (!CRITICIDADES.includes(criticidad)) {
+      throw BadRequestError(`Criticidad inválida. Permitidas: ${CRITICIDADES.join(', ')}`);
+    }
+
+    return db.transaction(() => {
+      const eq = this.getEquipment(idEquipo);
+      if (eq.estado_operativo === 'DE_BAJA') {
+        throw ConflictError('El equipo está dado de baja patrimonial: no se puede reportar una falla.', { id_equipo: idEquipo });
+      }
+      const activa = this.repo.findActiveByEquipment(idEquipo);
+      if (activa) {
+        throw ConflictError(
+          `El equipo ya tiene la orden #${activa.id_mantenimiento} en estado ${activa.estado_orden}.`,
+          { id_mantenimiento: activa.id_mantenimiento, estado_orden: activa.estado_orden },
+          'ACTIVE_ORDER_EXISTS'
+        );
+      }
+
+      const ahora = nowDbTimestamp();
+      const id = this.repo.insert({
+        id_equipo: idEquipo,
+        estado_orden: 'REPORTADA',
+        criticidad,
+        falla_codigo: cleanText(dto.falla_codigo, 30),
+        falla_declarada: falla,
+        fecha_reporte: ahora,
+        usuario_reporta_id: actor.id_usuarios,
+        ubicacion_origen_id: eq.ubicacion_actual_id,
+        observaciones: cleanText(dto.observaciones, 500),
+      });
+
+      // Si estaba en una cama, se cierra el traslado (el taller no exige tilde LT8).
+      const mov = db.queryOne<{ id_movimiento: number; observaciones: string | null }>(
+        `SELECT id_movimiento, observaciones FROM movimientos_equipos
+         WHERE id_equipo = ? AND estado_movimiento = 'EN_CURSO' ORDER BY id_movimiento DESC`,
+        [idEquipo]
+      );
+      if (mov) {
+        const nota = `Cierre por falla (orden de mantenimiento #${id})`;
+        db.execute(
+          `UPDATE movimientos_equipos
+           SET estado_movimiento = 'DEVUELTO', desinfeccion_realizada = 0, fecha_retorno_real = ?,
+               usuario_recibe_id = ?, ubicacion_retorno_id = ?, observaciones = ?
+           WHERE id_movimiento = ?`,
+          [ahora, actor.id_usuarios, eq.ubicacion_actual_id, mov.observaciones ? `${mov.observaciones} | ${nota}` : nota, mov.id_movimiento]
+        );
+      }
+
+      this.setEquipment(idEquipo, 'EN_MANTENIMIENTO', null, ahora);
+      const creada = this.getOrder(id);
+      this.log('INSERT', id, actor, { estado_operativo: eq.estado_operativo, movimiento_cerrado: mov?.id_movimiento ?? null }, creada, `Reporte de falla del equipo ${eq.numero_serie}`, correlationId);
+      return this.toDTO(creada);
+    });
+  }
+
+  // ------------------------------------------------------- 2. derivación
+  derive(id: number, dto: DeriveToWorkshopDTO, actorIn?: AuthUser, correlationId?: string): MaintenanceOrderDTO {
+    const actor = this.requireActor(actorIn);
+    const tipo = dto.tipo_taller ? (String(dto.tipo_taller).toUpperCase() as WorkshopType) : undefined;
+    if (!tipo || !TALLERES.includes(tipo)) {
+      throw BadRequestError(`Indicá el tipo de taller: ${TALLERES.join(' o ')}.`);
+    }
+    const acta = cleanText(dto.numero_acta_papel, 50);
+    if (!acta) throw BadRequestError('Indicá el folio del libro de actas en el que se registró la entrega.');
+    const libro = Number(dto.libro_servicio_id);
+    if (!libro) throw BadRequestError('Indicá el servicio cuyo libro de actas se usó.');
+    const proveedor = cleanText(dto.proveedor_externo, 100);
+    const idProveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
+    if (tipo === 'EXTERNO' && !proveedor && !idProveedor) {
+      throw BadRequestError('Para un taller externo indicá el proveedor de service.');
+    }
+
+    return db.transaction(() => {
+      const o = this.getOrder(id);
+      this.assertTransition(o, 'ABIERTA');
+      const ub = db.queryOne<{ id_ubicacion: number }>('SELECT id_ubicacion FROM ubicaciones WHERE id_ubicacion = ?', [libro]);
+      if (!ub) throw NotFoundError(`El servicio ${libro} del libro de actas no existe.`);
+
+      const ahora = nowDbTimestamp();
+      const cambios: MaintenanceWritable = {
+        estado_orden: 'ABIERTA',
+        tipo_taller: tipo,
+        id_proveedor: idProveedor,
+        proveedor_externo: proveedor ?? (tipo === 'INTERNO' ? 'Taller Bioingeniería CPVS' : null),
+        numero_remito_externo: cleanText(dto.numero_remito_externo, 50),
+        numero_acta_papel: acta,
+        libro_servicio_id: libro,
+        fecha_envio: ahora,
+        usuario_entrego_id: actor.id_usuarios,
+      };
+      this.repo.update(id, cambios);
+      this.setEquipment(o.id_equipo, 'EN_MANTENIMIENTO', this.workshopLocation(), ahora);
+      const despues = this.getOrder(id);
+      this.log('STATUS_CHANGE', id, actor, o, despues, `Derivación a taller ${tipo}`, correlationId);
+      return this.toDTO(despues);
+    });
+  }
+
+  // ------------------------------------------------------- 3. reingreso y cierre
+  receive(
+    id: number,
+    dto: { numero_serie_verificado?: string; resultado?: string; observaciones?: string | null; motivo_demora?: string | null },
+    actorIn?: AuthUser,
+    correlationId?: string
+  ): MaintenanceOrderDTO {
+    const actor = this.requireActor(actorIn);
+    const serie = cleanText(dto.numero_serie_verificado, 50);
+    if (!serie) throw BadRequestError('Ingresá el número de serie del equipo que vuelve del taller.');
+    const resultado = dto.resultado ? (String(dto.resultado).toUpperCase() as MaintenanceResult) : undefined;
+    if (!resultado || !RESULTADOS.includes(resultado)) {
+      throw BadRequestError(`Indicá el resultado: ${RESULTADOS.join(' o ')}.`);
+    }
+
+    return db.transaction(() => {
+      const o = this.getOrder(id);
+      this.assertTransition(o, 'CERRADA');
+      const eq = this.getEquipment(o.id_equipo);
+      if (normalizeSerial(serie) !== normalizeSerial(eq.numero_serie)) {
+        throw ConflictError(
+          'El número de serie no coincide con el del equipo enviado al taller. Verificá que sea el mismo equipo.',
+          { id_mantenimiento: id },
+          'SERIAL_MISMATCH'
+        );
+      }
+      const ahora = nowDbTimestamp();
+      this.repo.update(id, {
+        estado_orden: 'CERRADA',
+        resultado,
+        numero_serie_devuelto: serie,
+        fecha_devolucion: ahora,
+        fecha_cierre: ahora,
+        usuario_recibio_id: actor.id_usuarios,
+        ...(dto.motivo_demora !== undefined ? { motivo_demora: cleanText(dto.motivo_demora) } : {}),
+        ...(dto.observaciones ? { observaciones: cleanText(dto.observaciones, 500) } : {}),
+      });
+      if (resultado === 'REPARADO') {
+        this.setEquipment(o.id_equipo, 'DISPONIBLE', this.ownerLocation(eq), ahora);
+      }
+      // IRREPARABLE: el equipo queda EN_MANTENIMIENTO hasta la baja patrimonial (MNT-24).
+      const despues = this.getOrder(id);
+      this.log('STATUS_CHANGE', id, actor, o, despues, `Reingreso desde taller: ${resultado}`, correlationId);
+      return this.toDTO(despues);
+    });
+  }
+
+  // ------------------------------------------------------- anulación
+  cancel(id: number, motivo: string | undefined, actorIn?: AuthUser, correlationId?: string): MaintenanceOrderDTO {
+    const actor = this.requireActor(actorIn);
+    const texto = cleanText(motivo, 255);
+    if (!texto) throw BadRequestError('Indicá el motivo de la anulación.');
+    return db.transaction(() => {
+      const o = this.getOrder(id);
+      this.assertTransition(o, 'ANULADA');
+      const eq = this.getEquipment(o.id_equipo);
+      const ahora = nowDbTimestamp();
+      this.repo.update(id, {
+        estado_orden: 'ANULADA',
+        fecha_cierre: ahora,
+        observaciones: o.observaciones ? `${o.observaciones} | Anulada: ${texto}` : `Anulada: ${texto}`,
+      });
+      // Carga errónea: el equipo vuelve a estar disponible en su servicio.
+      this.setEquipment(o.id_equipo, 'DISPONIBLE', this.ownerLocation(eq) ?? o.ubicacion_origen_id, ahora);
+      const despues = this.getOrder(id);
+      this.log('STATUS_CHANGE', id, actor, o, despues, `Anulación: ${texto}`, correlationId);
+      return this.toDTO(despues);
+    });
+  }
+
+  // ------------------------------------------------------- datos complementarios
+  patch(
+    id: number,
+    dto: {
+      estado_orden?: string;
+      motivo_demora?: string | null;
+      numero_remito_externo?: string | null;
+      id_proveedor?: number | null;
+      proveedor_externo?: string | null;
+      reclamo?: boolean;
+      recordatorio?: boolean;
+      observaciones?: string | null;
+    },
+    actorIn?: AuthUser,
+    correlationId?: string
+  ): MaintenanceOrderDTO {
+    const actor = this.requireActor(actorIn);
+    return db.transaction(() => {
+      const o = this.getOrder(id);
+      if (o.estado_orden === 'CERRADA' || o.estado_orden === 'ANULADA') {
+        throw ConflictError(`La orden #${id} está ${o.estado_orden}: ya no se puede modificar.`, undefined, 'INVALID_TRANSITION');
+      }
+      const ahora = nowDbTimestamp();
+      const cambios: MaintenanceWritable = {};
+      if (dto.estado_orden !== undefined) {
+        const to = String(dto.estado_orden).toUpperCase() as MaintenanceStatus;
+        if (to !== 'EN_REPARACION') {
+          throw BadRequestError('Por esta vía solo se puede marcar la orden EN_REPARACION; usá derivar, recibir o anular para el resto.');
+        }
+        this.assertTransition(o, to);
+        cambios.estado_orden = to;
+      }
+      if (dto.motivo_demora !== undefined) cambios.motivo_demora = cleanText(dto.motivo_demora);
+      if (dto.numero_remito_externo !== undefined) cambios.numero_remito_externo = cleanText(dto.numero_remito_externo, 50);
+      if (dto.id_proveedor !== undefined) cambios.id_proveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
+      if (dto.proveedor_externo !== undefined) cambios.proveedor_externo = cleanText(dto.proveedor_externo, 100);
+      if (dto.observaciones !== undefined) cambios.observaciones = cleanText(dto.observaciones, 500);
+      if (dto.reclamo) cambios.fecha_reclamo = ahora;
+      if (dto.recordatorio) cambios.fecha_ultimo_recordatorio = ahora;
+      if (Object.keys(cambios).length === 0) {
+        throw BadRequestError('No se indicó ningún dato para actualizar.');
+      }
+      this.repo.update(id, cambios);
+      const despues = this.getOrder(id);
+      this.log(cambios.estado_orden ? 'STATUS_CHANGE' : 'UPDATE', id, actor, o, despues, 'Actualización de datos de la orden', correlationId);
+      return this.toDTO(despues);
+    });
+  }
+}
+
+export { ACTIVE_MAINTENANCE_STATUSES };

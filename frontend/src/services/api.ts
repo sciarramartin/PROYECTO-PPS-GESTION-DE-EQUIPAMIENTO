@@ -27,6 +27,11 @@ import {
   Turno,
   ShiftReport,
   ConfigItem,
+  MaintenanceOrder,
+  ReportFailureDTO,
+  DeriveDTO,
+  ReceiveDTO,
+  PatchMaintenanceDTO,
 } from '../types';
 
 export type PublicConfig = Record<string, string | number> & { LT8_MINUTOS: number };
@@ -364,6 +369,47 @@ export const api = {
     if (filters.usuario_id) params.append('usuario_id', String(filters.usuario_id));
     const json = await apiRequest<{ data: ShiftReport }>(`/movimientos?${params.toString()}`);
     return json.data;
+  },
+
+  // --- MNT-02 (#28): órdenes de mantenimiento ---
+  async getMaintenanceOrders(filters?: { estado?: string; tipo_taller?: string; id_equipo?: number; antiguedad_min?: number }): Promise<MaintenanceOrder[]> {
+    const params = new URLSearchParams();
+    if (filters?.estado) params.append('estado', filters.estado);
+    if (filters?.tipo_taller) params.append('tipo_taller', filters.tipo_taller);
+    if (filters?.id_equipo) params.append('id_equipo', String(filters.id_equipo));
+    if (filters?.antiguedad_min !== undefined) params.append('antiguedad_min', String(filters.antiguedad_min));
+    const json = await apiRequest<{ data: MaintenanceOrder[] }>(`/mantenimientos?${params.toString()}`);
+    return json.data;
+  },
+
+  async getMaintenanceOrder(id: number): Promise<MaintenanceOrder> {
+    const json = await apiRequest<{ data: MaintenanceOrder }>(`/mantenimientos/${id}`);
+    return json.data;
+  },
+
+  async getEquipmentMaintenance(idEquipo: number): Promise<MaintenanceOrder[]> {
+    const json = await apiRequest<{ data: MaintenanceOrder[] }>(`/equipos/${idEquipo}/mantenimientos`);
+    return json.data;
+  },
+
+  async reportFailure(dto: ReportFailureDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
+    return apiRequest('/mantenimientos/falla', { method: 'POST', body: JSON.stringify(dto) });
+  },
+
+  async deriveMaintenance(id: number, dto: DeriveDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
+    return apiRequest(`/mantenimientos/${id}/derivar`, { method: 'POST', body: JSON.stringify(dto) });
+  },
+
+  async receiveMaintenance(id: number, dto: ReceiveDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
+    return apiRequest(`/mantenimientos/${id}/recibir`, { method: 'POST', body: JSON.stringify(dto) });
+  },
+
+  async patchMaintenance(id: number, dto: PatchMaintenanceDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
+    return apiRequest(`/mantenimientos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+  },
+
+  async cancelMaintenance(id: number, motivo: string): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
+    return apiRequest(`/mantenimientos/${id}/anular`, { method: 'POST', body: JSON.stringify({ motivo }) });
   },
 
   async getConfig(): Promise<ConfigItem[]> {

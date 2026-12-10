@@ -333,3 +333,84 @@ export interface ConfigItem {
   nombre_actualizado_por: string | null;
   actualizado_el: string | null;
 }
+
+// MNT-01 / MNT-02 (#27, #28): órdenes de mantenimiento
+export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CERRADA' | 'ANULADA';
+export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
+export type WorkshopType = 'INTERNO' | 'EXTERNO';
+export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
+
+export interface MaintenanceOrder {
+  id_mantenimiento: number;
+  id_equipo: number;
+  numero_serie: string;
+  numero_sticker: string | null;
+  nombre_articulo: string;
+  estado_operativo: string;
+  estado_orden: MaintenanceStatus;
+  criticidad: MaintenanceCriticality | null;
+  falla_codigo: string | null;
+  falla_declarada: string;
+  fecha_reporte: string;
+  usuario_reporta_id: number;
+  nombre_usuario_reporta: string | null;
+  ubicacion_origen_id: number | null;
+  nombre_ubicacion_origen: string | null;
+  tipo_taller: WorkshopType | null;
+  id_proveedor: number | null;
+  proveedor_externo: string | null;
+  numero_remito_externo: string | null;
+  libro_servicio_id: number | null;
+  nombre_libro_servicio: string | null;
+  numero_acta_papel: string | null;
+  fecha_envio: string | null;
+  usuario_entrego_id: number | null;
+  nombre_usuario_entrego: string | null;
+  motivo_demora: string | null;
+  fecha_ultimo_recordatorio: string | null;
+  fecha_reclamo: string | null;
+  fecha_devolucion: string | null;
+  numero_serie_devuelto: string | null;
+  usuario_recibio_id: number | null;
+  nombre_usuario_recibio: string | null;
+  resultado: MaintenanceResult | null;
+  fecha_cierre: string | null;
+  observaciones: string | null;
+  dias_en_taller: number;
+  turno_reporte: Turno | null;
+}
+
+export interface ReportFailureDTO {
+  id_equipo: number;
+  falla_declarada: string;
+  falla_codigo?: string | null;
+  criticidad?: MaintenanceCriticality;
+  observaciones?: string | null;
+}
+
+export interface DeriveDTO {
+  tipo_taller: WorkshopType;
+  numero_acta_papel: string;
+  libro_servicio_id: number;
+  id_proveedor?: number | null;
+  proveedor_externo?: string | null;
+  numero_remito_externo?: string | null;
+}
+
+export interface ReceiveDTO {
+  numero_serie_verificado: string;
+  resultado: MaintenanceResult;
+  motivo_demora?: string | null;
+  observaciones?: string | null;
+}
+
+export interface PatchMaintenanceDTO {
+  estado_orden?: 'EN_REPARACION';
+  motivo_demora?: string | null;
+  numero_remito_externo?: string | null;
+  id_proveedor?: number | null;
+  proveedor_externo?: string | null;
+  reclamo?: boolean;
+  recordatorio?: boolean;
+  observaciones?: string | null;
+}
