@@ -150,6 +150,8 @@ export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
     estado_orden TEXT NOT NULL DEFAULT 'REPORTADA'
       CONSTRAINT ck_mantenimientos_estado CHECK (estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA')),
     criticidad TEXT CONSTRAINT ck_mantenimientos_criticidad CHECK (criticidad IS NULL OR criticidad IN ('CRITICA', 'NORMAL')),
+    tipo_mantenimiento TEXT NOT NULL DEFAULT 'CORRECTIVO'
+      CONSTRAINT ck_mantenimientos_tipo_mant CHECK (tipo_mantenimiento IN ('PREVENTIVO', 'CORRECTIVO')),
     falla_codigo TEXT,
     falla_declarada TEXT NOT NULL,
     fecha_reporte TEXT NOT NULL,
@@ -236,6 +238,12 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN fecha_inconsistencia TEXT;');
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN motivo_excepcion_serie TEXT;');
     }
+    // MNT-11 (#37): preventivo o correctivo.
+    if (!names.has('tipo_mantenimiento')) {
+      database.exec(
+        "ALTER TABLE mantenimientos_equipos ADD COLUMN tipo_mantenimiento TEXT NOT NULL DEFAULT 'CORRECTIVO' CONSTRAINT ck_mantenimientos_tipo_mant CHECK (tipo_mantenimiento IN ('PREVENTIVO', 'CORRECTIVO'));"
+      );
+    }
     // MNT-08 (#34): nota del reclamo al taller o al proveedor.
     if (!names.has('nota_reclamo')) {
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN nota_reclamo TEXT;');
@@ -291,6 +299,28 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
     }
   } finally {
     database.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+/**
+ * MNT-11 (#37): fechas de service por equipo (último y próximo), tipo del
+ * último mantenimiento y frecuencia opcional. Idempotente.
+ */
+export function ensureServiceDatesSchema(database: DatabaseSync): void {
+  const cols = database.prepare("PRAGMA table_info('equipos_biomedicos')").all() as Array<{ name: string }>;
+  if (cols.length === 0) return;
+  const names = new Set(cols.map((c) => c.name));
+  if (!names.has('ultimo_service_fecha')) database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN ultimo_service_fecha TEXT;');
+  if (!names.has('proximo_service_fecha')) database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN proximo_service_fecha TEXT;');
+  if (!names.has('tipo_ultimo_mantenimiento')) {
+    database.exec(
+      "ALTER TABLE equipos_biomedicos ADD COLUMN tipo_ultimo_mantenimiento TEXT CONSTRAINT ck_equipos_tipo_ultimo_mant CHECK (tipo_ultimo_mantenimiento IS NULL OR tipo_ultimo_mantenimiento IN ('PREVENTIVO', 'CORRECTIVO'));"
+    );
+  }
+  if (!names.has('frecuencia_service_dias')) {
+    database.exec(
+      'ALTER TABLE equipos_biomedicos ADD COLUMN frecuencia_service_dias INTEGER CONSTRAINT ck_equipos_frecuencia_service CHECK (frecuencia_service_dias IS NULL OR frecuencia_service_dias > 0);'
+    );
   }
 }
 
@@ -445,6 +475,7 @@ export class SqliteDatabase implements IDatabase {
     ensureConfigSchema(this.db);
     ensureRolesSchema(this.db);
     ensureMaintenanceSchema(this.db);
+    ensureServiceDatesSchema(this.db);
     ensureAlertsSchema(this.db);
     regularizeWorkshopOrders(this.db);
 

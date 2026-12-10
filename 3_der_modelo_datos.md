@@ -191,6 +191,10 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `es_propio` | `BIT` | No | `DEFAULT 1` | 1: Activo de la clínica / 0: En comodato o alquiler de terceros. |
 | `propietario_tercero` | `VARCHAR(100)` | Sí | — | Razón social de la empresa propietaria en caso de comodato. |
 | `cuit_tercero` | `VARCHAR(13)` | Sí | — | CUIT oficial de la empresa para responder ante Regulación Sanitaria. |
+| `ultimo_service_fecha` | `DATE` | Sí | — | Fecha del último service (MNT-11). Se actualiza al cerrar reparada una orden; admite carga manual del historial previo. |
+| `proximo_service_fecha` | `DATE` | Sí | — | Próximo service. Con frecuencia, se calcula en el servicio (último + frecuencia). Avisa `SERVICE_AVISO_DIAS` antes (alerta `SERVICE_PROXIMO`). |
+| `tipo_ultimo_mantenimiento` | `VARCHAR(12)` | Sí | `CHECK IN ('PREVENTIVO', 'CORRECTIVO')` | Tipo del último mantenimiento, para la planilla ministerial. |
+| `frecuencia_service_dias` | `INT` | Sí | `CHECK > 0` | Frecuencia opcional del service programado. Script SQL Server: `database/12_service_fechas.sql`. |
 
 ---
 
@@ -225,6 +229,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `id_equipo` | `INT` | No | **FK** → `equipos_biomedicos` | Equipo con falla. |
 | `estado_orden` | `VARCHAR(20)` | No | `CHECK IN ('REPORTADA','ABIERTA','EN_REPARACION','CERRADA','ANULADA')`, default `REPORTADA` | Ciclo de la orden. |
 | `criticidad` | `VARCHAR(10)` | Sí | `CHECK IN ('CRITICA','NORMAL')` | Gravedad informada al reportar. |
+| `tipo_mantenimiento` | `VARCHAR(12)` | No | `DEFAULT 'CORRECTIVO'`, `CHECK IN ('PREVENTIVO','CORRECTIVO')` | CORRECTIVO desde una falla; PREVENTIVO para un service programado (MNT-11). |
 | `falla_codigo` | `VARCHAR(30)` | Sí | — | Código del catálogo corto de fallas. |
 | `falla_declarada` | `VARCHAR(255)` | No | — | Síntoma reportado. |
 | `fecha_reporte` | `DATETIME` | No | — | Momento del reporte de falla. |

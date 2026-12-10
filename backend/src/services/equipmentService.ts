@@ -4,6 +4,57 @@ import { AuditRepository } from '../repositories/auditRepository';
 import { AuthUser, CreateEquipmentDTO, Equipment, UpdateEquipmentDTO } from '../models/types';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import { EquipmentHistoryService } from './equipmentHistoryService';
+import { calcularProximoService, esFechaValida } from '../utils/fechas';
+import { nowDbTimestamp } from '../utils/turno';
+
+const TIPOS_MANT = ['PREVENTIVO', 'CORRECTIVO'];
+const CAMPOS_SERVICE = ['ultimo_service_fecha', 'proximo_service_fecha', 'tipo_ultimo_mantenimiento', 'frecuencia_service_dias'] as const;
+
+/**
+ * MNT-11 (#37): valida la carga manual de fechas de service y calcula el
+ * próximo si hay frecuencia y no se indicó a mano. Devuelve null si el DTO
+ * no trae ningún dato de service.
+ */
+export function normalizarService(
+  dto: Partial<Record<(typeof CAMPOS_SERVICE)[number], unknown>>,
+  actual?: Partial<Equipment> | null
+): {
+  ultimo_service_fecha: string | null;
+  proximo_service_fecha: string | null;
+  tipo_ultimo_mantenimiento: string | null;
+  frecuencia_service_dias: number | null;
+} | null {
+  if (!CAMPOS_SERVICE.some((k) => dto[k] !== undefined)) return null;
+  const fecha = (k: 'ultimo_service_fecha' | 'proximo_service_fecha'): string | null => {
+    const v = dto[k] !== undefined ? dto[k] : actual?.[k];
+    if (v === null || v === undefined || v === '') return null;
+    const s = String(v).trim().slice(0, 10);
+    if (!esFechaValida(s)) throw BadRequestError(`La fecha "${String(v)}" no es válida (formato AAAA-MM-DD).`, { field: k });
+    return s;
+  };
+  const ultimo = fecha('ultimo_service_fecha');
+  let proximo = fecha('proximo_service_fecha');
+  const tipoRaw = dto.tipo_ultimo_mantenimiento !== undefined ? dto.tipo_ultimo_mantenimiento : actual?.tipo_ultimo_mantenimiento;
+  const tipo = tipoRaw ? String(tipoRaw).toUpperCase() : null;
+  if (tipo && !TIPOS_MANT.includes(tipo)) {
+    throw BadRequestError(`Tipo de mantenimiento inválido. Permitidos: ${TIPOS_MANT.join(', ')}`, { field: 'tipo_ultimo_mantenimiento' });
+  }
+  const frecRaw = dto.frecuencia_service_dias !== undefined ? dto.frecuencia_service_dias : actual?.frecuencia_service_dias;
+  let frecuencia: number | null = null;
+  if (frecRaw !== null && frecRaw !== undefined && frecRaw !== '') {
+    frecuencia = Number(frecRaw);
+    if (!Number.isInteger(frecuencia) || frecuencia < 1 || frecuencia > 3650) {
+      throw BadRequestError('La frecuencia de service debe ser un número de días entre 1 y 3650.', { field: 'frecuencia_service_dias' });
+    }
+  }
+  if (ultimo && frecuencia && dto.proximo_service_fecha === undefined) {
+    proximo = calcularProximoService(ultimo, frecuencia);
+  }
+  if (ultimo && proximo && proximo < ultimo) {
+    throw BadRequestError('El próximo service no puede ser anterior al último.', { field: 'proximo_service_fecha' });
+  }
+  return { ultimo_service_fecha: ultimo, proximo_service_fecha: proximo, tipo_ultimo_mantenimiento: tipo, frecuencia_service_dias: frecuencia };
+}
 
 const ESTADOS_VALIDOS = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA'];
 
@@ -102,8 +153,14 @@ export class EquipmentService {
       );
     }
 
+    const service = normalizarService(dto as unknown as Record<string, unknown>);
+
     return db.transaction(() => {
-      const created = this.repo.create({ ...dto, estado_operativo: 'DISPONIBLE' });
+      let created = this.repo.create({ ...dto, estado_operativo: 'DISPONIBLE' });
+      if (service) {
+        this.repo.updateServiceData(created.id_equipo, service, nowDbTimestamp());
+        created = this.repo.findById(created.id_equipo)!;
+      }
       this.auditRepo.log({
         entidad: 'equipos_biomedicos',
         entidad_id: created.id_equipo,
@@ -145,7 +202,12 @@ export class EquipmentService {
           );
         }
       }
-      const updated = this.repo.update(id, datos);
+      const service = normalizarService(datos as unknown as Record<string, unknown>, before);
+      let updated = this.repo.update(id, datos);
+      if (service) {
+        this.repo.updateServiceData(id, service, nowDbTimestamp());
+        updated = this.repo.findById(id)!;
+      }
       this.auditRepo.log({
         entidad: 'equipos_biomedicos',
         entidad_id: id,

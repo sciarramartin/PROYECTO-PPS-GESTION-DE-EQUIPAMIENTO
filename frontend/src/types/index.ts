@@ -35,6 +35,11 @@ export interface Equipment {
   /** MNT-09: ingresos a taller en 12 meses y marca de reincidencia. */
   ingresos_taller_12m?: number;
   reincidente?: boolean;
+  /** MNT-11: último y próximo service. */
+  ultimo_service_fecha?: string | null;
+  proximo_service_fecha?: string | null;
+  tipo_ultimo_mantenimiento?: MaintenanceType | null;
+  frecuencia_service_dias?: number | null;
 }
 
 export interface EquipmentMeta {
@@ -52,6 +57,11 @@ export interface CreateEquipmentDTO {
   deposito_propietario_id: number;
   habilitado_ministerio?: boolean;
   es_propio?: boolean;
+  /** MNT-11: carga manual de fechas de service. */
+  ultimo_service_fecha?: string | null;
+  proximo_service_fecha?: string | null;
+  tipo_ultimo_mantenimiento?: MaintenanceType | null;
+  frecuencia_service_dias?: number | null;
   propietario_tercero?: string | null;
   cuit_tercero?: string | null;
 }
@@ -356,6 +366,8 @@ export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CER
 export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
 export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
+/** MNT-11 (#37): tipo de mantenimiento. */
+export type MaintenanceType = 'PREVENTIVO' | 'CORRECTIVO';
 /** MNT-10 (#36): alerta operativa calculada en el backend. */
 export interface OperationalAlert {
   id_alerta: number;
@@ -422,6 +434,7 @@ export interface MaintenanceOrder {
   estado_operativo: string;
   estado_orden: MaintenanceStatus;
   criticidad: MaintenanceCriticality | null;
+  tipo_mantenimiento?: MaintenanceType;
   falla_codigo: string | null;
   falla_declarada: string;
   fecha_reporte: string;
@@ -492,6 +505,9 @@ export interface DeriveDTO {
 export interface ReceiveDTO {
   numero_serie_verificado?: string;
   resultado: MaintenanceResult;
+  /** MNT-11: tipo de mantenimiento realizado y fecha del service (AAAA-MM-DD). */
+  tipo_mantenimiento?: MaintenanceType;
+  fecha_service?: string;
   /** MNT-06: excepción ADMIN por serie ilegible o inexistente. */
   serie_ilegible?: boolean;
   motivo_excepcion_serie?: string | null;

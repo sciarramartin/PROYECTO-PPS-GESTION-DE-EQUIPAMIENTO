@@ -57,6 +57,12 @@ interface EquipmentTableProps {
   onOpenHistory?: (eq: Equipment) => void;
 }
 
+/** MNT-11: fecha AAAA-MM-DD como DD/MM/AAAA. */
+const formatFechaCorta = (value: string): string => {
+  const [y, m, d] = value.slice(0, 10).split('-');
+  return y && m && d ? `${d}/${m}/${y}` : value;
+};
+
 export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   equipment,
   searchQuery,
@@ -616,6 +622,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
               <th className="py-3 px-4">Equipo Biomédico</th>
               <th className="py-3 px-4">N° Serie</th>
               <th className="py-3 px-4">Servicio Base</th>
+              <th className="py-3 px-4 hidden xl:table-cell" title="Columna visible en pantallas anchas">Último / próximo service</th>
               <th className="py-3 px-4">Ubicación Actual</th>
               <th className="py-3 px-4 text-center">Estado</th>
               <th className="py-3 px-4 text-center w-36">Acción Directa</th>
@@ -625,7 +632,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
           <tbody className="divide-y divide-slate-100">
             {filteredEquipment.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
                   No se encontraron equipos biomédicos para los filtros seleccionados.
                 </td>
               </tr>
@@ -659,6 +666,25 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 
                   <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
                     {item.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}
+                  </td>
+
+                  <td className="py-3 px-4 whitespace-nowrap hidden xl:table-cell text-[11px]">
+                    {/* MNT-11: último y próximo service (columna opcional en escritorio) */}
+                    <span className="block text-slate-700">
+                      {item.ultimo_service_fecha ? formatFechaCorta(item.ultimo_service_fecha) : '—'}
+                      {item.tipo_ultimo_mantenimiento && (
+                        <span className="ml-1 text-slate-400">({item.tipo_ultimo_mantenimiento === 'PREVENTIVO' ? 'prev.' : 'corr.'})</span>
+                      )}
+                    </span>
+                    <span
+                      className={`block ${
+                        item.proximo_service_fecha && item.proximo_service_fecha < new Date().toISOString().slice(0, 10)
+                          ? 'text-rose-700 font-bold'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      Próx.: {item.proximo_service_fecha ? formatFechaCorta(item.proximo_service_fecha) : '—'}
+                    </span>
                   </td>
 
                   <td className="py-3 px-4 whitespace-nowrap">

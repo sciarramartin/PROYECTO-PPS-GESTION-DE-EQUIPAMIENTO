@@ -12,7 +12,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { Equipment, EquipmentMeta, EstadoOperativo } from '../../types';
+import { Equipment, EquipmentMeta, EstadoOperativo, MaintenanceType } from '../../types';
 import { EquipmentHistoryTimeline } from './EquipmentHistoryTimeline';
 
 interface EquipmentFormDrawerProps {
@@ -55,6 +55,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   const [propietarioTercero, setPropietarioTercero] = useState('');
   const [cuitTercero, setCuitTercero] = useState('');
 
+  // MNT-11: fechas de service (carga manual del historial previo)
+  const [ultimoService, setUltimoService] = useState('');
+  const [proximoService, setProximoService] = useState('');
+  const [tipoUltimo, setTipoUltimo] = useState<'' | MaintenanceType>('');
+  const [frecuencia, setFrecuencia] = useState('');
   const [saving, setSaving] = useState(false);
   // MNT-09: pestañas Ficha / Historial al editar
   const [vista, setVista] = useState<'FICHA' | 'HISTORIAL'>('FICHA');
@@ -93,6 +98,10 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
       setCodigoQr(equipment.codigo_qr);
       setQrManuallyEdited(true);
       setDepositoId(equipment.deposito_propietario_id);
+      setUltimoService(equipment.ultimo_service_fecha?.slice(0, 10) || '');
+      setProximoService(equipment.proximo_service_fecha?.slice(0, 10) || '');
+      setTipoUltimo(equipment.tipo_ultimo_mantenimiento || '');
+      setFrecuencia(equipment.frecuencia_service_dias ? String(equipment.frecuencia_service_dias) : '');
       setHabilitadoMinisterio(Boolean(equipment.habilitado_ministerio));
       setEsPropio(Boolean(equipment.es_propio));
       setPropietarioTercero(equipment.propietario_tercero || '');
@@ -104,6 +113,10 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
       setCodigoQr('');
       setQrManuallyEdited(false);
       setDepositoId(1);
+      setUltimoService('');
+      setProximoService('');
+      setTipoUltimo('');
+      setFrecuencia('');
       setHabilitadoMinisterio(true);
       setEsPropio(true);
       setPropietarioTercero('');
@@ -138,6 +151,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
         codigo_qr: codigoQr.trim() || undefined,
         deposito_propietario_id: Number(depositoId),
         // MNT-07: el estado operativo no viaja; lo cambian sus flujos.
+        // MNT-11: con frecuencia el próximo service lo calcula el backend.
+        ultimo_service_fecha: ultimoService || null,
+        tipo_ultimo_mantenimiento: tipoUltimo || null,
+        frecuencia_service_dias: frecuencia ? Number(frecuencia) : null,
+        ...(frecuencia ? {} : { proximo_service_fecha: proximoService || null }),
         habilitado_ministerio: habilitadoMinisterio,
         es_propio: esPropio,
         propietario_tercero: !esPropio ? propietarioTercero.trim() || null : null,
@@ -399,6 +417,58 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
                 </div>
               );
             })()}
+
+            {/* MNT-11: último y próximo service */}
+            <fieldset className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <legend className="px-1 text-xs font-bold text-slate-700">Service (planilla ministerial)</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Último service
+                  <input
+                    type="date"
+                    value={ultimoService}
+                    onChange={(e) => setUltimoService(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Tipo del último mantenimiento
+                  <select
+                    value={tipoUltimo}
+                    onChange={(e) => setTipoUltimo(e.target.value as '' | MaintenanceType)}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  >
+                    <option value="">Sin dato</option>
+                    <option value="PREVENTIVO">Preventivo</option>
+                    <option value="CORRECTIVO">Correctivo</option>
+                  </select>
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Frecuencia (días, opcional)
+                  <input
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={frecuencia}
+                    onChange={(e) => setFrecuencia(e.target.value)}
+                    placeholder="Ej. 180"
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Próximo service
+                  <input
+                    type="date"
+                    value={proximoService}
+                    disabled={!!frecuencia}
+                    onChange={(e) => setProximoService(e.target.value)}
+                    title={frecuencia ? 'Se calcula con el último service y la frecuencia' : undefined}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl disabled:opacity-60"
+                  />
+                  {frecuencia && <span className="block mt-0.5 font-normal text-slate-500">Se calcula: último + frecuencia.</span>}
+                </label>
+              </div>
+            </fieldset>
 
             {/* Switches de Regulación y Propiedad */}
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">

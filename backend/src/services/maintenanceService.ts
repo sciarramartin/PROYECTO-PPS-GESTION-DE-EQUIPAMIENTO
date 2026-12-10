@@ -15,6 +15,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, Unauthor
 import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
 import { ConfigService } from './configService';
 import { EquipmentHistoryService } from './equipmentHistoryService';
+import { calcularProximoService, esFechaValida, fechaClinica } from '../utils/fechas';
 
 /** MNT-04: catálogo corto de fallas frecuentes. */
 export const FALLAS_CATALOGO: Record<string, { etiqueta: string; criticidad: MaintenanceCriticality }> = {
@@ -30,6 +31,8 @@ const STATUSES: MaintenanceStatus[] = ['REPORTADA', 'ABIERTA', 'EN_REPARACION', 
 const CRITICIDADES: MaintenanceCriticality[] = ['CRITICA', 'NORMAL'];
 const TALLERES: WorkshopType[] = ['INTERNO', 'EXTERNO'];
 const RESULTADOS: MaintenanceResult[] = ['REPARADO', 'IRREPARABLE'];
+const TIPOS_MANTENIMIENTO = ['PREVENTIVO', 'CORRECTIVO'];
+export const FALLA_PREVENTIVO = 'Service preventivo programado';
 
 /**
  * Máquina de estados (MNT-02):
@@ -345,11 +348,16 @@ export class MaintenanceService {
     if (codigo && !FALLAS_CATALOGO[codigo]) {
       throw BadRequestError(`Tipo de falla inválido. Permitidos: ${Object.keys(FALLAS_CATALOGO).join(', ')}`);
     }
+    // MNT-11: una falla es CORRECTIVO; un service programado se carga como PREVENTIVO.
+    const tipoMant = dto.tipo_mantenimiento ? String(dto.tipo_mantenimiento).toUpperCase() : 'CORRECTIVO';
+    if (!TIPOS_MANTENIMIENTO.includes(tipoMant)) {
+      throw BadRequestError(`Tipo de mantenimiento inválido. Permitidos: ${TIPOS_MANTENIMIENTO.join(', ')}`);
+    }
     const texto = cleanText(dto.falla_declarada);
-    if ((!codigo || codigo === 'OTRA') && !texto) {
+    if ((!codigo || codigo === 'OTRA') && !texto && tipoMant !== 'PREVENTIVO') {
       throw BadRequestError('Describí brevemente la falla del equipo.');
     }
-    const falla = texto || FALLAS_CATALOGO[codigo!].etiqueta;
+    const falla = texto || (codigo ? FALLAS_CATALOGO[codigo].etiqueta : FALLA_PREVENTIVO);
     const criticidad = dto.criticidad
       ? (String(dto.criticidad).toUpperCase() as MaintenanceCriticality)
       : codigo
@@ -378,6 +386,7 @@ export class MaintenanceService {
         id_equipo: idEquipo,
         estado_orden: 'REPORTADA',
         criticidad,
+        tipo_mantenimiento: tipoMant,
         falla_codigo: codigo,
         falla_declarada: falla,
         fecha_reporte: ahora,
@@ -465,6 +474,10 @@ export class MaintenanceService {
       /** MNT-06: excepción por serie ilegible o inexistente (solo ADMIN, con motivo). */
       serie_ilegible?: boolean;
       motivo_excepcion_serie?: string | null;
+      /** MNT-11: tipo de mantenimiento realizado (por defecto, el de la orden). */
+      tipo_mantenimiento?: string;
+      /** MNT-11: fecha del service (YYYY-MM-DD); por defecto, hoy. */
+      fecha_service?: string;
     },
     actorIn?: AuthUser,
     correlationId?: string
@@ -485,6 +498,13 @@ export class MaintenanceService {
     if (!resultado || !RESULTADOS.includes(resultado)) {
       throw BadRequestError(`Indicá el resultado: ${RESULTADOS.join(' o ')}.`);
     }
+    const tipoIn = dto.tipo_mantenimiento ? String(dto.tipo_mantenimiento).toUpperCase() : undefined;
+    if (tipoIn && !TIPOS_MANTENIMIENTO.includes(tipoIn)) {
+      throw BadRequestError(`Tipo de mantenimiento inválido. Permitidos: ${TIPOS_MANTENIMIENTO.join(', ')}`);
+    }
+    const fechaService = dto.fecha_service ? String(dto.fecha_service).trim().slice(0, 10) : fechaClinica();
+    if (!esFechaValida(fechaService)) throw BadRequestError('La fecha del service no es válida (formato AAAA-MM-DD).');
+    if (fechaService > fechaClinica()) throw BadRequestError('La fecha del service no puede ser futura.');
 
     const r = db.transaction(() => {
       const o = this.getOrder(id);
@@ -514,11 +534,13 @@ export class MaintenanceService {
         fecha_devolucion: ahora,
         fecha_cierre: ahora,
         usuario_recibio_id: actor.id_usuarios,
+        ...(tipoIn ? { tipo_mantenimiento: tipoIn as MaintenanceOrderView['tipo_mantenimiento'] } : {}),
         ...(dto.motivo_demora !== undefined ? { motivo_demora: cleanText(dto.motivo_demora) } : {}),
         ...(dto.observaciones ? { observaciones: cleanText(dto.observaciones, 500) } : {}),
       });
       if (resultado === 'REPARADO') {
         this.setEquipment(o.id_equipo, 'DISPONIBLE', this.ownerLocation(eq), ahora);
+        this.registrarService(o.id_equipo, fechaService, (tipoIn ?? o.tipo_mantenimiento ?? 'CORRECTIVO') as string, ahora);
       }
       // IRREPARABLE: el equipo queda EN_MANTENIMIENTO hasta la baja patrimonial (MNT-24).
       const despues = this.getOrder(id);
@@ -579,6 +601,30 @@ export class MaintenanceService {
       this.log('UPDATE', id, actor, o, despues, `Reclamo al taller: ${nota}`, correlationId);
       return this.toDTO(despues);
     });
+  }
+
+  /**
+   * MNT-11 (#37): al cerrar reparada una orden se actualizan el último service
+   * y su tipo; con frecuencia cargada se calcula el próximo. Sin frecuencia,
+   * un próximo service ya cumplido se limpia.
+   */
+  private registrarService(idEquipo: number, fecha: string, tipo: string, ahora: string): void {
+    const eq = db.queryOne<{ frecuencia_service_dias: number | string | null; proximo_service_fecha: string | null }>(
+      'SELECT frecuencia_service_dias, proximo_service_fecha FROM equipos_biomedicos WHERE id_equipo = ?',
+      [idEquipo]
+    );
+    const frecuencia = eq?.frecuencia_service_dias ? Number(eq.frecuencia_service_dias) : null;
+    const proximo = frecuencia
+      ? calcularProximoService(fecha, frecuencia)
+      : eq?.proximo_service_fecha && eq.proximo_service_fecha > fecha
+        ? eq.proximo_service_fecha
+        : null;
+    db.execute(
+      `UPDATE equipos_biomedicos
+       SET ultimo_service_fecha = ?, tipo_ultimo_mantenimiento = ?, proximo_service_fecha = ?, actualizado_el = ?
+       WHERE id_equipo = ?`,
+      [fecha, tipo, proximo, ahora, idEquipo]
+    );
   }
 
   // ------------------------------------------------------- anulación

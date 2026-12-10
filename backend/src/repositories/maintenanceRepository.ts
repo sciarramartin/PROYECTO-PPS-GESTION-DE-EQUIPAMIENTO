@@ -34,7 +34,7 @@ export interface MaintenanceFilters {
 export type MaintenanceWritable = Partial<Omit<MaintenanceOrder, 'id_mantenimiento' | 'id_equipo'>>;
 
 const WRITABLE: Array<keyof MaintenanceWritable> = [
-  'estado_orden', 'criticidad', 'falla_codigo', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
+  'estado_orden', 'criticidad', 'tipo_mantenimiento', 'falla_codigo', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
   'ubicacion_origen_id', 'tipo_taller', 'id_proveedor', 'proveedor_externo', 'numero_remito_externo',
   'motivo_excepcion_remito', 'libro_servicio_id', 'numero_acta_papel', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
   'fecha_ultimo_recordatorio', 'fecha_reclamo', 'nota_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
@@ -128,6 +128,7 @@ export class MaintenanceRepository {
     id_equipo: number;
     estado_orden: MaintenanceStatus;
     criticidad: string | null;
+    tipo_mantenimiento?: string;
     falla_codigo: string | null;
     falla_declarada: string;
     fecha_reporte: string;
@@ -137,11 +138,11 @@ export class MaintenanceRepository {
   }): number {
     const res = db.execute(
       `INSERT INTO mantenimientos_equipos (
-        id_equipo, estado_orden, criticidad, falla_codigo, falla_declarada,
+        id_equipo, estado_orden, criticidad, tipo_mantenimiento, falla_codigo, falla_declarada,
         fecha_reporte, usuario_reporta_id, ubicacion_origen_id, observaciones
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        data.id_equipo, data.estado_orden, data.criticidad, data.falla_codigo, data.falla_declarada,
+        data.id_equipo, data.estado_orden, data.criticidad, data.tipo_mantenimiento ?? 'CORRECTIVO', data.falla_codigo, data.falla_declarada,
         data.fecha_reporte, data.usuario_reporta_id, data.ubicacion_origen_id, data.observaciones,
       ]
     );

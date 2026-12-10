@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, PackageCheck, AlertCircle, ShieldAlert, ScanLine, CheckCircle2, XCircle } from 'lucide-react';
-import { Equipment, MaintenanceResult } from '../../types';
+import { Equipment, MaintenanceResult, MaintenanceType } from '../../types';
 import { api, ApiError } from '../../services/api';
 
 interface WorkshopReturnModalProps {
@@ -39,6 +39,11 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   const [serie, setSerie] = useState('');
   const [resultado, setResultado] = useState<MaintenanceResult>('REPARADO');
   const [observaciones, setObservaciones] = useState('');
+  // MNT-11: tipo de mantenimiento realizado y fecha del service
+  // '' = el tipo con el que se abrió la orden (correctivo por falla, preventivo programado)
+  const [tipoMant, setTipoMant] = useState<'' | MaintenanceType>('');
+  const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const [fechaService, setFechaService] = useState(hoy);
   const [ilegible, setIlegible] = useState(false);
   const [motivoIlegible, setMotivoIlegible] = useState('');
   const [loading, setLoading] = useState(false);
@@ -50,6 +55,8 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
       setSerie('');
       setResultado('REPARADO');
       setObservaciones('');
+      setTipoMant('');
+      setFechaService(hoy);
       setIlegible(false);
       setMotivoIlegible('');
       setError(null);
@@ -90,6 +97,8 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
       await api.receiveMaintenance(equipment.orden_activa_id, {
         numero_serie_verificado: ilegible ? undefined : serie.trim(),
         resultado,
+        ...(tipoMant ? { tipo_mantenimiento: tipoMant } : {}),
+        fecha_service: fechaService || undefined,
         observaciones: observaciones.trim() || null,
         ...(ilegible ? { serie_ilegible: true, motivo_excepcion_serie: motivoIlegible.trim() } : {}),
       });
@@ -263,6 +272,33 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
             <p className="text-[11px] text-rose-700">
               El equipo no vuelve a disponible. Queda fuera de servicio para tramitar la baja patrimonial.
             </p>
+          )}
+
+          {resultado === 'REPARADO' && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] font-bold text-slate-700 block">
+                Tipo de mantenimiento
+                <select
+                  value={tipoMant}
+                  onChange={(e) => setTipoMant(e.target.value as '' | MaintenanceType)}
+                  className="mt-1 w-full px-3 py-2 min-h-[40px] text-sm bg-white border border-slate-200 rounded-xl"
+                >
+                  <option value="">Según la orden</option>
+                  <option value="CORRECTIVO">Correctivo</option>
+                  <option value="PREVENTIVO">Preventivo</option>
+                </select>
+              </label>
+              <label className="text-[11px] font-bold text-slate-700 block">
+                Fecha del service
+                <input
+                  type="date"
+                  value={fechaService}
+                  max={hoy}
+                  onChange={(e) => setFechaService(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 min-h-[40px] text-sm bg-white border border-slate-200 rounded-xl"
+                />
+              </label>
+            </div>
           )}
 
           <div className="space-y-1.5">

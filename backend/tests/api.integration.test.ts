@@ -1019,6 +1019,65 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await alertas(adminToken)).no_leidas).toBe(0);
   });
 
+  it('MNT-11: tipo de mantenimiento y fechas de último y próximo service', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const { fechaClinica, calcularProximoService } = await import('../src/utils/fechas');
+    const hoy = fechaClinica();
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[6];
+
+    // Carga manual del historial previo: con frecuencia se calcula el próximo
+    const manual = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ ultimo_service_fecha: '2026-06-01', tipo_ultimo_mantenimiento: 'PREVENTIVO', frecuencia_service_dias: 180 });
+    expect(manual.status).toBe(200);
+    expect(manual.body.data).toMatchObject({
+      ultimo_service_fecha: '2026-06-01',
+      proximo_service_fecha: '2026-11-28',
+      tipo_ultimo_mantenimiento: 'PREVENTIVO',
+      frecuencia_service_dias: 180,
+    });
+    expect((await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ ultimo_service_fecha: '2026-02-30' })).status).toBe(400);
+    expect((await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ tipo_ultimo_mantenimiento: 'MAGICO' })).status).toBe(400);
+
+    // Service vencido: alerta SERVICE_PROXIMO crítica para ADMIN
+    const vencida = (await request(app).get('/api/alertas').set(auth(adminToken))).body.data
+      .find((a: any) => a.tipo === 'SERVICE_PROXIMO' && a.id_equipo === eq.id_equipo);
+    expect(vencida?.severidad).toBe('CRITICA');
+
+    // Service preventivo programado: la orden nace PREVENTIVO sin describir una falla
+    const prev = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, tipo_mantenimiento: 'PREVENTIVO' });
+    expect(prev.status).toBe(201);
+    expect(prev.body.data.tipo_mantenimiento).toBe('PREVENTIVO');
+    expect(prev.body.data.falla_declarada).toBe('Service preventivo programado');
+    const id = prev.body.data.id_mantenimiento;
+    await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 37', libro_servicio_id: 1 });
+    const futura = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO', fecha_service: '2999-01-01' });
+    expect(futura.status).toBe(400);
+    const cierre = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
+    expect(cierre.status).toBe(200);
+
+    // Cerrar la orden actualiza el último service, su tipo y el próximo según la frecuencia
+    const ficha = (await request(app).get(`/api/equipos/${eq.id_equipo}`)).body.data;
+    expect(ficha.ultimo_service_fecha).toBe(hoy);
+    expect(ficha.tipo_ultimo_mantenimiento).toBe('PREVENTIVO');
+    expect(ficha.proximo_service_fecha).toBe(calcularProximoService(hoy, 180));
+    // La alerta de service vencido se resolvió sola
+    expect((await request(app).get('/api/alertas').set(auth(adminToken))).body.data
+      .some((a: any) => a.tipo === 'SERVICE_PROXIMO' && a.id_equipo === eq.id_equipo)).toBe(false);
+
+    // Una falla nace CORRECTIVO
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'NO_ENCIENDE' });
+    expect(falla.body.data.tipo_mantenimiento).toBe('CORRECTIVO');
+    await request(app).post(`/api/mantenimientos/${falla.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken))
+      .send({ motivo: 'Carga de prueba' });
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

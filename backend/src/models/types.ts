@@ -32,6 +32,11 @@ export interface Equipment {
   orden_activa_criticidad?: string | null;
   orden_activa_falla?: string | null;
   orden_activa_inconsistencia?: boolean | null;
+  /** MNT-11 (#37): último y próximo service. */
+  ultimo_service_fecha?: string | null;
+  proximo_service_fecha?: string | null;
+  tipo_ultimo_mantenimiento?: MaintenanceType | null;
+  frecuencia_service_dias?: number | null;
   /** MNT-09 (#35): ingresos a taller en los últimos 12 meses y marca de reincidencia. */
   ingresos_taller_12m?: number;
   reincidente?: boolean;
@@ -51,7 +56,15 @@ export interface CreateEquipmentDTO {
   es_propio?: boolean;
   propietario_tercero?: string | null;
   cuit_tercero?: string | null;
+  /** MNT-11 (#37): carga manual de fechas de service (YYYY-MM-DD). */
+  ultimo_service_fecha?: string | null;
+  proximo_service_fecha?: string | null;
+  tipo_ultimo_mantenimiento?: MaintenanceType | null;
+  frecuencia_service_dias?: number | null;
 }
+
+/** MNT-11 (#37): tipo de mantenimiento. */
+export type MaintenanceType = 'PREVENTIVO' | 'CORRECTIVO';
 
 export interface UpdateEquipmentDTO extends Partial<CreateEquipmentDTO> {}
 
@@ -271,6 +284,8 @@ export interface MaintenanceOrder {
   id_equipo: number;
   estado_orden: MaintenanceStatus;
   criticidad: MaintenanceCriticality | null;
+  /** MNT-11 (#37): CORRECTIVO desde una falla, PREVENTIVO para services programados. */
+  tipo_mantenimiento: MaintenanceType;
   falla_codigo: string | null;
   falla_declarada: string;
   fecha_reporte: string;
@@ -313,6 +328,8 @@ export interface MaintenanceOrder {
 export interface CreateFailureReportDTO {
   id_equipo: number;
   falla_declarada: string;
+  /** MNT-11: PREVENTIVO para un service programado (por defecto CORRECTIVO). */
+  tipo_mantenimiento?: MaintenanceType;
   falla_codigo?: string | null;
   criticidad?: MaintenanceCriticality;
   observaciones?: string | null;

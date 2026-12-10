@@ -7,7 +7,9 @@ import {
   AlertSeverity,
   NewAlert,
   OpenMovementRow,
+  ServiceDueRow,
 } from '../repositories/alertRepository';
+import { diasEntre, fechaClinica } from '../utils/fechas';
 import { AuthUser, UserRole } from '../models/types';
 import { NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { nowDbTimestamp, parseDbTimestamp } from '../utils/turno';
@@ -20,6 +22,7 @@ export const EVALUATED_ALERT_TYPES = [
   'TALLER_RECORDATORIO_7D',
   'TALLER_LIMITE',
   'SERIE_INCONSISTENTE',
+  'SERVICE_PROXIMO',
 ] as const;
 
 /** Destinatarios (MNT-10, regla 3): ADMIN recibe todas; Supervisor General, retención y serie. */
@@ -36,6 +39,7 @@ const TITULOS: Record<string, string> = {
   TALLER_RECORDATORIO_7D: 'Recordatorio: equipo en taller',
   TALLER_LIMITE: 'Taller: límite de días superado',
   SERIE_INCONSISTENTE: 'Serie inconsistente en reingreso',
+  SERVICE_PROXIMO: 'Service programado próximo',
 };
 
 export type AlertAction = 'REINGRESO' | 'TALLER' | 'INVENTARIO';
@@ -144,6 +148,32 @@ export function evaluarSerie(ordenes: ActiveOrderRow[]): NewAlert[] {
 }
 
 /**
+ * MNT-11 (#37): aviso `avisoDias` antes del próximo service; vencido pasa a
+ * crítica (otra clave: el aviso se resuelve solo).
+ */
+export function evaluarServiceProximo(equipos: ServiceDueRow[], hoy: string, avisoDias: number): NewAlert[] {
+  const out: NewAlert[] = [];
+  for (const e of equipos) {
+    const fecha = String(e.proximo_service_fecha).slice(0, 10);
+    const dias = diasEntre(hoy, fecha);
+    if (dias > avisoDias) continue;
+    const vencido = dias < 0;
+    out.push({
+      tipo: 'SERVICE_PROXIMO',
+      severidad: vencido ? 'CRITICA' : 'AVISO',
+      id_equipo: Number(e.id_equipo),
+      id_mantenimiento: null,
+      id_movimiento: null,
+      mensaje: vencido
+        ? `El service de ${nombreEquipo(e)} venció el ${fecha} (hace ${-dias} días).`
+        : `El service de ${nombreEquipo(e)} vence el ${fecha} (en ${dias} días).`,
+      clave_unica: `SERVICE_PROXIMO:${e.id_equipo}:${fecha}${vencido ? ':VENCIDO' : ''}`,
+    });
+  }
+  return out;
+}
+
+/**
  * MNT-10 (#36): alertas operativas calculadas con datos reales. El evaluador
  * crea las que faltan (sin duplicar por clave única) y resuelve solas las que
  * perdieron su causa. Corre al consultar, después de cada movimiento u orden y
@@ -160,6 +190,7 @@ export class AlertService {
       ...evaluarRetencion(movs, ahora, this.config.getNumber('RETENCION_AVISO_HORAS'), this.config.getNumber('RETENCION_CRITICA_HORAS')),
       ...evaluarTaller(ordenes, ahora, this.config.getNumber('TALLER_RECORDATORIO_DIAS'), this.config.getNumber('TALLER_LIMITE_DIAS')),
       ...evaluarSerie(ordenes),
+      ...evaluarServiceProximo(this.repo.servicesDue(), fechaClinica(ahora), this.config.getNumber('SERVICE_AVISO_DIAS')),
     ];
     const claves = new Set(deseadas.map((d) => d.clave_unica));
     const marca = nowDbTimestamp(ahora);

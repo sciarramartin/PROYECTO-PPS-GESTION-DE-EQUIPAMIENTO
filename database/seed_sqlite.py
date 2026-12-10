@@ -116,6 +116,8 @@ CREATE TABLE mantenimientos_equipos (
     estado_orden TEXT NOT NULL DEFAULT 'REPORTADA'
       CONSTRAINT ck_mantenimientos_estado CHECK (estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA')),
     criticidad TEXT CONSTRAINT ck_mantenimientos_criticidad CHECK (criticidad IS NULL OR criticidad IN ('CRITICA', 'NORMAL')),
+    tipo_mantenimiento TEXT NOT NULL DEFAULT 'CORRECTIVO'
+      CONSTRAINT ck_mantenimientos_tipo_mant CHECK (tipo_mantenimiento IN ('PREVENTIVO', 'CORRECTIVO')),
     falla_codigo TEXT,
     falla_declarada TEXT NOT NULL,
     fecha_reporte TEXT NOT NULL,

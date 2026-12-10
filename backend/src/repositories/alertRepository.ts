@@ -52,6 +52,14 @@ export interface ActiveOrderRow {
   nombre_articulo: string;
 }
 
+export interface ServiceDueRow {
+  id_equipo: number;
+  proximo_service_fecha: string;
+  numero_serie: string;
+  numero_sticker: string | null;
+  nombre_articulo: string;
+}
+
 const toNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 /**
@@ -81,6 +89,16 @@ export class AlertRepository {
        INNER JOIN equipos_biomedicos e ON e.id_equipo = o.id_equipo
        INNER JOIN articulos a ON a.articulo = e.articulo_id
        WHERE o.estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION')`
+    );
+  }
+
+  /** MNT-11: equipos activos con próximo service cargado. */
+  servicesDue(): ServiceDueRow[] {
+    return db.query<ServiceDueRow>(
+      `SELECT e.id_equipo, e.proximo_service_fecha, e.numero_serie, e.numero_sticker, a.nombre AS nombre_articulo
+       FROM equipos_biomedicos e
+       INNER JOIN articulos a ON a.articulo = e.articulo_id
+       WHERE e.proximo_service_fecha IS NOT NULL AND e.estado_operativo <> 'DE_BAJA'`
     );
   }
 

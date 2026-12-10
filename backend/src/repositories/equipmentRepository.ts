@@ -38,6 +38,10 @@ export class EquipmentRepository {
       mo.criticidad AS orden_activa_criticidad,
       mo.falla_declarada AS orden_activa_falla,
       mo.inconsistencia_serie AS orden_activa_inconsistencia,
+      e.ultimo_service_fecha,
+      e.proximo_service_fecha,
+      e.tipo_ultimo_mantenimiento,
+      e.frecuencia_service_dias,
       e.creado_el,
       e.actualizado_el
     FROM equipos_biomedicos e
@@ -292,6 +296,33 @@ export class EquipmentRepository {
     );
 
     return this.findById(id)!;
+  }
+
+  /** MNT-11 (#37): fechas de service (las valida y calcula el servicio). */
+  updateServiceData(
+    id: number,
+    data: {
+      ultimo_service_fecha: string | null;
+      proximo_service_fecha: string | null;
+      tipo_ultimo_mantenimiento: string | null;
+      frecuencia_service_dias: number | null;
+    },
+    ahora: string
+  ): void {
+    db.execute(
+      `UPDATE equipos_biomedicos
+       SET ultimo_service_fecha = ?, proximo_service_fecha = ?, tipo_ultimo_mantenimiento = ?,
+           frecuencia_service_dias = ?, actualizado_el = ?
+       WHERE id_equipo = ?`,
+      [
+        data.ultimo_service_fecha,
+        data.proximo_service_fecha,
+        data.tipo_ultimo_mantenimiento,
+        data.frecuencia_service_dias,
+        ahora,
+        id,
+      ]
+    );
   }
 
   softDelete(id: number, motivo: string): Equipment {
