@@ -15,7 +15,7 @@ import { NotificationCenter } from './components/notifications/NotificationCente
 import { PwaInstallPrompt } from './components/pwa/PwaInstallPrompt';
 import { Toast, ToastMessage } from './components/common/Toast';
 import { api, getStoredToken } from './services/api';
-import { DashboardSummary, Equipment, Location, AppNotification, AuthUser } from './types';
+import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES_MOVIMIENTOS } from './types';
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { LocationFormModal } from './components/locations/LocationFormModal';
@@ -362,14 +362,37 @@ export const App: React.FC = () => {
     setActiveTab('equipos');
   };
 
+  // MNT-03: solo ADMIN y supervisores registran préstamos y retornos. Sin sesión
+  // se puede abrir el modal y cargar los datos; al confirmar se pide el login.
+  const canRegisterMovements = !currentUser || (ROLES_MOVIMIENTOS as readonly string[]).includes(currentUser.rol);
+  const blockMovementForRole = (): boolean => {
+    if (canRegisterMovements) return false;
+    showToast(
+      'error',
+      'Acción no permitida',
+      `Tu rol (${currentUser?.rol}) no registra préstamos ni reingresos. Pedíselo a un supervisor.`
+    );
+    return true;
+  };
+
+  const handleRequireLoginForMovement = (reason: string, sessionExpired?: boolean) => {
+    if (sessionExpired) {
+      api.logout();
+      setCurrentUser(null);
+    }
+    handleOpenLogin(reason);
+  };
+
   // Handlers para abrir modales
   const handleOpenLoan = (eq?: Equipment, locationId?: number) => {
+    if (blockMovementForRole()) return;
     setLoanPreselectedEquipment(eq || null);
     setLoanPreselectedLocationId(locationId || null);
     setIsLoanModalOpen(true);
   };
 
   const handleOpenReturn = (eq: Equipment) => {
+    if (blockMovementForRole()) return;
     setReturnEquipment(eq);
     setIsReturnModalOpen(true);
   };
@@ -453,7 +476,7 @@ export const App: React.FC = () => {
           {activeTab !== 'ayuda' && (
             <div className={`flex items-center gap-2.5 shrink-0 ${activeTab === 'dashboard' ? 'w-full sm:w-auto' : ''}`}>
               {/* Acción principal: solo en el Tablero. El resto de las pantallas ya tiene su propio botón de asignar. */}
-              {activeTab === 'dashboard' && (
+              {activeTab === 'dashboard' && canRegisterMovements && (
                 <button
                   data-tour="tour-action-loan"
                   onClick={() => handleOpenLoan()}
@@ -689,6 +712,9 @@ export const App: React.FC = () => {
         preselectedEquipment={loanPreselectedEquipment}
         preselectedLocationId={loanPreselectedLocationId}
         onSuccess={handleMovementSuccess}
+        isAuthenticated={!!currentUser}
+        onRequireLogin={handleRequireLoginForMovement}
+        suspendEscape={isLoginModalOpen}
       />
 
       <ReturnModal
@@ -697,6 +723,9 @@ export const App: React.FC = () => {
         equipment={returnEquipment}
         locationList={locations}
         onSuccess={handleMovementSuccess}
+        isAuthenticated={!!currentUser}
+        onRequireLogin={handleRequireLoginForMovement}
+        suspendEscape={isLoginModalOpen}
       />
 
       <LabelPrintModal

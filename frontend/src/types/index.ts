@@ -207,6 +207,9 @@ export interface Movement {
   nombre_usuario_recibe?: string | null;
   estado_movimiento: EstadoMovimiento;
   observaciones?: string | null;
+  /** MNT-03: turno calculado por el servidor. */
+  turno_salida?: Turno | null;
+  turno_retorno?: Turno | null;
 }
 
 export interface CreateLoanDTO {
@@ -237,6 +240,7 @@ export interface AuthUser {
   email: string | null;
   rol: UserRole;
   activo: 'S' | 'N';
+  turno_asignado?: TurnoAsignado | null;
 }
 
 export interface CreateUserDTO {
@@ -245,6 +249,7 @@ export interface CreateUserDTO {
   nombre: string;
   email?: string | null;
   rol: UserRole;
+  turno_asignado?: TurnoAsignado | null;
 }
 
 export interface UpdateUserDTO {
@@ -252,6 +257,7 @@ export interface UpdateUserDTO {
   email?: string | null;
   rol?: UserRole;
   password?: string;
+  turno_asignado?: TurnoAsignado | null;
 }
 
 export interface AuditEntry {
@@ -282,4 +288,32 @@ export interface AppNotification {
     equipmentCode?: string;
     locationName?: string;
   };
+}
+
+// MNT-03 (#29): turnos y permisos por rol
+export type Turno = 'DIURNO' | 'NOCTURNO' | 'FIN_DE_SEMANA';
+export type TurnoAsignado = Turno | 'ROTATIVO';
+
+export const TURNO_LABELS: Record<TurnoAsignado, string> = {
+  DIURNO: 'Diurno',
+  NOCTURNO: 'Nocturno',
+  FIN_DE_SEMANA: 'Fin de semana',
+  ROTATIVO: 'Rotativo',
+};
+
+/** Roles que pueden registrar préstamos y retornos (misma matriz que el backend). */
+export const ROLES_MOVIMIENTOS = ['ADMIN', 'SUPERVISOR_GENERAL', 'SUPERVISOR_AREA'] as const;
+
+export interface ShiftReportEvent {
+  tipo: 'SALIDA' | 'RETORNO';
+  fecha: string;
+  turno: Turno;
+  usuario_id: number | null;
+  nombre_usuario: string | null;
+  movimiento: Movement;
+}
+
+export interface ShiftReport {
+  eventos: ShiftReportEvent[];
+  por_usuario: Array<{ usuario_id: number | null; nombre_usuario: string; salidas: number; retornos: number; total: number }>;
 }

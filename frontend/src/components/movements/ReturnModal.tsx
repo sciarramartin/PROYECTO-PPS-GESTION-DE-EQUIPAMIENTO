@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, ShieldCheck, CheckCircle2, AlertCircle, Building, MapPin, Sparkles, AlertTriangle } from 'lucide-react';
 import { Equipment, Location } from '../../types';
-import { api } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 import { useLt8Minutes } from '../common/useSystemConfig';
 
 interface ReturnModalProps {
@@ -10,6 +10,12 @@ interface ReturnModalProps {
   equipment: Equipment | null;
   locationList: Location[];
   onSuccess: (message: string) => void;
+  /** MNT-03: hay sesión iniciada con un rol que puede registrar movimientos. */
+  isAuthenticated: boolean;
+  /** Pide iniciar sesión sin cerrar este modal (lo cargado se conserva). */
+  onRequireLogin: (reason: string, sessionExpired?: boolean) => void;
+  /** Mientras otro modal (login) está encima, ESC no cierra este. */
+  suspendEscape?: boolean;
 }
 
 const formatEquipmentCode = (sticker: string | null | undefined): string => {
@@ -23,7 +29,10 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
   onClose,
   equipment,
   locationList,
-  onSuccess
+  onSuccess,
+  isAuthenticated,
+  onRequireLogin,
+  suspendEscape = false,
 }) => {
   const [desinfeccionRealizada, setDesinfeccionRealizada] = useState<boolean>(false);
   const [observaciones, setObservaciones] = useState<string>('');
@@ -62,18 +71,24 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
   // Manejar tecla ESC para cerrar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !suspendEscape) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, suspendEscape]);
 
   if (!isOpen || !equipment) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      const reason = 'Para registrar el reingreso tenés que iniciar sesión con tu usuario. Lo que cargaste se mantiene.';
+      setError(reason);
+      onRequireLogin(reason);
+      return;
+    }
     if (!desinfeccionRealizada) {
       setError(`Protocolo Sanitario Obligatorio: Debes certificar la desinfección con producto LT8 (${lt8Minutos} min) antes de retornar el equipo.`);
       return;
@@ -100,6 +115,12 @@ export const ReturnModal: React.FC<ReturnModalProps> = ({
       onSuccess(`Reingreso sanitario exitoso: ${equipment.nombre_articulo} (#${equipment.numero_sticker}) restituido a ${destinoNombre} como ${estadoFinal}.`);
       onClose();
     } catch (err: any) {
+      if ((err as ApiError)?.status === 401) {
+        const reason = 'Tu sesión venció. Iniciá sesión de nuevo para registrar el reingreso; lo que cargaste se mantiene.';
+        setError(reason);
+        onRequireLogin(reason, true);
+        return;
+      }
       console.error('Error al reingresar equipo:', err);
       setError(err.message || 'No se pudo registrar el reingreso del equipo.');
     } finally {

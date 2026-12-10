@@ -1,3 +1,6 @@
+import type { Turno } from '../utils/turno';
+
+export type { Turno };
 export type EstadoOperativo = 'DISPONIBLE' | 'EN_USO' | 'EN_MANTENIMIENTO' | 'DE_BAJA';
 export type TipoUbicacion = 'HABITACION' | 'DEPOSITO' | 'SERVICIO' | 'TALLER';
 
@@ -201,6 +204,10 @@ export interface Movement {
   nombre_usuario_recibe?: string | null;
   estado_movimiento: EstadoMovimiento;
   observaciones?: string | null;
+  /** MNT-03: turno de la salida, calculado en el servidor (no editable). */
+  turno_salida?: Turno | null;
+  /** MNT-03: turno del retorno, calculado en el servidor (no editable). */
+  turno_retorno?: Turno | null;
 }
 
 export interface CreateLoanDTO {
@@ -220,7 +227,11 @@ export interface AuthUser {
   email: string | null;
   rol: UserRole;
   activo: 'S' | 'N';
+  /** MNT-03: turno habitual del operador (para organizar supervisores por turno). */
+  turno_asignado?: TurnoAsignado | null;
 }
+
+export type TurnoAsignado = Turno | 'ROTATIVO';
 
 export interface CreateReturnDTO {
   id_equipo: number;

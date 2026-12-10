@@ -101,6 +101,20 @@ export function ensureConfigSchema(database: DatabaseSync): void {
   `);
 }
 
+/**
+ * MNT-03 (#29): turno habitual de cada operador, para organizar en el
+ * Backoffice a los supervisores de día, de noche y de fin de semana.
+ * Es informativo: el turno real de cada movimiento se calcula por su hora.
+ */
+export function ensureRolesSchema(database: DatabaseSync): void {
+  const cols = database.prepare("PRAGMA table_info('usuarios')").all() as Array<{ name: string }>;
+  if (cols.length > 0 && !cols.some((c) => c.name === 'turno_asignado')) {
+    database.exec(
+      "ALTER TABLE usuarios ADD COLUMN turno_asignado TEXT CHECK (turno_asignado IN ('DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA', 'ROTATIVO'));"
+    );
+  }
+}
+
 export class SqliteDatabase implements IDatabase {
   private db: DatabaseSync;
   private txDepth = 0;
@@ -123,6 +137,7 @@ export class SqliteDatabase implements IDatabase {
     }
     ensureAuditSchema(this.db);
     ensureConfigSchema(this.db);
+    ensureRolesSchema(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');
   }

@@ -179,7 +179,7 @@ export const openApiSpec = {
       post: {
         tags: ['Operación Guardia'],
         summary: 'Registrar préstamo rápido a sala/cama (transacción ACID)',
-        responses: { '201': { description: 'Préstamo registrado' }, '409': { description: 'Equipo no disponible' } },
+        responses: { '201': { description: 'Préstamo registrado' }, '401': { description: 'Sin sesión' }, '403': { description: 'Rol sin permiso' }, '409': { description: 'Equipo no disponible' } },
       },
     },
     '/api/movimientos/retorno': {
@@ -187,6 +187,19 @@ export const openApiSpec = {
         tags: ['Operación Guardia'],
         summary: 'Registrar reingreso con certificación obligatoria LT8',
         responses: { '200': { description: 'Reingreso confirmado' }, '400': { description: 'Falta tilde LT8' } },
+      },
+    },
+    '/api/movimientos': {
+      get: {
+        tags: ['Operación Guardia'],
+        summary: 'Reporte de movimientos por turno (DIURNO, NOCTURNO, FIN_DE_SEMANA), agrupado por usuario',
+        parameters: [
+          { name: 'turno', in: 'query', schema: { type: 'string', enum: ['DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA'] } },
+          { name: 'desde', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'hasta', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'usuario_id', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { '200': { description: 'Eventos y totales por usuario' }, '401': { description: 'Sin sesión' }, '403': { description: 'Rol sin permiso' } },
       },
     },
     '/api/configuracion/publica': {

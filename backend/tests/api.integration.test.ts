@@ -152,6 +152,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
 
     const loanBlocked = await request(app)
       .post('/api/movimientos/prestamo')
+      .set('Authorization', `Bearer ${guardiaToken}`)
       .send({ id_equipo: eqTaller.id_equipo, ubicacion_destino_id: 8 });
     expect(loanBlocked.status).toBe(409);
 
@@ -159,6 +160,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     const eqDisp = disp.body.data[0];
     const retWithoutLt8 = await request(app)
       .post('/api/movimientos/retorno')
+      .set('Authorization', `Bearer ${guardiaToken}`)
       .send({ id_equipo: eqDisp.id_equipo, desinfeccion_realizada: false });
     expect(retWithoutLt8.status).toBe(400);
   });
@@ -191,6 +193,98 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     } finally {
       dbMod.db.execute("UPDATE configuracion_sistema SET valor = '15' WHERE clave = 'LT8_MINUTOS'");
     }
+  });
+
+  it('MNT-03: préstamo y retorno exigen sesión (401) y rol habilitado (403)', async () => {
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const eq = disp.body.data[0];
+
+    const sinSesion = await request(app)
+      .post('/api/movimientos/prestamo')
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8, usuario_id: 1 });
+    expect(sinSesion.status).toBe(401);
+    const sinSesionRet = await request(app)
+      .post('/api/movimientos/retorno')
+      .send({ id_equipo: eq.id_equipo, desinfeccion_realizada: true, usuario_id: 1 });
+    expect(sinSesionRet.status).toBe(401);
+
+    const tecnico = await request(app).post('/api/auth/login').send({ login_name: 'pbassi', password: '1234' });
+    expect(tecnico.body.data.user.rol).toBe('TECNICO');
+    const tecToken = tecnico.body.data.token;
+    const prohibido = await request(app)
+      .post('/api/movimientos/prestamo')
+      .set('Authorization', `Bearer ${tecToken}`)
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
+    expect(prohibido.status).toBe(403);
+    const backoffice = await request(app).get('/api/usuarios').set('Authorization', `Bearer ${tecToken}`);
+    expect(backoffice.status).toBe(403);
+    const reporte = await request(app).get('/api/movimientos?turno=NOCTURNO').set('Authorization', `Bearer ${tecToken}`);
+    expect(reporte.status).toBe(403);
+
+    // Equipo sin cambios por los intentos rechazados
+    const after = await request(app).get(`/api/equipos/${eq.id_equipo}`);
+    expect(after.body.data.estado_operativo).toBe('DISPONIBLE');
+  });
+
+  it('MNT-03: el movimiento queda a nombre del usuario autenticado, con turno, aunque el cuerpo diga otro usuario', async () => {
+    const supArea = await request(app).post('/api/auth/login').send({ login_name: 'sup_uti', password: '1234' });
+    const areaToken = supArea.body.data.token;
+    const areaId = supArea.body.data.user.id_usuarios;
+
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const eq = disp.body.data[0];
+
+    const loan = await request(app)
+      .post('/api/movimientos/prestamo')
+      .set('Authorization', `Bearer ${areaToken}`)
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8, usuario_id: 1 });
+    expect(loan.status).toBe(201);
+    expect(loan.body.data.usuario_envia_id).toBe(areaId);
+    expect(['DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA']).toContain(loan.body.data.turno_salida);
+
+    const ret = await request(app)
+      .post('/api/movimientos/retorno')
+      .set('Authorization', `Bearer ${guardiaToken}`)
+      .send({ id_equipo: eq.id_equipo, desinfeccion_realizada: true, usuario_id: 1 });
+    expect(ret.status).toBe(200);
+    expect(ret.body.data.usuario_recibe_id).toBe(2);
+    expect(ret.body.data.usuario_envia_id).toBe(areaId);
+    expect(ret.body.data.turno_retorno).toBeTruthy();
+
+    // Reporte por turno agrupable por usuario
+    const turno = loan.body.data.turno_salida;
+    const hoy = new Date().toISOString().slice(0, 10);
+    const rep = await request(app)
+      .get(`/api/movimientos?turno=${turno}&desde=${hoy}&hasta=${hoy}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(rep.status).toBe(200);
+    expect(rep.body.data.eventos.every((e: any) => e.turno === turno)).toBe(true);
+    const grupoArea = rep.body.data.por_usuario.find((g: any) => g.usuario_id === areaId);
+    expect(grupoArea.salidas).toBeGreaterThanOrEqual(1);
+
+    const invalido = await request(app).get('/api/movimientos?turno=TARDE').set('Authorization', `Bearer ${adminToken}`);
+    expect(invalido.status).toBe(400);
+  });
+
+  it('MNT-03: el Backoffice crea supervisores con turno asignado', async () => {
+    const res = await request(app)
+      .post('/api/usuarios')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ login_name: 'sup_noche_test', password: '1234', nombre: 'Supervisor Nocturno', rol: 'SUPERVISOR_GENERAL', turno_asignado: 'NOCTURNO' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.turno_asignado).toBe('NOCTURNO');
+
+    const upd = await request(app)
+      .put(`/api/usuarios/${res.body.data.id_usuarios}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ turno_asignado: 'FIN_DE_SEMANA' });
+    expect(upd.body.data.turno_asignado).toBe('FIN_DE_SEMANA');
+
+    const bad = await request(app)
+      .put(`/api/usuarios/${res.body.data.id_usuarios}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ turno_asignado: 'TARDE' });
+    expect(bad.status).toBe(400);
   });
 
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
