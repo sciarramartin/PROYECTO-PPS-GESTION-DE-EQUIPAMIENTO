@@ -402,6 +402,26 @@ export interface PlanillaItem {
   observaciones: string;
 }
 
+/** MNT-14 (#40): calidad de datos. */
+export interface DataQualityCase {
+  id_equipo: number;
+  numero_serie: string;
+  numero_sticker: string | null;
+  articulo: string;
+  servicio: string;
+  estado_operativo: string;
+  motivo: string;
+  observacion: string | null;
+  regularizado: boolean;
+  revisado_por: string | null;
+  revisado_el: string | null;
+}
+export interface DataQualityReport {
+  total_casos: number;
+  pendientes: number;
+  grupos: Array<{ tipo: string; etiqueta: string; cantidad: number; pendientes: number; equipos: DataQualityCase[] }>;
+}
+
 /** MNT-10 (#36): alerta operativa calculada en el backend. */
 export interface OperationalAlert {
   id_alerta: number;

@@ -339,6 +339,13 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 
 ---
 
+### 3.8. Tabla `calidad_datos_revisiones` (Calidad de datos, MNT-14)
+* **Propósito:** Observación y marca "regularizado" de cada equipo con datos dudosos. La detección se calcula en el servicio (`GET /api/reportes/calidad-datos`): serie ficticia o ilegible (`S/N 01`, `SIN SERIE`, `N/A`...), sin servicio base (dueño genérico como Taller o "sin asignar"), sin habilitación ministerial y código atípico o de prueba (stickers con 4 o más dígitos como `R-033333` o `R-10000`, o con "prueba"/"test"). Script SQL Server: `database/13_calidad_datos.sql`.
+* **Claves:** PK (`id_equipo`, `tipo`); `regularizado` `BIT` con `CHECK`; marcar un caso como regularizado exige una observación que lo justifique.
+* **Antes de producción:** corregir o dar de baja los códigos de prueba y cargar las series reales y el servicio base con los datos del relevamiento; los casos que no puedan corregirse quedan regularizados con su justificación.
+
+---
+
 ## 4. Matriz de Integridad Referencial y Acciones en Cascada
 
 | Tabla Origen (FK) | Columna FK | Tabla Destino (PK) | Columna PK | Acción al Eliminar (`ON DELETE`) |

@@ -1186,6 +1186,50 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
   });
 
+  it('MNT-14: reporte de calidad de datos con casos conocidos y regularización', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    expect((await request(app).get('/api/reportes/calidad-datos').set(auth(guardiaToken))).status).toBe(403);
+
+    // Equipo con serie ficticia (se elimina al final: no tiene historial)
+    const alta = await request(app).post('/api/equipos').set(auth(adminToken))
+      .send({ articulo_id: 4001, numero_serie: 'S/N 01', deposito_propietario_id: 1 });
+    expect(alta.status).toBe(201);
+    const idFicticio = alta.body.data.id_equipo;
+
+    const rep = await request(app).get('/api/reportes/calidad-datos').set(auth(adminToken));
+    expect(rep.status).toBe(200);
+    const grupo = (tipo: string) => rep.body.data.grupos.find((g: any) => g.tipo === tipo);
+    expect(grupo('SERIE_FICTICIA').equipos.some((c: any) => c.id_equipo === idFicticio)).toBe(true);
+    const atipicos = grupo('CODIGO_ATIPICO').equipos.map((c: any) => c.numero_sticker);
+    expect(atipicos).toEqual(expect.arrayContaining(['R-033333', 'R-10000']));
+    expect(grupo('SIN_HABILITACION').cantidad).toBe(
+      (await request(app).get('/api/equipos?habilitado=0')).body.data.length
+    );
+
+    // Regularizar exige justificación
+    const sinObs = await request(app).put(`/api/reportes/calidad-datos/${idFicticio}/SERIE_FICTICIA`).set(auth(adminToken))
+      .send({ regularizado: true });
+    expect(sinObs.status).toBe(400);
+    const noAplica = await request(app).put(`/api/reportes/calidad-datos/${idFicticio}/CODIGO_ATIPICO`).set(auth(adminToken))
+      .send({ observacion: 'x' });
+    expect(noAplica.status).toBe(404);
+    const ok = await request(app).put(`/api/reportes/calidad-datos/${idFicticio}/SERIE_FICTICIA`).set(auth(adminToken))
+      .send({ observacion: 'Placa ilegible: se pidió la serie al proveedor', regularizado: true });
+    expect(ok.status).toBe(200);
+    const tras = (await request(app).get('/api/reportes/calidad-datos').set(auth(adminToken))).body.data;
+    const caso = tras.grupos.find((g: any) => g.tipo === 'SERIE_FICTICIA').equipos.find((c: any) => c.id_equipo === idFicticio);
+    expect(caso).toMatchObject({ regularizado: true, observacion: 'Placa ilegible: se pidió la serie al proveedor' });
+    expect(tras.pendientes).toBe(rep.body.data.pendientes - 1);
+
+    // Exportable a Excel
+    const xlsx = await request(app).get('/api/reportes/calidad-datos?formato=xlsx').set(auth(adminToken));
+    expect(xlsx.status).toBe(200);
+    expect(xlsx.headers['content-type']).toContain('spreadsheetml');
+
+    // La eliminación de un equipo sin historial arrastra sus revisiones de calidad
+    expect((await request(app).delete(`/api/equipos/${idFicticio}`).set(auth(adminToken))).status).toBe(200);
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

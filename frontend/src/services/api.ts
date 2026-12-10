@@ -32,6 +32,7 @@ import {
   OperationalAlert,
   HabilitacionReport,
   PlanillaItem,
+  DataQualityReport,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -461,6 +462,29 @@ export const api = {
     if (!res.ok) {
       const json = await res.json().catch(() => null);
       const error = new Error(json?.message || json?.detail || `Error HTTP ${res.status}`) as ApiError;
+      error.status = res.status;
+      throw error;
+    }
+    return res.blob();
+  },
+
+  // --- MNT-14 (#40): calidad de datos ---
+  async getDataQuality(): Promise<DataQualityReport> {
+    const json = await apiRequest<{ data: DataQualityReport }>('/reportes/calidad-datos');
+    return json.data;
+  },
+
+  async saveDataQualityReview(idEquipo: number, tipo: string, dto: { observacion: string; regularizado: boolean }): Promise<void> {
+    await apiRequest(`/reportes/calidad-datos/${idEquipo}/${tipo}`, { method: 'PUT', body: JSON.stringify(dto) });
+  },
+
+  async downloadDataQualityXlsx(): Promise<Blob> {
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/reportes/calidad-datos?formato=xlsx`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const error = new Error(`Error HTTP ${res.status}`) as ApiError;
       error.status = res.status;
       throw error;
     }

@@ -250,6 +250,22 @@ export const openApiSpec = {
           responses: { '200': { description: 'Filas en JSON o archivo .xlsx' }, '400': { description: 'Formato inválido' } },
         },
     },
+    '/api/reportes/calidad-datos': {
+        get: {
+          tags: ['Reportes'],
+          summary: 'MNT-14: equipos con datos dudosos por grupo (serie ficticia, sin servicio base, sin habilitación, código atípico). formato=xlsx para exportar. Solo ADMIN.',
+          security: [{ BearerAuth: [] }],
+          responses: { '200': { description: 'Grupos con cantidad, pendientes y equipos' } },
+        },
+    },
+    '/api/reportes/calidad-datos/{id_equipo}/{tipo}': {
+        put: {
+          tags: ['Reportes'],
+          summary: 'MNT-14: observación y marca "regularizado" de un caso (la marca exige observación). Solo ADMIN.',
+          security: [{ BearerAuth: [] }],
+          responses: { '200': { description: 'Guardado' }, '400': { description: 'Falta la justificación o tipo inválido' }, '404': { description: 'El equipo no tiene esa inconsistencia' } },
+        },
+    },
     '/api/reportes/habilitacion': {
         get: {
           tags: ['Reportes'],

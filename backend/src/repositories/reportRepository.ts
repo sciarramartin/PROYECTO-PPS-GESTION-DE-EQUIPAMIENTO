@@ -35,6 +35,26 @@ export interface PlanillaRow {
   numero_acta_papel: string | null;
 }
 
+export interface QualityEquipmentRow {
+  id_equipo: number;
+  numero_serie: string;
+  numero_sticker: string | null;
+  codigo_qr: string;
+  articulo: string;
+  nombre_servicio: string;
+  habilitado_ministerio: number;
+  estado_operativo: string;
+}
+
+export interface QualityReviewRow {
+  id_equipo: number;
+  tipo: string;
+  observacion: string | null;
+  regularizado: number;
+  actualizado_el: string;
+  nombre_usuario: string | null;
+}
+
 const CATEGORIA_SQL = `COALESCE(NULLIF(a.categoria, ''), 'OTRO')`;
 
 /**
@@ -114,6 +134,58 @@ export class ReportRepository {
         orden_id: r.orden_id === null || r.orden_id === undefined ? null : Number(r.orden_id),
         nombre_servicio: String(r.nombre_servicio).trim(),
       }));
+  }
+
+  /** MNT-14 (#40): equipos activos para evaluar la calidad de los datos. */
+  qualityEquipment(): QualityEquipmentRow[] {
+    return db
+      .query<Record<string, unknown>>(
+        `SELECT e.id_equipo, e.numero_serie, e.numero_sticker, e.codigo_qr, a.nombre AS articulo,
+                d.nombre AS nombre_servicio, e.habilitado_ministerio, e.estado_operativo
+         FROM equipos_biomedicos e
+         INNER JOIN articulos a ON a.articulo = e.articulo_id
+         LEFT JOIN depositos d ON d.id_depositos = e.deposito_propietario_id
+         WHERE e.estado_operativo <> 'DE_BAJA'
+         ORDER BY e.id_equipo`
+      )
+      .map((r) => ({
+        ...(r as unknown as QualityEquipmentRow),
+        id_equipo: Number(r.id_equipo),
+        habilitado_ministerio: Number(r.habilitado_ministerio),
+        nombre_servicio: r.nombre_servicio ? String(r.nombre_servicio).trim() : '',
+      }));
+  }
+
+  qualityReviews(): QualityReviewRow[] {
+    return db
+      .query<Record<string, unknown>>(
+        `SELECT r.id_equipo, r.tipo, r.observacion, r.regularizado, r.actualizado_el, u.nombre AS nombre_usuario
+         FROM calidad_datos_revisiones r
+         LEFT JOIN usuarios u ON u.id_usuarios = r.actualizado_por`
+      )
+      .map((r) => ({
+        ...(r as unknown as QualityReviewRow),
+        id_equipo: Number(r.id_equipo),
+        regularizado: Number(r.regularizado),
+      }));
+  }
+
+  /** Guarda la revisión (verifica existencia en vez de INSERT OR IGNORE / UPSERT). */
+  saveQualityReview(idEquipo: number, tipo: string, observacion: string | null, regularizado: boolean, usuario: number, ahora: string): void {
+    const existe = db.queryOne('SELECT id_equipo FROM calidad_datos_revisiones WHERE id_equipo = ? AND tipo = ?', [idEquipo, tipo]);
+    if (existe) {
+      db.execute(
+        `UPDATE calidad_datos_revisiones SET observacion = ?, regularizado = ?, actualizado_por = ?, actualizado_el = ?
+         WHERE id_equipo = ? AND tipo = ?`,
+        [observacion, regularizado ? 1 : 0, usuario, ahora, idEquipo, tipo]
+      );
+    } else {
+      db.execute(
+        `INSERT INTO calidad_datos_revisiones (id_equipo, tipo, observacion, regularizado, actualizado_por, actualizado_el)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [idEquipo, tipo, observacion, regularizado ? 1 : 0, usuario, ahora]
+      );
+    }
   }
 
   /** MNT-12: habilitación por familia de equipo (bombas, respiradores...). */

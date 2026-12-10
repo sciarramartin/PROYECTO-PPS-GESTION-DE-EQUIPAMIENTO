@@ -415,6 +415,10 @@ export class EquipmentRepository {
       );
     }
 
+    // Datos derivados sin valor histórico (alertas calculadas y revisiones de calidad, MNT-10/MNT-14).
+    db.execute('DELETE FROM alertas_lecturas WHERE id_alerta IN (SELECT id_alerta FROM alertas WHERE id_equipo = ?)', [id]);
+    db.execute('DELETE FROM alertas WHERE id_equipo = ?', [id]);
+    db.execute('DELETE FROM calidad_datos_revisiones WHERE id_equipo = ?', [id]);
     db.execute('DELETE FROM equipos_biomedicos WHERE id_equipo = ?', [id]);
   }
 }

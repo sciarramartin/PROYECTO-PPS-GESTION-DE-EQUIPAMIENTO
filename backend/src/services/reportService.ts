@@ -1,5 +1,6 @@
 import { PlanillaRow, ReportRepository } from '../repositories/reportRepository';
-import { BadRequestError } from '../errors/AppError';
+import { BadRequestError, NotFoundError } from '../errors/AppError';
+import { nowDbTimestamp } from '../utils/turno';
 import { buildXlsx } from '../utils/xlsx';
 
 /**
@@ -95,9 +96,133 @@ const item = (total: number, habilitados: number, enTramite: number): Habilitaci
   porcentaje_habilitado: total > 0 ? Math.round((habilitados / total) * 100) : 0,
 });
 
+// ---------------------------------------------------------------- MNT-14 (#40)
+export type DataQualityType = 'SERIE_FICTICIA' | 'SIN_SERVICIO_BASE' | 'SIN_HABILITACION' | 'CODIGO_ATIPICO';
+
+export const CALIDAD_ETIQUETAS: Record<DataQualityType, string> = {
+  SERIE_FICTICIA: 'Serie ficticia o ilegible',
+  SIN_SERVICIO_BASE: 'Sin servicio base',
+  SIN_HABILITACION: 'Sin habilitación ministerial',
+  CODIGO_ATIPICO: 'Código atípico o de prueba',
+};
+
+/** Series que no identifican al equipo: "S/N 01", "SIN SERIE", "N/A", "0000", "XXX", muy cortas. */
+export function esSerieFicticia(serie: string): boolean {
+  const s = serie.trim();
+  if (s.length < 3) return true;
+  if (/^(s\s*\/\s*n|s\.?\s*n\.?|sn|n\s*\/\s*a|na|sin\s*(n(u|ú)mero|nro|n°)?\s*(de\s*)?serie|ilegible)\b[\s\-_.#°]*\d{0,3}$/i.test(s)) return true;
+  if (/^(0+|x+|-+|\?+)$/i.test(s)) return true;
+  return /\b(prueba|test|demo)\b/i.test(s);
+}
+
+/** Servicio dueño genérico (taller, sin asignar, pool) en lugar de un servicio clínico. */
+export function esServicioGenerico(nombre: string): boolean {
+  return !nombre || /taller|mantenimiento|sin (servicio|asignar)|a asignar|pool|general|stock/i.test(nombre);
+}
+
+/** Stickers o QR de prueba: palabras de prueba o numeración fuera de rango (ej. R-033333, R-10000). */
+export function esCodigoAtipico(sticker: string | null, qr: string): boolean {
+  const st = (sticker ?? '').trim();
+  if (/(prueba|test|demo|xxx)/i.test(st) || /(prueba|test|demo)/i.test(qr)) return true;
+  const digitos = st.replace(/\D/g, '');
+  return digitos.length >= 4;
+}
+
+export interface DataQualityCase {
+  id_equipo: number;
+  numero_serie: string;
+  numero_sticker: string | null;
+  articulo: string;
+  servicio: string;
+  estado_operativo: string;
+  motivo: string;
+  observacion: string | null;
+  regularizado: boolean;
+  revisado_por: string | null;
+  revisado_el: string | null;
+}
+
 /** Reportes de gestión (solo lectura). */
 export class ReportService {
   private repo = new ReportRepository();
+
+  /** MNT-14 (#40): equipos con datos dudosos agrupados por tipo de inconsistencia. */
+  calidadDatos() {
+    const revisiones = new Map(this.repo.qualityReviews().map((r) => [`${r.id_equipo}:${r.tipo}`, r]));
+    const grupos: Record<DataQualityType, DataQualityCase[]> = {
+      SERIE_FICTICIA: [],
+      SIN_SERVICIO_BASE: [],
+      SIN_HABILITACION: [],
+      CODIGO_ATIPICO: [],
+    };
+    for (const e of this.repo.qualityEquipment()) {
+      const detectados: Array<[DataQualityType, string]> = [];
+      if (esSerieFicticia(e.numero_serie)) detectados.push(['SERIE_FICTICIA', `Serie "${e.numero_serie}"`]);
+      if (esServicioGenerico(e.nombre_servicio)) {
+        detectados.push(['SIN_SERVICIO_BASE', e.nombre_servicio ? `Asignado a "${e.nombre_servicio}"` : 'Sin servicio']);
+      }
+      if (e.habilitado_ministerio !== 1) detectados.push(['SIN_HABILITACION', 'Fuera de la planilla ministerial']);
+      if (esCodigoAtipico(e.numero_sticker, e.codigo_qr)) detectados.push(['CODIGO_ATIPICO', `Sticker "${e.numero_sticker ?? ''}"`]);
+      for (const [tipo, motivo] of detectados) {
+        const rev = revisiones.get(`${e.id_equipo}:${tipo}`);
+        grupos[tipo].push({
+          id_equipo: e.id_equipo,
+          numero_serie: e.numero_serie,
+          numero_sticker: e.numero_sticker,
+          articulo: e.articulo,
+          servicio: e.nombre_servicio,
+          estado_operativo: e.estado_operativo,
+          motivo,
+          observacion: rev?.observacion ?? null,
+          regularizado: rev?.regularizado === 1,
+          revisado_por: rev?.nombre_usuario ?? null,
+          revisado_el: rev?.actualizado_el ?? null,
+        });
+      }
+    }
+    const lista = (Object.keys(grupos) as DataQualityType[]).map((tipo) => ({
+      tipo,
+      etiqueta: CALIDAD_ETIQUETAS[tipo],
+      cantidad: grupos[tipo].length,
+      pendientes: grupos[tipo].filter((c) => !c.regularizado).length,
+      equipos: grupos[tipo],
+    }));
+    return {
+      total_casos: lista.reduce((n, g) => n + g.cantidad, 0),
+      pendientes: lista.reduce((n, g) => n + g.pendientes, 0),
+      grupos: lista,
+    };
+  }
+
+  /** MNT-14: observación y marca "regularizado" de un caso. */
+  guardarRevision(idEquipo: number, tipoIn: string, dto: { observacion?: unknown; regularizado?: unknown }, usuario: number): void {
+    const tipo = String(tipoIn || '').toUpperCase() as DataQualityType;
+    if (!CALIDAD_ETIQUETAS[tipo]) {
+      throw BadRequestError(`Tipo inválido. Permitidos: ${Object.keys(CALIDAD_ETIQUETAS).join(', ')}`);
+    }
+    if (!Number.isInteger(idEquipo) || idEquipo <= 0) throw BadRequestError('Equipo inválido.');
+    const obs = dto.observacion === undefined || dto.observacion === null ? null : String(dto.observacion).trim().slice(0, 500) || null;
+    const regularizado = dto.regularizado === true || dto.regularizado === 1 || dto.regularizado === '1';
+    if (regularizado && !obs) {
+      throw BadRequestError('Para marcar un caso como regularizado indicá la justificación en la observación.');
+    }
+    const caso = this.calidadDatos().grupos.find((g) => g.tipo === tipo)?.equipos.find((c) => c.id_equipo === idEquipo);
+    if (!caso) throw NotFoundError(`El equipo ${idEquipo} no tiene la inconsistencia ${tipo}.`);
+    this.repo.saveQualityReview(idEquipo, tipo, obs, regularizado, usuario, nowDbTimestamp());
+  }
+
+  calidadDatosXlsx(): Buffer {
+    const data = this.calidadDatos();
+    const filas = data.grupos.flatMap((g) =>
+      g.equipos.map((c) => [g.etiqueta, c.numero_sticker ?? '', c.numero_serie, c.articulo, c.servicio, c.motivo, c.regularizado ? 'Sí' : 'No', c.observacion ?? ''])
+    );
+    return buildXlsx(
+      'Calidad de datos',
+      ['Inconsistencia', 'Sticker', 'N° de serie', 'Modelo', 'Servicio', 'Detalle', 'Regularizado', 'Observación'],
+      filas,
+      [26, 12, 18, 36, 26, 30, 12, 50]
+    );
+  }
 
   /** MNT-13 (#39): filas de la planilla ministerial con los filtros pedidos. */
   planilla(filtros: { servicio?: number; sede?: number; incluir_bajas?: boolean }): PlanillaItem[] {

@@ -32,6 +32,32 @@ export class ReportController {
     }
   };
 
+  /** MNT-14 (#40): GET /api/reportes/calidad-datos?formato=json|xlsx */
+  calidadDatos = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      if (String(req.query.formato || '').toLowerCase() === 'xlsx') {
+        const fecha = new Date().toISOString().slice(0, 10);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="calidad-datos-${fecha}.xlsx"`);
+        res.send(this.service.calidadDatosXlsx());
+        return;
+      }
+      res.json({ success: true, data: this.service.calidadDatos() });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** MNT-14: PUT /api/reportes/calidad-datos/:id_equipo/:tipo { observacion, regularizado } (ADMIN) */
+  guardarRevision = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      this.service.guardarRevision(Number(req.params.id_equipo), String(req.params.tipo), req.body || {}, req.user!.id_usuarios);
+      res.json({ success: true, message: 'Revisión guardada.' });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   /** MNT-12 (#38): GET /api/reportes/habilitacion */
   habilitacion = (_req: Request, res: Response, next: NextFunction): void => {
     try {

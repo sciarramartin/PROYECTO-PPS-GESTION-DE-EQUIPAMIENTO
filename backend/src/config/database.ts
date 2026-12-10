@@ -324,6 +324,31 @@ export function ensureServiceDatesSchema(database: DatabaseSync): void {
   }
 }
 
+/** MNT-14 (#40): tipos de inconsistencia de datos. */
+export const DATA_QUALITY_TYPES = ['SERIE_FICTICIA', 'SIN_SERVICIO_BASE', 'SIN_HABILITACION', 'CODIGO_ATIPICO'] as const;
+
+/**
+ * MNT-14 (#40): observación y marca "regularizado" por equipo y tipo de
+ * inconsistencia (la detección se calcula en el servicio). Idempotente.
+ */
+export function ensureDataQualitySchema(database: DatabaseSync): void {
+  const hasEquipos = database
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'equipos_biomedicos'")
+    .get();
+  if (!hasEquipos) return;
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS calidad_datos_revisiones (
+      id_equipo INTEGER NOT NULL REFERENCES equipos_biomedicos(id_equipo),
+      tipo TEXT NOT NULL CONSTRAINT ck_calidad_tipo CHECK (tipo IN (${DATA_QUALITY_TYPES.map((t) => `'${t}'`).join(', ')})),
+      observacion TEXT,
+      regularizado INTEGER NOT NULL DEFAULT 0 CONSTRAINT ck_calidad_regularizado CHECK (regularizado IN (0, 1)),
+      actualizado_por INTEGER REFERENCES usuarios(id_usuarios),
+      actualizado_el TEXT NOT NULL,
+      PRIMARY KEY (id_equipo, tipo)
+    );
+  `);
+}
+
 /** MNT-10 (#36): tipos de alerta operativa (los no evaluados todavía quedan reservados). */
 export const ALERT_TYPES = [
   'RETENIDO_48H',
@@ -477,6 +502,7 @@ export class SqliteDatabase implements IDatabase {
     ensureMaintenanceSchema(this.db);
     ensureServiceDatesSchema(this.db);
     ensureAlertsSchema(this.db);
+    ensureDataQualitySchema(this.db);
     regularizeWorkshopOrders(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');
