@@ -15,7 +15,8 @@ export class MaintenanceController {
 
   list = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { estado, tipo_taller, id_equipo, remito, folio, serie, antiguedad_min, limit, offset } = req.query;
+      const { estado, tipo_taller, id_equipo, remito, folio, serie, antiguedad_min, semaforo, servicio, orden, limit, offset } =
+        req.query;
       const data = this.service.list({
         estado: estado ? String(estado) : undefined,
         tipo_taller: tipo_taller ? String(tipo_taller) : undefined,
@@ -24,6 +25,9 @@ export class MaintenanceController {
         folio: folio ? String(folio) : undefined,
         serie: serie ? String(serie) : undefined,
         antiguedad_min: antiguedad_min !== undefined ? Number(antiguedad_min) : undefined,
+        semaforo: semaforo ? String(semaforo) : undefined,
+        deposito_id: servicio ? Number(servicio) : undefined,
+        orden: orden ? String(orden) : undefined,
         limit: limit ? Number(limit) : undefined,
         offset: offset ? Number(offset) : undefined,
       });
@@ -88,6 +92,16 @@ export class MaintenanceController {
     try {
       const data = this.service.patch(Number(req.params.id), req.body || {}, req.user, req.correlationId);
       res.json({ success: true, message: `Orden #${data.id_mantenimiento} actualizada.`, data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /** MNT-08 (#34): reclamo al taller o al proveedor con fecha y nota. */
+  claim = (req: Request, res: Response, next: NextFunction): void => {
+    try {
+      const data = this.service.claim(Number(req.params.id), req.body?.nota, req.user, req.correlationId);
+      res.json({ success: true, message: `Reclamo registrado en la orden #${data.id_mantenimiento}.`, data });
     } catch (error) {
       next(error);
     }

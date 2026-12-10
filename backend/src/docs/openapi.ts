@@ -208,7 +208,7 @@ export const openApiSpec = {
       },
     },
     '/api/mantenimientos': {
-        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado, tipo_taller, id_equipo, antiguedad_min, remito, folio, serie; más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller y turno_reporte' } } },
+        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado —acepta "activas"—, tipo_taller, id_equipo, servicio, semaforo, antiguedad_min, remito, folio, serie; orden=antiguedad, más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller, semaforo, recordatorios_generados y turno_reporte' } } },
     },
     '/api/mantenimientos/falla': {
         post: { tags: ['Mantenimiento'], summary: 'Reportar falla: crea la orden REPORTADA, bloquea el equipo y cierra el traslado activo', responses: { '201': { description: 'Orden creada' }, '404': { description: 'Equipo inexistente' }, '409': { description: 'Orden activa o equipo de baja' } } },
@@ -225,6 +225,13 @@ export const openApiSpec = {
     },
     '/api/mantenimientos/{id}/anular': {
         post: { tags: ['Mantenimiento'], summary: 'Anular por error de carga (desde REPORTADA o ABIERTA)', responses: { '200': { description: 'Orden ANULADA' }, '409': { description: 'Transición inválida' } } },
+    },
+    '/api/mantenimientos/{id}/reclamar': {
+        post: {
+          tags: ['Mantenimiento'],
+          summary: 'MNT-08: registrar un reclamo al taller o al proveedor (fecha y nota)',
+          responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
+        },
     },
     '/api/equipos/{id}/mantenimientos': {
         get: { tags: ['Mantenimiento'], summary: 'Órdenes de mantenimiento de un equipo', responses: { '200': { description: 'Historial de órdenes' } } },

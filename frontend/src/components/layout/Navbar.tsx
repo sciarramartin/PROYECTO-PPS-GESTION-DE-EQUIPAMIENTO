@@ -1,8 +1,8 @@
 import React from 'react';
-import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck, HelpCircle } from 'lucide-react';
+import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck, HelpCircle, Wrench } from 'lucide-react';
 import { AuthUser } from '../../types';
 
-export type AppTab = 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin' | 'ayuda';
+export type AppTab = 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin' | 'ayuda';
 
 interface NavbarProps {
   activeTab: AppTab;
@@ -29,6 +29,7 @@ const NAV_ITEMS: NavItem[] = [
   { tab: 'dashboard', label: 'Tablero', icon: Activity },
   { tab: 'equipos', label: 'Inventario', icon: Monitor },
   { tab: 'traslados', label: 'Traslados', icon: ArrowLeftRight },
+  { tab: 'taller', label: 'Taller', icon: Wrench },
   { tab: 'ubicaciones', label: 'Sectores', icon: Building2 },
   { tab: 'admin', label: 'Admin', icon: ShieldCheck, adminOnly: true },
 ];
@@ -281,7 +282,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label="Secciones principales (móvil)"
         data-tour="tour-nav-mobile"
         className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl pt-1 px-1 grid ${
-          isAdmin ? 'grid-cols-5' : 'grid-cols-4'
+          isAdmin ? 'grid-cols-6' : 'grid-cols-5'
         } items-center safe-bottom`}
       >
         {items.map(({ tab, label, icon: Icon }) => {

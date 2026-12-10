@@ -169,6 +169,9 @@ export interface DashboardSummary {
   categorias?: CategorySummary[];
   /** MNT-04: órdenes activas con falla crítica. */
   fallas_criticas?: number;
+  /** MNT-08: órdenes activas que superan el límite de días en taller. */
+  taller_en_rojo?: number;
+  taller_en_ambar?: number;
   bombas: {
     total: number;
     disponibles: number;
@@ -348,6 +351,8 @@ export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CER
 export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
 export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
+/** MNT-08 (#34): verde menos de 7 días, ámbar hasta el límite, rojo desde el límite. */
+export type WorkshopSemaphore = 'VERDE' | 'AMBAR' | 'ROJO';
 
 export interface MaintenanceOrder {
   id_mantenimiento: number;
@@ -379,6 +384,8 @@ export interface MaintenanceOrder {
   motivo_demora: string | null;
   fecha_ultimo_recordatorio: string | null;
   fecha_reclamo: string | null;
+  /** MNT-08: nota del último reclamo. */
+  nota_reclamo?: string | null;
   fecha_devolucion: string | null;
   numero_serie_devuelto: string | null;
   inconsistencia_serie: boolean;
@@ -391,6 +398,12 @@ export interface MaintenanceOrder {
   fecha_cierre: string | null;
   observaciones: string | null;
   dias_en_taller: number;
+  /** MNT-08: semáforo de permanencia (solo órdenes activas). */
+  semaforo?: WorkshopSemaphore | null;
+  recordatorios_generados?: number;
+  proximo_recordatorio_en_dias?: number | null;
+  deposito_propietario_id?: number;
+  nombre_servicio_propietario?: string | null;
   turno_reporte: Turno | null;
   /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
   services_anteriores?: MaintenanceOrder[];

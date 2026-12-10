@@ -778,6 +778,86 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(huerfanos).toEqual([]);
   });
 
+  it('MNT-08: pantalla Taller con semáforo por antigüedad, recordatorios, reclamos y contador en el Tablero', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const { db } = await import('../src/config/database');
+    const { nowDbTimestamp } = await import('../src/utils/turno');
+    const haceDias = (d: number) => nowDbTimestamp(new Date(Date.now() - d * 86400000 - 3600000));
+
+    // Listado de activas, más antiguas primero, con semáforo calculado
+    const activas = await request(app).get('/api/mantenimientos?estado=activas&orden=antiguedad').set(auth(guardiaToken));
+    expect(activas.status).toBe(200);
+    for (const o of activas.body.data) {
+      expect(['REPORTADA', 'ABIERTA', 'EN_REPARACION']).toContain(o.estado_orden);
+      expect(['VERDE', 'AMBAR', 'ROJO']).toContain(o.semaforo);
+    }
+    const dias = activas.body.data.map((o: any) => o.dias_en_taller);
+    expect(dias).toEqual([...dias].sort((a: number, b: number) => b - a));
+
+    expect((await request(app).get('/api/mantenimientos?semaforo=GRIS').set(auth(guardiaToken))).status).toBe(400);
+    expect((await request(app).get('/api/mantenimientos?orden=fecha').set(auth(guardiaToken))).status).toBe(400);
+
+    // Orden derivada hace 14 días: ámbar y dos recordatorios (7 y 14)
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[2];
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'DISPLAY' });
+    expect(falla.status).toBe(201);
+    const id = falla.body.data.id_mantenimiento;
+
+    const reclamoAntes = await request(app).post(`/api/mantenimientos/${id}/reclamar`).set(auth(guardiaToken))
+      .send({ nota: 'Llamado al taller' });
+    expect(reclamoAntes.status).toBe(409);
+
+    const derivada = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 34', libro_servicio_id: 1 });
+    expect(derivada.status).toBe(200);
+    expect(derivada.body.data.semaforo).toBe('VERDE');
+
+    db.execute('UPDATE mantenimientos_equipos SET fecha_envio = ? WHERE id_mantenimiento = ?', [haceDias(14), id]);
+    const a14 = (await request(app).get(`/api/mantenimientos/${id}`).set(auth(guardiaToken))).body.data;
+    expect(a14.dias_en_taller).toBe(14);
+    expect(a14.semaforo).toBe('AMBAR');
+    expect(a14.recordatorios_generados).toBe(2);
+    expect(a14.proximo_recordatorio_en_dias).toBe(7);
+
+    // 15 días: rojo y cuenta en el Tablero
+    const tableroAntes = (await request(app).get('/api/dashboard/resumen')).body.data;
+    db.execute('UPDATE mantenimientos_equipos SET fecha_envio = ? WHERE id_mantenimiento = ?', [haceDias(15), id]);
+    const a15 = (await request(app).get(`/api/mantenimientos/${id}`).set(auth(guardiaToken))).body.data;
+    expect(a15.semaforo).toBe('ROJO');
+    const tableroDespues = (await request(app).get('/api/dashboard/resumen')).body.data;
+    expect(tableroDespues.taller_en_rojo).toBe(tableroAntes.taller_en_rojo + 1);
+
+    const rojas = (await request(app).get('/api/mantenimientos?estado=activas&semaforo=ROJO').set(auth(guardiaToken))).body.data;
+    expect(rojas.some((o: any) => o.id_mantenimiento === id)).toBe(true);
+    expect(rojas.every((o: any) => o.semaforo === 'ROJO')).toBe(true);
+
+    const porServicio = (await request(app)
+      .get(`/api/mantenimientos?estado=activas&servicio=${eq.deposito_propietario_id}`).set(auth(guardiaToken))).body.data;
+    expect(porServicio.some((o: any) => o.id_mantenimiento === id)).toBe(true);
+    expect(porServicio.every((o: any) => o.deposito_propietario_id === eq.deposito_propietario_id)).toBe(true);
+
+    // Reclamo: nota obligatoria, queda la fecha y se audita
+    const sinNota = await request(app).post(`/api/mantenimientos/${id}/reclamar`).set(auth(guardiaToken)).send({});
+    expect(sinNota.status).toBe(400);
+    const reclamo = await request(app).post(`/api/mantenimientos/${id}/reclamar`).set(auth(guardiaToken))
+      .send({ nota: 'Llamé a Bioingeniería: esperan el repuesto' });
+    expect(reclamo.status).toBe(200);
+    expect(reclamo.body.data.fecha_reclamo).toBeTruthy();
+    expect(reclamo.body.data.nota_reclamo).toBe('Llamé a Bioingeniería: esperan el repuesto');
+    const audit = db.queryOne<{ motivo: string }>(
+      "SELECT motivo FROM auditoria_cambios WHERE entidad = 'mantenimientos_equipos' AND entidad_id = ? ORDER BY id_auditoria DESC",
+      [id]
+    );
+    expect(audit?.motivo).toMatch(/Reclamo al taller/);
+
+    // Cambiar los umbrales no requiere tocar el código: con límite 20 vuelve a ámbar
+    const cfg = await request(app).put('/api/configuracion/TALLER_LIMITE_DIAS').set(auth(adminToken)).send({ valor: 20 });
+    expect(cfg.status).toBe(200);
+    expect((await request(app).get(`/api/mantenimientos/${id}`).set(auth(guardiaToken))).body.data.semaforo).toBe('AMBAR');
+    await request(app).put('/api/configuracion/TALLER_LIMITE_DIAS').set(auth(adminToken)).send({ valor: 15 });
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

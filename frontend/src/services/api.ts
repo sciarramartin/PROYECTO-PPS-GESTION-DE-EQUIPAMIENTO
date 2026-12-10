@@ -378,6 +378,11 @@ export const api = {
     tipo_taller?: string;
     id_equipo?: number;
     antiguedad_min?: number;
+    /** MNT-08: VERDE, AMBAR, ROJO. */
+    semaforo?: string;
+    /** MNT-08: servicio dueño del equipo. */
+    servicio?: number;
+    orden?: 'antiguedad';
     remito?: string;
     folio?: string;
     serie?: string;
@@ -390,6 +395,9 @@ export const api = {
     if (filters?.tipo_taller) params.append('tipo_taller', filters.tipo_taller);
     if (filters?.id_equipo) params.append('id_equipo', String(filters.id_equipo));
     if (filters?.antiguedad_min !== undefined) params.append('antiguedad_min', String(filters.antiguedad_min));
+    if (filters?.semaforo) params.append('semaforo', filters.semaforo);
+    if (filters?.servicio) params.append('servicio', String(filters.servicio));
+    if (filters?.orden) params.append('orden', filters.orden);
     const json = await apiRequest<{ data: MaintenanceOrder[] }>(`/mantenimientos?${params.toString()}`);
     return json.data;
   },
@@ -418,6 +426,11 @@ export const api = {
 
   async patchMaintenance(id: number, dto: PatchMaintenanceDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
     return apiRequest(`/mantenimientos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+  },
+
+  /** MNT-08 (#34): reclamo al taller o al proveedor con nota. */
+  async claimMaintenance(id: number, nota: string): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
+    return apiRequest(`/mantenimientos/${id}/reclamar`, { method: 'POST', body: JSON.stringify({ nota }) });
   },
 
   async cancelMaintenance(id: number, motivo: string): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {

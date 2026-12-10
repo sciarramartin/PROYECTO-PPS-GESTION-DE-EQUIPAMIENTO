@@ -44,9 +44,35 @@ const TRANSITIONS: Record<MaintenanceStatus, MaintenanceStatus[]> = {
   ANULADA: [],
 };
 
+/** MNT-08 (#34): semáforo de permanencia en taller. */
+export type Semaforo = 'VERDE' | 'AMBAR' | 'ROJO';
+const SEMAFOROS: Semaforo[] = ['VERDE', 'AMBAR', 'ROJO'];
+const ACTIVAS: MaintenanceStatus[] = ['REPORTADA', 'ABIERTA', 'EN_REPARACION'];
+
+/**
+ * Verde por debajo del recordatorio (7 días), ámbar hasta el límite esperado
+ * y rojo desde el límite (15 días). Los umbrales salen de la configuración.
+ */
+export function calcularSemaforo(dias: number, recordatorioDias: number, limiteDias: number): Semaforo {
+  if (dias >= limiteDias) return 'ROJO';
+  if (dias >= recordatorioDias) return 'AMBAR';
+  return 'VERDE';
+}
+
+/** Recordatorios ya generados: uno cada `recordatorioDias` (a los 7, 14, 21...). */
+export function recordatoriosGenerados(dias: number, recordatorioDias: number): number {
+  if (recordatorioDias <= 0) return 0;
+  return Math.floor(Math.max(0, dias) / recordatorioDias);
+}
+
 export interface MaintenanceOrderDTO extends MaintenanceOrderView {
   /** Días desde la entrega al taller (o desde el reporte si aún no se entregó). */
   dias_en_taller: number;
+  /** MNT-08: solo en órdenes activas; null en cerradas o anuladas. */
+  semaforo: Semaforo | null;
+  recordatorios_generados: number;
+  /** Días que faltan para el próximo recordatorio (null si la orden no está activa). */
+  proximo_recordatorio_en_dias: number | null;
   turno_reporte: Turno | null;
   /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
   services_anteriores?: MaintenanceOrderDTO[];
@@ -60,6 +86,12 @@ export interface MaintenanceListFilters {
   folio?: string;
   serie?: string;
   antiguedad_min?: number;
+  /** MNT-08: VERDE, AMBAR o ROJO (separados por coma). */
+  semaforo?: string;
+  /** MNT-08: servicio dueño del equipo. */
+  deposito_id?: number;
+  /** MNT-08: solo "antiguedad" (más antiguas primero, por defecto). */
+  orden?: string;
   limit?: number;
   offset?: number;
 }
@@ -122,10 +154,20 @@ export class MaintenanceService {
     const fin = hasta ? parseDbTimestamp(hasta) : now;
     const ini = desde ? parseDbTimestamp(desde) : now;
     const dias = Math.max(0, Math.floor((fin.getTime() - ini.getTime()) / 86400000));
+    const activa = ACTIVAS.includes(o.estado_orden);
+    const recordatorio = this.config.getNumber('TALLER_RECORDATORIO_DIAS');
+    const limite = this.config.getNumber('TALLER_LIMITE_DIAS');
+    const generados = recordatoriosGenerados(dias, recordatorio);
     return {
       ...o,
+      id_mantenimiento: Number(o.id_mantenimiento),
+      id_equipo: Number(o.id_equipo),
+      deposito_propietario_id: Number(o.deposito_propietario_id),
       inconsistencia_serie: Number(o.inconsistencia_serie) === 1,
       dias_en_taller: dias,
+      semaforo: activa ? calcularSemaforo(dias, recordatorio, limite) : null,
+      recordatorios_generados: activa ? generados : 0,
+      proximo_recordatorio_en_dias: activa ? (generados + 1) * recordatorio - dias : null,
       turno_reporte: calcularTurno(o.fecha_reporte, undefined, this.config.getDayShiftMinutes()),
     };
   }
@@ -142,9 +184,23 @@ export class MaintenanceService {
   }
 
   list(filters: MaintenanceListFilters): MaintenanceOrderDTO[] {
+    // MNT-08: "activas" equivale a REPORTADA, ABIERTA y EN_REPARACION.
     const estados = filters.estado
-      ? filters.estado.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
+      ? filters.estado
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean)
+          .flatMap((s) => (s === 'ACTIVAS' ? ACTIVAS : [s]))
       : undefined;
+    const semaforos = filters.semaforo
+      ? filters.semaforo.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
+      : undefined;
+    if (semaforos?.some((s) => !SEMAFOROS.includes(s as Semaforo))) {
+      throw BadRequestError(`Semáforo inválido. Permitidos: ${SEMAFOROS.join(', ')}`);
+    }
+    if (filters.orden && filters.orden.toLowerCase() !== 'antiguedad') {
+      throw BadRequestError('Orden inválido. Permitido: antiguedad.');
+    }
     if (estados?.some((e) => !STATUSES.includes(e as MaintenanceStatus))) {
       throw BadRequestError(`Estado inválido. Permitidos: ${STATUSES.join(', ')}`);
     }
@@ -160,12 +216,15 @@ export class MaintenanceService {
         remito: cleanText(filters.remito, 50) ?? undefined,
         folio: cleanText(filters.folio, 50) ?? undefined,
         serie: cleanText(filters.serie, 50) ?? undefined,
+        deposito_id: filters.deposito_id && Number.isFinite(filters.deposito_id) ? filters.deposito_id : undefined,
         limit: filters.limit,
         offset: filters.offset,
       })
       .map((o) => this.toDTO(o));
     const min = filters.antiguedad_min;
-    const filtered = min !== undefined && Number.isFinite(min) ? rows.filter((o) => o.dias_en_taller >= min) : rows;
+    const filtered = rows
+      .filter((o) => (min !== undefined && Number.isFinite(min) ? o.dias_en_taller >= min : true))
+      .filter((o) => (semaforos ? o.semaforo !== null && semaforos.includes(o.semaforo) : true));
     // Más antiguas primero (la antigüedad se calcula en el servicio, no en SQL)
     return filtered.sort((a, b) => b.dias_en_taller - a.dias_en_taller || a.id_mantenimiento - b.id_mantenimiento);
   }
@@ -468,6 +527,42 @@ export class MaintenanceService {
       );
     }
     return r.dto;
+  }
+
+  /** MNT-08: cantidad de órdenes activas por color del semáforo (contador del Tablero). */
+  countBySemaforo(): Record<Semaforo, number> {
+    const counts: Record<Semaforo, number> = { VERDE: 0, AMBAR: 0, ROJO: 0 };
+    for (const o of this.repo.findMany({ estados: ACTIVAS, limit: 5000 })) {
+      const s = this.toDTO(o).semaforo;
+      if (s) counts[s] += 1;
+    }
+    return counts;
+  }
+
+  // ------------------------------------------------------- reclamo (MNT-08)
+  claim(id: number, notaIn: unknown, actorIn?: AuthUser, correlationId?: string): MaintenanceOrderDTO {
+    const actor = this.requireActor(actorIn);
+    const nota = cleanText(notaIn, 255);
+    if (!nota || nota.length < 3) {
+      throw BadRequestError('Indicá una nota del reclamo (a quién se reclamó y qué respondió).');
+    }
+    return db.transaction(() => {
+      const o = this.getOrder(id);
+      if (o.estado_orden !== 'ABIERTA' && o.estado_orden !== 'EN_REPARACION') {
+        throw ConflictError(
+          o.estado_orden === 'REPORTADA'
+            ? `La orden #${id} todavía no se entregó al taller: no hay a quién reclamar.`
+            : `La orden #${id} está ${o.estado_orden}: ya no se puede reclamar.`,
+          { estado_actual: o.estado_orden },
+          'INVALID_TRANSITION'
+        );
+      }
+      const ahora = nowDbTimestamp();
+      this.repo.update(id, { fecha_reclamo: ahora, nota_reclamo: nota });
+      const despues = this.getOrder(id);
+      this.log('UPDATE', id, actor, o, despues, `Reclamo al taller: ${nota}`, correlationId);
+      return this.toDTO(despues);
+    });
   }
 
   // ------------------------------------------------------- anulación

@@ -164,6 +164,9 @@ export interface ServiceStockBreakdown {
 export interface DashboardSummary {
   /** MNT-04: órdenes REPORTADA con criticidad CRITICA. */
   fallas_criticas: number;
+  /** MNT-08: órdenes activas que superan el límite de días en taller. */
+  taller_en_rojo?: number;
+  taller_en_ambar?: number;
   categorias: CategorySummary[];
   bombas: {
     total: number;
@@ -287,6 +290,8 @@ export interface MaintenanceOrder {
   motivo_demora: string | null;
   fecha_ultimo_recordatorio: string | null;
   fecha_reclamo: string | null;
+  /** MNT-08 (#34): nota del último reclamo al taller o al proveedor. */
+  nota_reclamo: string | null;
   fecha_devolucion: string | null;
   numero_serie_devuelto: string | null;
   /** MNT-06: hubo un intento de reingreso con otra serie (inconsistencia patrimonial). */

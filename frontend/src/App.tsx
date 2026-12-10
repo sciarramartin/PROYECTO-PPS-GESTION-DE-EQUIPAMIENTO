@@ -11,6 +11,7 @@ import { ReturnModal } from './components/movements/ReturnModal';
 import { FaultReportModal } from './components/maintenance/FaultReportModal';
 import { WorkshopDispatchModal } from './components/maintenance/WorkshopDispatchModal';
 import { WorkshopReturnModal } from './components/maintenance/WorkshopReturnModal';
+import { WorkshopView } from './components/maintenance/WorkshopView';
 import { LabelPrintModal } from './components/equipment/LabelPrintModal';
 import { MobileScannerModal } from './components/scanner/MobileScannerModal';
 import { PushNotificationBanner } from './components/notifications/PushNotificationBanner';
@@ -34,6 +35,7 @@ const TAB_ROUTES: Record<AppTab, string> = {
   dashboard: 'tablero',
   equipos: 'inventario',
   traslados: 'traslados',
+  taller: 'taller',
   ubicaciones: 'sectores',
   admin: 'admin',
   ayuda: 'ayuda',
@@ -43,6 +45,7 @@ const TAB_TITLES: Record<AppTab, string> = {
   dashboard: 'Tablero General',
   equipos: 'Inventario de Equipos Biomédicos',
   traslados: 'Traslados y Préstamos a Salas',
+  taller: 'Equipos en Taller',
   ubicaciones: 'Catálogo de Sectores y Camas',
   admin: 'Administración Backoffice',
   ayuda: 'Manual, Preguntas Frecuentes y Ayuda',
@@ -582,6 +585,7 @@ export const App: React.FC = () => {
             <MetricCards 
               summary={summary} 
               onFilterCategory={handleFilterCategory}
+              onOpenWorkshop={() => setActiveTab('taller')}
             />
 
             <ServiceStockBreakdownView 
@@ -629,6 +633,22 @@ export const App: React.FC = () => {
               equipmentList={equipment}
             />
           </div>
+        )}
+
+        {/* Vista: Taller con semáforo de permanencia (MNT-08 / #34) */}
+        {activeTab === 'taller' && (
+          <WorkshopView
+            equipmentList={equipment}
+            currentUser={currentUser}
+            onRequireLogin={(reason) => handleOpenLogin(reason)}
+            onOpenDispatch={canDispatch ? handleOpenDispatch : undefined}
+            onOpenReceive={canReceiveFromWorkshop ? handleOpenWorkshopReturn : undefined}
+            canClaim={!!currentUser && (currentUser.rol === 'ADMIN' || currentUser.rol === 'SUPERVISOR_GENERAL')}
+            onClaimSuccess={(msg) => {
+              showToast('success', 'Reclamo registrado', msg);
+              loadData();
+            }}
+          />
         )}
 
         {/* Vista: Ubicaciones Unificadas (US-04) */}

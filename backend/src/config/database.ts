@@ -166,6 +166,7 @@ export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
     motivo_demora TEXT,
     fecha_ultimo_recordatorio TEXT,
     fecha_reclamo TEXT,
+    nota_reclamo TEXT,
     fecha_devolucion TEXT,
     numero_serie_devuelto TEXT,
     inconsistencia_serie INTEGER NOT NULL DEFAULT 0,
@@ -233,6 +234,10 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN serie_intento_fallido TEXT;');
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN fecha_inconsistencia TEXT;');
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN motivo_excepcion_serie TEXT;');
+    }
+    // MNT-08 (#34): nota del reclamo al taller o al proveedor.
+    if (!names.has('nota_reclamo')) {
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN nota_reclamo TEXT;');
     }
     ensureMaintenanceIndexes(database);
     return;

@@ -6,6 +6,9 @@ export interface MaintenanceOrderView extends MaintenanceOrder {
   numero_sticker: string | null;
   nombre_articulo: string;
   estado_operativo: string;
+  /** MNT-08: servicio dueño del equipo (filtro de la pantalla Taller). */
+  deposito_propietario_id: number;
+  nombre_servicio_propietario: string | null;
   nombre_usuario_reporta: string | null;
   nombre_usuario_entrego: string | null;
   nombre_usuario_recibio: string | null;
@@ -21,6 +24,8 @@ export interface MaintenanceFilters {
   remito?: string;
   folio?: string;
   serie?: string;
+  /** MNT-08: servicio dueño del equipo. */
+  deposito_id?: number;
   limit?: number;
   offset?: number;
 }
@@ -32,7 +37,7 @@ const WRITABLE: Array<keyof MaintenanceWritable> = [
   'estado_orden', 'criticidad', 'falla_codigo', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
   'ubicacion_origen_id', 'tipo_taller', 'id_proveedor', 'proveedor_externo', 'numero_remito_externo',
   'motivo_excepcion_remito', 'libro_servicio_id', 'numero_acta_papel', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
-  'fecha_ultimo_recordatorio', 'fecha_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
+  'fecha_ultimo_recordatorio', 'fecha_reclamo', 'nota_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
   'inconsistencia_serie', 'serie_intento_fallido', 'fecha_inconsistencia', 'motivo_excepcion_serie',
   'usuario_recibio_id', 'resultado', 'fecha_cierre', 'observaciones',
 ];
@@ -48,6 +53,8 @@ export class MaintenanceRepository {
       e.numero_serie,
       e.numero_sticker,
       e.estado_operativo,
+      e.deposito_propietario_id,
+      d.nombre AS nombre_servicio_propietario,
       a.nombre AS nombre_articulo,
       ur.nombre AS nombre_usuario_reporta,
       ue.nombre AS nombre_usuario_entrego,
@@ -57,6 +64,7 @@ export class MaintenanceRepository {
     FROM mantenimientos_equipos m
     INNER JOIN equipos_biomedicos e ON e.id_equipo = m.id_equipo
     INNER JOIN articulos a ON a.articulo = e.articulo_id
+    LEFT JOIN depositos d ON d.id_depositos = e.deposito_propietario_id
     LEFT JOIN usuarios ur ON ur.id_usuarios = m.usuario_reporta_id
     LEFT JOIN usuarios ue ON ue.id_usuarios = m.usuario_entrego_id
     LEFT JOIN usuarios urc ON urc.id_usuarios = m.usuario_recibio_id
@@ -91,6 +99,10 @@ export class MaintenanceRepository {
     if (filters.id_equipo) {
       where.push('m.id_equipo = ?');
       params.push(filters.id_equipo);
+    }
+    if (filters.deposito_id) {
+      where.push('e.deposito_propietario_id = ?');
+      params.push(filters.deposito_id);
     }
     if (filters.remito) {
       where.push('UPPER(m.numero_remito_externo) LIKE ?');

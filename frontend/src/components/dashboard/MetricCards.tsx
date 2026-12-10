@@ -5,9 +5,11 @@ import { DashboardSummary, CategorySummary } from '../../types';
 interface MetricCardsProps {
   summary: DashboardSummary | null;
   onFilterCategory?: (cat: string) => void;
+  /** MNT-08: abre la pantalla Taller desde el contador de órdenes en rojo. */
+  onOpenWorkshop?: () => void;
 }
 
-export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCategory }) => {
+export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCategory, onOpenWorkshop }) => {
   if (!summary) {
     return (
       <div className="space-y-4 animate-pulse">
@@ -159,6 +161,17 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                   <AlertTriangle className="w-3 h-3" />
                   {summary.fallas_criticas} con falla crítica
                 </span>
+              )}
+              {(summary.taller_en_rojo ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenWorkshop}
+                  className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-[10px] font-black text-white cursor-pointer hover:bg-rose-700"
+                  title="Órdenes que superan el límite de días en taller. Tocá para ver la pantalla Taller."
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  {summary.taller_en_rojo} en rojo (demoradas)
+                </button>
               )}
             </div>
           </div>

@@ -15,6 +15,7 @@ router.get('/:id', requireRole(PERMISOS.MANTENIMIENTO_CONSULTAR), controller.get
 router.post('/:id/derivar', requireRole(PERMISOS.MANTENIMIENTO_DERIVAR), controller.derive);
 router.post('/:id/recibir', requireRole(PERMISOS.MANTENIMIENTO_RECIBIR_CERRAR), controller.receive);
 router.patch('/:id', requireRole(PERMISOS.MANTENIMIENTO_RECIBIR_CERRAR), controller.patch);
+router.post('/:id/reclamar', requireRole(PERMISOS.MANTENIMIENTO_DERIVAR), controller.claim);
 router.post('/:id/anular', requireRole(PERMISOS.MANTENIMIENTO_DERIVAR), controller.cancel);
 
 export default router;

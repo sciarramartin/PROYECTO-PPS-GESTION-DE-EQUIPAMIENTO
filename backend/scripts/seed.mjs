@@ -186,6 +186,7 @@ CREATE TABLE IF NOT EXISTS mantenimientos_equipos (
     motivo_demora TEXT,
     fecha_ultimo_recordatorio TEXT,
     fecha_reclamo TEXT,
+    nota_reclamo TEXT,
     fecha_devolucion TEXT,
     numero_serie_devuelto TEXT,
     inconsistencia_serie INTEGER NOT NULL DEFAULT 0,

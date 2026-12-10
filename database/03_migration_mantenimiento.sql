@@ -40,6 +40,7 @@ BEGIN
         [motivo_demora] [varchar](255) NULL,
         [fecha_ultimo_recordatorio] [datetime] NULL,
         [fecha_reclamo] [datetime] NULL,
+        [nota_reclamo] [varchar](255) NULL,
         [fecha_devolucion] [datetime] NULL,
         [numero_serie_devuelto] [varchar](50) NULL,
         [inconsistencia_serie] [bit] NOT NULL CONSTRAINT [DF_mantenimientos_inconsistencia] DEFAULT 0,

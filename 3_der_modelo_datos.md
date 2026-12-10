@@ -246,6 +246,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `motivo_demora` | `VARCHAR(255)` | Sí | — | Repuesto, falta de calibración, etc. |
 | `fecha_ultimo_recordatorio` | `DATETIME` | Sí | — | Último recordatorio de seguimiento (cada 7 días). |
 | `fecha_reclamo` | `DATETIME` | Sí | — | Último reclamo al taller. |
+| `nota_reclamo` | `VARCHAR(255)` | Sí | — | Nota del último reclamo (a quién se reclamó y qué respondió). El historial completo queda en la auditoría (MNT-08). |
 | `fecha_devolucion` | `DATETIME` | Sí | — | Reingreso desde el taller. |
 | `numero_serie_devuelto` | `VARCHAR(50)` | Sí | — | **Control anti-intercambio:** debe coincidir con `numero_serie`. |
 | `usuario_recibio_id` | `NUMERIC(18,0)` | Sí | **FK** → `usuarios` | Quién recibió el equipo reparado. |
