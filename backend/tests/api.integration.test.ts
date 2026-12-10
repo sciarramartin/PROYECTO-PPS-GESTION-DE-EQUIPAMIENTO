@@ -392,7 +392,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(tecFalla.status).toBe(403);
 
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA', falla_declarada: 'Alarma de oclusión permanente', criticidad: 'CRITICA' });
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA_PRESION', falla_declarada: 'Alarma de oclusión permanente', criticidad: 'CRITICA' });
     expect(falla.status).toBe(201);
     const orden = falla.body.data;
     expect(orden.estado_orden).toBe('REPORTADA');
@@ -530,6 +530,46 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ id_equipo: eqB.id_equipo, falla_declarada: 'x' });
     expect(fallaBaja.status).toBe(409);
     await request(app).patch(`/api/equipos/${eqB.id_equipo}/reactivar`).set(auth(adminToken)).send({});
+  });
+
+  it('MNT-04: reporte rápido con catálogo, criticidad por defecto, bloqueo con mensaje e insignia', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const eq = disp.body.data[0];
+
+    const sinTexto = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'OTRA' });
+    expect(sinTexto.status).toBe(400);
+    const codigoMalo = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'HUMO' });
+    expect(codigoMalo.status).toBe(400);
+
+    const antes = await request(app).get('/api/dashboard/resumen');
+    const rep = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA_PRESION' });
+    expect(rep.status).toBe(201);
+    expect(rep.body.data.criticidad).toBe('CRITICA');
+    expect(rep.body.data.falla_declarada).toBe('No alarma de presión');
+    expect(rep.body.equipo.estado_operativo).toBe('EN_MANTENIMIENTO');
+    expect(rep.body.equipo.orden_activa_id).toBe(rep.body.data.id_mantenimiento);
+    expect(rep.body.equipo.orden_activa_criticidad).toBe('CRITICA');
+
+    const despues = await request(app).get('/api/dashboard/resumen');
+    expect(despues.body.data.fallas_criticas).toBe(antes.body.data.fallas_criticas + 1);
+
+    const prestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
+    expect(prestamo.status).toBe(409);
+    expect(prestamo.body.code).toBe('EQUIPMENT_IN_MAINTENANCE');
+    expect(prestamo.body.message).toContain(`#${rep.body.data.id_mantenimiento}`);
+
+    const normal = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: disp.body.data[1].id_equipo, falla_codigo: 'BATERIA' });
+    expect(normal.body.data.criticidad).toBe('NORMAL');
+
+    for (const id of [rep.body.data.id_mantenimiento, normal.body.data.id_mantenimiento]) {
+      await request(app).post(`/api/mantenimientos/${id}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
+    }
   });
 
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {

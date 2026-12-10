@@ -1,5 +1,5 @@
 import React from 'react';
-import { Syringe, Wind, Activity, CheckCircle2, ChevronRight, Layers } from 'lucide-react';
+import { Syringe, Wind, Activity, CheckCircle2, ChevronRight, Layers, AlertTriangle } from 'lucide-react';
 import { DashboardSummary, CategorySummary } from '../../types';
 
 interface MetricCardsProps {
@@ -151,6 +151,15 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                 {totales_globales.en_mantenimiento}
               </span>
               <span className="text-[11px] text-amber-600 block mt-0.5">En reparación</span>
+              {(summary.fallas_criticas ?? 0) > 0 && (
+                <span
+                  className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[10px] font-black text-rose-700"
+                  title="Órdenes abiertas con falla crítica (alarma de presión, volumen mínimo)"
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  {summary.fallas_criticas} con falla crítica
+                </span>
+              )}
             </div>
           </div>
         </div>

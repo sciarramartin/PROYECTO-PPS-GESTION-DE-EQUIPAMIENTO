@@ -19,6 +19,8 @@ interface MobileScannerModalProps {
   onClose: () => void;
   equipmentList: Equipment[];
   onEquipmentDetected: (equipment: Equipment) => void;
+  /** MNT-04: reportar falla desde la tarjeta del escáner. */
+  onReportFault?: (equipment: Equipment) => void;
 }
 
 export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
@@ -26,6 +28,7 @@ export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
   onClose,
   equipmentList,
   onEquipmentDetected,
+  onReportFault,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -428,6 +431,23 @@ export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
                   <span>Registrar Reingreso (LT8)</span>
                 </button>
               )}
+
+              {(detectedEquipment.estado_operativo === 'DISPONIBLE' || detectedEquipment.estado_operativo === 'EN_USO') &&
+                onReportFault && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const eq = detectedEquipment;
+                      setDetectedEquipment(null);
+                      onClose();
+                      onReportFault(eq);
+                    }}
+                    className="w-full py-3.5 px-4 bg-white border-2 border-rose-300 text-rose-700 hover:bg-rose-50 active:scale-[0.99] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <AlertTriangle className="w-4 h-4" />
+                    <span>Reportar falla</span>
+                  </button>
+                )}
 
               {detectedEquipment.estado_operativo === 'EN_MANTENIMIENTO' && (
                 <button

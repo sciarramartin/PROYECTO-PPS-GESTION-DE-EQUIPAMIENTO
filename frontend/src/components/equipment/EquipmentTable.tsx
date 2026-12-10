@@ -17,7 +17,8 @@ import {
   CheckCircle2,
   CheckCircle,
   Plus,
-  Pencil
+  Pencil,
+  AlertTriangle,
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
 
@@ -38,6 +39,8 @@ interface EquipmentTableProps {
   onSelectEquipment?: (eq: Equipment) => void;
   onOpenLoanModal?: (eq?: Equipment) => void;
   onOpenReturnModal?: (eq: Equipment) => void;
+  /** MNT-04: reportar falla y bloquear el equipo. */
+  onOpenFaultModal?: (eq: Equipment) => void;
   onOpenLabelModal?: (eq?: Equipment, batch?: Equipment[]) => void;
   isAdmin?: boolean;
   onOpenCreateEquipment?: () => void;
@@ -53,6 +56,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   onSelectEquipment,
   onOpenLoanModal,
   onOpenReturnModal,
+  onOpenFaultModal,
   onOpenLabelModal,
   isAdmin = false,
   onOpenCreateEquipment,
@@ -465,6 +469,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       {item.nombre_articulo}
                     </h4>
                     {getStatusBadge(item.estado_operativo)}
+                    {item.orden_activa_estado === 'REPORTADA' && item.orden_activa_criticidad === 'CRITICA' && (
+                      <span
+                        title={item.orden_activa_falla || 'Falla crítica reportada'}
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        Con falla
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
                     <MapPin className="w-3 h-3 text-cpvs-cyan shrink-0" />
@@ -495,6 +508,16 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                     <span>Reingreso</span>
+                  </button>
+                )}
+                {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
+                  <button
+                    onClick={() => onOpenFaultModal(item)}
+                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    title="Reportar falla y bloquear el equipo"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Falla</span>
                   </button>
                 )}
                 <button
@@ -586,6 +609,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 
                   <td className="py-3 px-4 text-center whitespace-nowrap">
                     {getStatusBadge(item.estado_operativo)}
+                    {item.orden_activa_estado === 'REPORTADA' && item.orden_activa_criticidad === 'CRITICA' && (
+                      <span
+                        title={item.orden_activa_falla || 'Falla crítica reportada'}
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        Con falla
+                      </span>
+                    )}
                   </td>
 
                   {/* Acciones Directas en Fila (Heurística 7: Eficiencia de Uso) */}
@@ -611,6 +643,18 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>Reingreso</span>
+                      </button>
+                    )}
+
+                    {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
+                      <button
+                        onClick={() => onOpenFaultModal(item)}
+                        className="ml-1.5 inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white font-bold text-xs border border-rose-200 transition-all cursor-pointer active:scale-95"
+                        title="Reportar falla y bloquear el equipo"
+                        aria-label={`Reportar falla del equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Falla</span>
                       </button>
                     )}
 

@@ -25,6 +25,11 @@ export interface Equipment {
   fecha_baja?: string | null;
   creado_el: string;
   actualizado_el: string;
+  /** MNT-04: orden de mantenimiento activa (si la hay). */
+  orden_activa_id?: number | null;
+  orden_activa_estado?: MaintenanceStatus | null;
+  orden_activa_criticidad?: MaintenanceCriticality | null;
+  orden_activa_falla?: string | null;
 }
 
 export interface EquipmentMeta {
@@ -160,6 +165,8 @@ export interface ServiceStockBreakdown {
 
 export interface DashboardSummary {
   categorias?: CategorySummary[];
+  /** MNT-04: órdenes activas con falla crítica. */
+  fallas_criticas?: number;
   bombas: {
     total: number;
     disponibles: number;

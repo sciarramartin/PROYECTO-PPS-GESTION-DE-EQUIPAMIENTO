@@ -1,9 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
-import { MaintenanceService } from '../services/maintenanceService';
+import { MaintenanceService, FALLAS_CATALOGO } from '../services/maintenanceService';
+import { EquipmentService } from '../services/equipmentService';
 
 /** MNT-02 (#28): API REST de órdenes de mantenimiento. */
 export class MaintenanceController {
   private service = new MaintenanceService();
+
+  failureCatalog = (_req: Request, res: Response): void => {
+    res.json({
+      success: true,
+      data: Object.entries(FALLAS_CATALOGO).map(([codigo, v]) => ({ codigo, ...v })),
+    });
+  };
 
   list = (req: Request, res: Response, next: NextFunction): void => {
     try {
@@ -42,11 +50,13 @@ export class MaintenanceController {
   reportFailure = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const data = this.service.reportFailure(req.body || {}, req.user, req.correlationId);
+      const equipo = new EquipmentService().getEquipmentById(data.id_equipo);
       res.status(201).json({
         success: true,
         message: `Falla reportada: el equipo quedó bloqueado (orden #${data.id_mantenimiento}).`,
         correlationId: req.correlationId,
         data,
+        equipo,
       });
     } catch (error) {
       next(error);

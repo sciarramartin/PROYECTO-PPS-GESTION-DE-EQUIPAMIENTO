@@ -33,6 +33,10 @@ export class EquipmentRepository {
       e.cuit_tercero,
       e.motivo_baja,
       e.fecha_baja,
+      mo.id_mantenimiento AS orden_activa_id,
+      mo.estado_orden AS orden_activa_estado,
+      mo.criticidad AS orden_activa_criticidad,
+      mo.falla_declarada AS orden_activa_falla,
       e.creado_el,
       e.actualizado_el
     FROM equipos_biomedicos e
@@ -40,6 +44,8 @@ export class EquipmentRepository {
     LEFT JOIN tipos_equipo te ON te.codigo = UPPER(COALESCE(NULLIF(a.categoria, ''), 'OTRO'))
     INNER JOIN depositos d ON e.deposito_propietario_id = d.id_depositos
     INNER JOIN ubicaciones u ON e.ubicacion_actual_id = u.id_ubicacion
+    LEFT JOIN mantenimientos_equipos mo
+      ON mo.id_equipo = e.id_equipo AND mo.estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION')
   `;
 
   findAll(filters?: { estado?: string; categoria?: string; deposito_id?: number; incluir_baja?: boolean }): Equipment[] {

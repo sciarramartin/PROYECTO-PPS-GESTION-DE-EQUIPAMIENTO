@@ -64,12 +64,15 @@ const formatDateTime = (value: string | null | undefined): string => {
 interface MovementsViewProps {
   onOpenLoanModal: (eq?: Equipment) => void;
   onOpenReturnModal: (eq: Equipment) => void;
+  /** MNT-04: reportar falla desde "Equipos en Sala". */
+  onOpenFaultModal?: (eq: Equipment) => void;
   equipmentList: Equipment[];
 }
 
 export const MovementsView: React.FC<MovementsViewProps> = ({
   onOpenLoanModal,
   onOpenReturnModal,
+  onOpenFaultModal,
   equipmentList
 }) => {
   const [subTab, setSubTab] = useState<'activos' | 'historial'>('activos');
@@ -185,6 +188,26 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
       >
         <ShieldCheck className={`w-3.5 h-3.5 ${critical ? 'text-white' : ''}`} />
         <span>Reingreso</span>
+      </button>
+    );
+  };
+
+  const renderFaultButton = (mov: Movement, mobile = false) => {
+    if (!onOpenFaultModal) return null;
+    return (
+      <button
+        onClick={() => {
+          const eq = equipmentList.find((e) => e.id_equipo === mov.id_equipo);
+          if (eq) onOpenFaultModal(eq);
+        }}
+        title="Reportar falla y bloquear el equipo"
+        aria-label={`Reportar falla del equipo ${formatEquipmentCode(mov.numero_sticker)}`}
+        className={`ml-1.5 inline-flex items-center gap-1 font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white transition-all active:scale-95 cursor-pointer ${
+          mobile ? 'px-3 py-2.5 min-h-[44px] rounded-xl text-xs' : 'px-2.5 py-2 min-h-[36px] rounded-lg text-xs'
+        }`}
+      >
+        <AlertTriangle className="w-3.5 h-3.5" />
+        <span>Falla</span>
       </button>
     );
   };
@@ -363,6 +386,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
 
                         <td className="py-3 px-4 text-center whitespace-nowrap">
                           {renderReturnButton(mov)}
+                          {renderFaultButton(mov)}
                         </td>
                       </tr>
                     ))}
@@ -406,6 +430,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                     {/* Derecha: Botón Directo de Reingreso Sanitario */}
                     <div className="shrink-0">
                       {renderReturnButton(mov, true)}
+                      {renderFaultButton(mov, true)}
                     </div>
                   </div>
                 ))}

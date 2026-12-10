@@ -8,6 +8,7 @@ import { MovementsView } from './components/movements/MovementsView';
 import { Footer } from './components/layout/Footer';
 import { LoanModal } from './components/movements/LoanModal';
 import { ReturnModal } from './components/movements/ReturnModal';
+import { FaultReportModal } from './components/maintenance/FaultReportModal';
 import { LabelPrintModal } from './components/equipment/LabelPrintModal';
 import { MobileScannerModal } from './components/scanner/MobileScannerModal';
 import { PushNotificationBanner } from './components/notifications/PushNotificationBanner';
@@ -129,6 +130,10 @@ export const App: React.FC = () => {
 
   const [isReturnModalOpen, setIsReturnModalOpen] = useState<boolean>(false);
   const [returnEquipment, setReturnEquipment] = useState<Equipment | null>(null);
+
+  // MNT-04: reporte rápido de falla
+  const [isFaultModalOpen, setIsFaultModalOpen] = useState<boolean>(false);
+  const [faultEquipment, setFaultEquipment] = useState<Equipment | null>(null);
 
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
@@ -397,6 +402,23 @@ export const App: React.FC = () => {
     setIsReturnModalOpen(true);
   };
 
+  // MNT-04: ADMIN y supervisores reportan fallas (el técnico las recibe en taller).
+  const canReportFault = !currentUser || (ROLES_MOVIMIENTOS as readonly string[]).includes(currentUser.rol);
+  const handleOpenFault = (eq: Equipment) => {
+    if (!canReportFault) {
+      showToast('error', 'Acción no permitida', `Tu rol (${currentUser?.rol}) no reporta fallas. Pedíselo a un supervisor.`);
+      return;
+    }
+    setIsMobileScannerOpen(false);
+    setFaultEquipment(eq);
+    setIsFaultModalOpen(true);
+  };
+
+  const handleFaultSuccess = (message: string) => {
+    showToast('warning', 'Equipo bloqueado por falla', message);
+    loadData();
+  };
+
   const handleOpenLabel = (eq?: Equipment, batch?: Equipment[]) => {
     setLabelEquipment(eq || null);
     setLabelBatchEquipment(batch || (eq ? [eq] : equipment));
@@ -545,6 +567,7 @@ export const App: React.FC = () => {
               setSelectedCategory={setSelectedCategory}
               onOpenLoanModal={handleOpenLoan}
               onOpenReturnModal={handleOpenReturn}
+              onOpenFaultModal={handleOpenFault}
               onOpenLabelModal={handleOpenLabel}
               isAdmin={currentUser?.rol === 'ADMIN'}
               onOpenCreateEquipment={() => {
@@ -565,6 +588,7 @@ export const App: React.FC = () => {
             <MovementsView
               onOpenLoanModal={handleOpenLoan}
               onOpenReturnModal={handleOpenReturn}
+              onOpenFaultModal={handleOpenFault}
               equipmentList={equipment}
             />
           </div>
@@ -678,6 +702,7 @@ export const App: React.FC = () => {
         onClose={() => setIsMobileScannerOpen(false)}
         equipmentList={equipment}
         onEquipmentDetected={handleEquipmentDetected}
+        onReportFault={handleOpenFault}
       />
 
       {/* Banner Emergente Tipo Push (Android / iOS) */}
@@ -723,6 +748,16 @@ export const App: React.FC = () => {
         equipment={returnEquipment}
         locationList={locations}
         onSuccess={handleMovementSuccess}
+        isAuthenticated={!!currentUser}
+        onRequireLogin={handleRequireLoginForMovement}
+        suspendEscape={isLoginModalOpen}
+      />
+
+      <FaultReportModal
+        isOpen={isFaultModalOpen}
+        onClose={() => setIsFaultModalOpen(false)}
+        equipment={faultEquipment}
+        onSuccess={handleFaultSuccess}
         isAuthenticated={!!currentUser}
         onRequireLogin={handleRequireLoginForMovement}
         suspendEscape={isLoginModalOpen}

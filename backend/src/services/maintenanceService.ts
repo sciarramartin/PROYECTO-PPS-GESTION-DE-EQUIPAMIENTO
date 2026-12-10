@@ -15,6 +15,16 @@ import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from
 import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
 import { ConfigService } from './configService';
 
+/** MNT-04: catálogo corto de fallas frecuentes. */
+export const FALLAS_CATALOGO: Record<string, { etiqueta: string; criticidad: MaintenanceCriticality }> = {
+  ALARMA_PRESION: { etiqueta: 'No alarma de presión', criticidad: 'CRITICA' },
+  VOLUMEN_MINIMO: { etiqueta: 'Falla de volumen mínimo', criticidad: 'CRITICA' },
+  DISPLAY: { etiqueta: 'Falla de pantalla / display', criticidad: 'NORMAL' },
+  NO_ENCIENDE: { etiqueta: 'No enciende', criticidad: 'NORMAL' },
+  BATERIA: { etiqueta: 'Batería / no mantiene carga', criticidad: 'NORMAL' },
+  OTRA: { etiqueta: 'Otra falla', criticidad: 'NORMAL' },
+};
+
 const STATUSES: MaintenanceStatus[] = ['REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA'];
 const CRITICIDADES: MaintenanceCriticality[] = ['CRITICA', 'NORMAL'];
 const TALLERES: WorkshopType[] = ['INTERNO', 'EXTERNO'];
@@ -215,9 +225,20 @@ export class MaintenanceService {
     const actor = this.requireActor(actorIn);
     const idEquipo = Number(dto.id_equipo);
     if (!idEquipo) throw BadRequestError('Debe indicar el equipo con falla.');
-    const falla = cleanText(dto.falla_declarada);
-    if (!falla) throw BadRequestError('Describí la falla del equipo.');
-    const criticidad = dto.criticidad ? (String(dto.criticidad).toUpperCase() as MaintenanceCriticality) : 'NORMAL';
+    const codigo = dto.falla_codigo ? String(dto.falla_codigo).trim().toUpperCase() : null;
+    if (codigo && !FALLAS_CATALOGO[codigo]) {
+      throw BadRequestError(`Tipo de falla inválido. Permitidos: ${Object.keys(FALLAS_CATALOGO).join(', ')}`);
+    }
+    const texto = cleanText(dto.falla_declarada);
+    if ((!codigo || codigo === 'OTRA') && !texto) {
+      throw BadRequestError('Describí brevemente la falla del equipo.');
+    }
+    const falla = texto || FALLAS_CATALOGO[codigo!].etiqueta;
+    const criticidad = dto.criticidad
+      ? (String(dto.criticidad).toUpperCase() as MaintenanceCriticality)
+      : codigo
+        ? FALLAS_CATALOGO[codigo].criticidad
+        : 'NORMAL';
     if (!CRITICIDADES.includes(criticidad)) {
       throw BadRequestError(`Criticidad inválida. Permitidas: ${CRITICIDADES.join(', ')}`);
     }
@@ -241,7 +262,7 @@ export class MaintenanceService {
         id_equipo: idEquipo,
         estado_orden: 'REPORTADA',
         criticidad,
-        falla_codigo: cleanText(dto.falla_codigo, 30),
+        falla_codigo: codigo,
         falla_declarada: falla,
         fecha_reporte: ahora,
         usuario_reporta_id: actor.id_usuarios,

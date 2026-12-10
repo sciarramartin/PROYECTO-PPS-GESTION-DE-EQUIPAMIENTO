@@ -153,7 +153,14 @@ export class DashboardRepository {
       en_mantenimiento: Number(respRaw?.en_mantenimiento || 0),
     };
 
+    // MNT-04: equipos con falla crítica reportada y todavía no entregados al taller
+    const fallas = db.queryOne<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM mantenimientos_equipos
+       WHERE estado_orden = 'REPORTADA' AND criticidad = 'CRITICA'`
+    );
+
     return {
+      fallas_criticas: Number(fallas?.n || 0),
       categorias,
       bombas,
       respiradores,

@@ -160,7 +160,19 @@ export class MovementRepository {
       }
 
       if (eq.estado_operativo === 'EN_MANTENIMIENTO') {
-        throw ConflictError('El equipo está EN_MANTENIMIENTO y no puede ser prestado.', { id_equipo: dto.id_equipo });
+        // MNT-04: el bloqueo menciona la orden de mantenimiento activa
+        const orden = db.queryOne<{ id_mantenimiento: number; estado_orden: string; falla_declarada: string }>(
+          `SELECT id_mantenimiento, estado_orden, falla_declarada FROM mantenimientos_equipos
+           WHERE id_equipo = ? AND estado_orden IN ('REPORTADA', 'ABIERTA', 'EN_REPARACION')`,
+          [dto.id_equipo]
+        );
+        throw ConflictError(
+          orden
+            ? `El equipo no se puede asignar: tiene la orden de mantenimiento #${orden.id_mantenimiento} (${orden.estado_orden}) por "${orden.falla_declarada}".`
+            : 'El equipo está EN_MANTENIMIENTO y no puede ser prestado.',
+          { id_equipo: dto.id_equipo, id_mantenimiento: orden?.id_mantenimiento ?? null },
+          'EQUIPMENT_IN_MAINTENANCE'
+        );
       }
 
       if (eq.estado_operativo === 'DE_BAJA') {
