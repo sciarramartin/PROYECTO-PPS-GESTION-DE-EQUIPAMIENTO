@@ -372,8 +372,19 @@ export const api = {
   },
 
   // --- MNT-02 (#28): órdenes de mantenimiento ---
-  async getMaintenanceOrders(filters?: { estado?: string; tipo_taller?: string; id_equipo?: number; antiguedad_min?: number }): Promise<MaintenanceOrder[]> {
+  async getMaintenanceOrders(filters?: {
+    estado?: string;
+    tipo_taller?: string;
+    id_equipo?: number;
+    antiguedad_min?: number;
+    remito?: string;
+    folio?: string;
+    serie?: string;
+  }): Promise<MaintenanceOrder[]> {
     const params = new URLSearchParams();
+    if (filters?.remito) params.append('remito', filters.remito);
+    if (filters?.folio) params.append('folio', filters.folio);
+    if (filters?.serie) params.append('serie', filters.serie);
     if (filters?.estado) params.append('estado', filters.estado);
     if (filters?.tipo_taller) params.append('tipo_taller', filters.tipo_taller);
     if (filters?.id_equipo) params.append('id_equipo', String(filters.id_equipo));

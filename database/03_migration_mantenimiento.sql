@@ -32,6 +32,7 @@ BEGIN
         [id_proveedor] [int] NULL,
         [proveedor_externo] [varchar](100) NULL,
         [numero_remito_externo] [varchar](50) NULL,
+        [motivo_excepcion_remito] [varchar](255) NULL,
         [libro_servicio_id] [int] NULL,
         [numero_acta_papel] [varchar](50) NULL,
         [fecha_envio] [datetime] NULL,

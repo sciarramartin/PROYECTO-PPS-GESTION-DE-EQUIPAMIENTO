@@ -15,11 +15,14 @@ export class MaintenanceController {
 
   list = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { estado, tipo_taller, id_equipo, antiguedad_min, limit, offset } = req.query;
+      const { estado, tipo_taller, id_equipo, remito, folio, serie, antiguedad_min, limit, offset } = req.query;
       const data = this.service.list({
         estado: estado ? String(estado) : undefined,
         tipo_taller: tipo_taller ? String(tipo_taller) : undefined,
         id_equipo: id_equipo ? Number(id_equipo) : undefined,
+        remito: remito ? String(remito) : undefined,
+        folio: folio ? String(folio) : undefined,
+        serie: serie ? String(serie) : undefined,
         antiguedad_min: antiguedad_min !== undefined ? Number(antiguedad_min) : undefined,
         limit: limit ? Number(limit) : undefined,
         offset: offset ? Number(offset) : undefined,

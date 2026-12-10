@@ -439,7 +439,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(externoSinProveedor.status).toBe(400);
 
     const derivada = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: 'R-0001', numero_acta_papel: 'Folio 12', libro_servicio_id: 1 });
+      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: '0001-00000012', numero_acta_papel: 'Folio 12', libro_servicio_id: 1 });
     expect(derivada.status).toBe(200);
     expect(derivada.body.data.estado_orden).toBe('ABIERTA');
     expect(derivada.body.data.usuario_entrego_id).toBe(2);
@@ -568,6 +568,69 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(normal.body.data.criticidad).toBe('NORMAL');
 
     for (const id of [rep.body.data.id_mantenimiento, normal.body.data.id_mantenimiento]) {
+      await request(app).post(`/api/mantenimientos/${id}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
+    }
+  });
+
+  it('MNT-05: derivación interna/externa con remito oficial, búsqueda y services anteriores', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const [eq, eq2] = disp.body.data;
+    const derivar = (id: number, body: any) =>
+      request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken)).send(body);
+
+    // Interno: el remito es opcional
+    const a = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'DISPLAY' });
+    const interna = await derivar(a.body.data.id_mantenimiento, { tipo_taller: 'INTERNO', numero_acta_papel: 'F-501', libro_servicio_id: 1 });
+    expect(interna.status).toBe(200);
+    expect(interna.body.data.estado_orden).toBe('ABIERTA');
+    expect(interna.body.data.numero_remito_externo).toBeNull();
+    // Doble derivación -> 409
+    const doble = await derivar(a.body.data.id_mantenimiento, { tipo_taller: 'INTERNO', numero_acta_papel: 'F-501', libro_servicio_id: 1 });
+    expect(doble.status).toBe(409);
+    const cerrada = await request(app).post(`/api/mantenimientos/${a.body.data.id_mantenimiento}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
+    expect(cerrada.status).toBe(200);
+
+    // Externo: remito obligatorio y con formato oficial (o excepción con motivo)
+    const b = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_codigo: 'BATERIA' });
+    const idB = b.body.data.id_mantenimiento;
+    const base = { tipo_taller: 'EXTERNO', proveedor_externo: 'Proveedor X', numero_acta_papel: 'F-502', libro_servicio_id: 1 };
+    const sinRemito = await derivar(idB, base);
+    expect(sinRemito.status).toBe(400);
+    expect(sinRemito.body.detail || sinRemito.body.message).toMatch(/remito/i);
+    const malo = await derivar(idB, { ...base, numero_remito_externo: '12-34' });
+    expect(malo.status).toBe(400);
+    const excepcion = await derivar(idB, { ...base, numero_remito_externo: '12-34', motivo_excepcion_remito: 'Remito manual del proveedor' });
+    expect(excepcion.status).toBe(200);
+    expect(excepcion.body.data.motivo_excepcion_remito).toBe('Remito manual del proveedor');
+
+    const c = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq2.id_equipo, falla_codigo: 'NO_ENCIENDE' });
+    const ok = await derivar(c.body.data.id_mantenimiento, { ...base, numero_remito_externo: '0007-00004321', numero_acta_papel: 'F-777' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.motivo_excepcion_remito).toBeNull();
+
+    // Búsqueda por remito, folio y serie
+    const porRemito = await request(app).get('/api/mantenimientos?remito=0007-00004321').set(auth(guardiaToken));
+    expect(porRemito.body.data.map((o: any) => o.id_mantenimiento)).toEqual([c.body.data.id_mantenimiento]);
+    const porFolio = await request(app).get('/api/mantenimientos?folio=f-777').set(auth(guardiaToken));
+    expect(porFolio.body.data.map((o: any) => o.id_mantenimiento)).toEqual([c.body.data.id_mantenimiento]);
+    const porSerie = await request(app).get(`/api/mantenimientos?serie=${encodeURIComponent(eq.numero_serie)}`).set(auth(guardiaToken));
+    expect(porSerie.body.data.every((o: any) => o.numero_serie === eq.numero_serie)).toBe(true);
+    expect(porSerie.body.data.length).toBeGreaterThanOrEqual(2);
+
+    // El detalle muestra los services anteriores del mismo equipo
+    const detalle = await request(app).get(`/api/mantenimientos/${idB}`).set(auth(guardiaToken));
+    expect(detalle.body.data.services_anteriores.map((o: any) => o.id_mantenimiento)).toContain(a.body.data.id_mantenimiento);
+
+    // Auditoría de la derivación
+    const audit = await request(app).get('/api/auditoria?entidad=mantenimientos_equipos').set(auth(adminToken));
+    expect(audit.body.data.some((r: any) => Number(r.entidad_id) === idB && /Derivación a taller EXTERNO/.test(r.motivo))).toBe(true);
+
+    for (const id of [idB, c.body.data.id_mantenimiento]) {
       await request(app).post(`/api/mantenimientos/${id}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
     }
   });

@@ -367,6 +367,7 @@ export interface MaintenanceOrder {
   id_proveedor: number | null;
   proveedor_externo: string | null;
   numero_remito_externo: string | null;
+  motivo_excepcion_remito: string | null;
   libro_servicio_id: number | null;
   nombre_libro_servicio: string | null;
   numero_acta_papel: string | null;
@@ -385,6 +386,8 @@ export interface MaintenanceOrder {
   observaciones: string | null;
   dias_en_taller: number;
   turno_reporte: Turno | null;
+  /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
+  services_anteriores?: MaintenanceOrder[];
 }
 
 export interface ReportFailureDTO {
@@ -402,6 +405,7 @@ export interface DeriveDTO {
   id_proveedor?: number | null;
   proveedor_externo?: string | null;
   numero_remito_externo?: string | null;
+  motivo_excepcion_remito?: string | null;
 }
 
 export interface ReceiveDTO {

@@ -275,6 +275,8 @@ export interface MaintenanceOrder {
   id_proveedor: number | null;
   proveedor_externo: string | null;
   numero_remito_externo: string | null;
+  /** MNT-05: motivo cuando el remito no sigue el formato oficial 0000-00000000. */
+  motivo_excepcion_remito: string | null;
   /** Servicio cuyo libro de actas se usó. */
   libro_servicio_id: number | null;
   numero_acta_papel: string | null;
@@ -307,6 +309,7 @@ export interface DeriveToWorkshopDTO {
   id_proveedor?: number | null;
   proveedor_externo?: string | null;
   numero_remito_externo?: string | null;
+  motivo_excepcion_remito?: string | null;
   libro_servicio_id?: number | null;
   numero_acta_papel?: string | null;
 }

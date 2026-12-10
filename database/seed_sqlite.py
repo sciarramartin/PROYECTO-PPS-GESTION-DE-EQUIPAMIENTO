@@ -125,6 +125,7 @@ CREATE TABLE mantenimientos_equipos (
     id_proveedor INTEGER,
     proveedor_externo TEXT,
     numero_remito_externo TEXT,
+    motivo_excepcion_remito TEXT,
     libro_servicio_id INTEGER REFERENCES ubicaciones(id_ubicacion),
     numero_acta_papel TEXT,
     fecha_envio TEXT,

@@ -142,6 +142,7 @@ erDiagram
         string tipo_taller "INTERNO / EXTERNO"
         string proveedor_externo "Tecme, Leistung, etc."
         string numero_remito_externo "Remito papel ministerial"
+        string motivo_excepcion_remito "Remito fuera de formato"
         string numero_acta_papel "Folio Libro Entrega y Recibo"
         datetime fecha_devolucion "Retorno de taller"
         string numero_serie_devuelto "Validación obligatoria anti-fuga"
@@ -232,7 +233,8 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `tipo_taller` | `VARCHAR(20)` | Sí | `CHECK IN ('INTERNO','EXTERNO')` | Nulo hasta la derivación. |
 | `id_proveedor` | `INT` | Sí | FK al catálogo de MNT-25 | Proveedor de service externo. |
 | `proveedor_externo` | `VARCHAR(100)` | Sí | — | Texto libre (histórico). |
-| `numero_remito_externo` | `VARCHAR(50)` | Sí | — | Remito oficial para inspecciones. |
+| `numero_remito_externo` | `VARCHAR(50)` | Sí | — | Remito oficial para inspecciones. Formato `0000-00000000`; obligatorio si el taller es externo (MNT-05). |
+| `motivo_excepcion_remito` | `VARCHAR(255)` | Sí | — | Motivo cuando el remito no sigue el formato oficial (MNT-05). |
 | `libro_servicio_id` | `INT` | Sí | **FK** → `ubicaciones` | Servicio cuyo libro de actas se usó. |
 | `numero_acta_papel` | `VARCHAR(50)` | Sí | — | Folio del libro de entrega y recibo. |
 | `fecha_envio` | `DATETIME` | Sí | — | Entrega física al taller (nula mientras está `REPORTADA`). |

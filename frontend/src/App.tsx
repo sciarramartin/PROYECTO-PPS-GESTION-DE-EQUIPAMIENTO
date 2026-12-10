@@ -9,6 +9,7 @@ import { Footer } from './components/layout/Footer';
 import { LoanModal } from './components/movements/LoanModal';
 import { ReturnModal } from './components/movements/ReturnModal';
 import { FaultReportModal } from './components/maintenance/FaultReportModal';
+import { WorkshopDispatchModal } from './components/maintenance/WorkshopDispatchModal';
 import { LabelPrintModal } from './components/equipment/LabelPrintModal';
 import { MobileScannerModal } from './components/scanner/MobileScannerModal';
 import { PushNotificationBanner } from './components/notifications/PushNotificationBanner';
@@ -134,6 +135,10 @@ export const App: React.FC = () => {
   // MNT-04: reporte rápido de falla
   const [isFaultModalOpen, setIsFaultModalOpen] = useState<boolean>(false);
   const [faultEquipment, setFaultEquipment] = useState<Equipment | null>(null);
+
+  // MNT-05: derivación a taller
+  const [isDispatchModalOpen, setIsDispatchModalOpen] = useState<boolean>(false);
+  const [dispatchEquipment, setDispatchEquipment] = useState<Equipment | null>(null);
 
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
@@ -419,6 +424,18 @@ export const App: React.FC = () => {
     loadData();
   };
 
+  // MNT-05: solo ADMIN y Supervisor General derivan al taller.
+  const canDispatch = !currentUser || currentUser.rol === 'ADMIN' || currentUser.rol === 'SUPERVISOR_GENERAL';
+  const handleOpenDispatch = (eq: Equipment) => {
+    setDispatchEquipment(eq);
+    setIsDispatchModalOpen(true);
+  };
+
+  const handleDispatchSuccess = (message: string) => {
+    showToast('success', 'Equipo derivado al taller', message);
+    loadData();
+  };
+
   const handleOpenLabel = (eq?: Equipment, batch?: Equipment[]) => {
     setLabelEquipment(eq || null);
     setLabelBatchEquipment(batch || (eq ? [eq] : equipment));
@@ -568,6 +585,7 @@ export const App: React.FC = () => {
               onOpenLoanModal={handleOpenLoan}
               onOpenReturnModal={handleOpenReturn}
               onOpenFaultModal={handleOpenFault}
+              onOpenDispatchModal={canDispatch ? handleOpenDispatch : undefined}
               onOpenLabelModal={handleOpenLabel}
               isAdmin={currentUser?.rol === 'ADMIN'}
               onOpenCreateEquipment={() => {
@@ -758,6 +776,17 @@ export const App: React.FC = () => {
         onClose={() => setIsFaultModalOpen(false)}
         equipment={faultEquipment}
         onSuccess={handleFaultSuccess}
+        isAuthenticated={!!currentUser}
+        onRequireLogin={handleRequireLoginForMovement}
+        suspendEscape={isLoginModalOpen}
+      />
+
+      <WorkshopDispatchModal
+        isOpen={isDispatchModalOpen}
+        onClose={() => setIsDispatchModalOpen(false)}
+        equipment={dispatchEquipment}
+        locationList={locations}
+        onSuccess={handleDispatchSuccess}
         isAuthenticated={!!currentUser}
         onRequireLogin={handleRequireLoginForMovement}
         suspendEscape={isLoginModalOpen}

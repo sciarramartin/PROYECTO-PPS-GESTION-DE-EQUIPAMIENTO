@@ -17,6 +17,10 @@ export interface MaintenanceFilters {
   estados?: MaintenanceStatus[];
   tipo_taller?: WorkshopType;
   id_equipo?: number;
+  /** MNT-05: búsqueda por remito, folio del acta o número de serie. */
+  remito?: string;
+  folio?: string;
+  serie?: string;
   limit?: number;
   offset?: number;
 }
@@ -27,7 +31,7 @@ export type MaintenanceWritable = Partial<Omit<MaintenanceOrder, 'id_mantenimien
 const WRITABLE: Array<keyof MaintenanceWritable> = [
   'estado_orden', 'criticidad', 'falla_codigo', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
   'ubicacion_origen_id', 'tipo_taller', 'id_proveedor', 'proveedor_externo', 'numero_remito_externo',
-  'libro_servicio_id', 'numero_acta_papel', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
+  'motivo_excepcion_remito', 'libro_servicio_id', 'numero_acta_papel', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
   'fecha_ultimo_recordatorio', 'fecha_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
   'usuario_recibio_id', 'resultado', 'fecha_cierre', 'observaciones',
 ];
@@ -86,6 +90,18 @@ export class MaintenanceRepository {
     if (filters.id_equipo) {
       where.push('m.id_equipo = ?');
       params.push(filters.id_equipo);
+    }
+    if (filters.remito) {
+      where.push('UPPER(m.numero_remito_externo) LIKE ?');
+      params.push(`%${filters.remito.toUpperCase()}%`);
+    }
+    if (filters.folio) {
+      where.push('UPPER(m.numero_acta_papel) LIKE ?');
+      params.push(`%${filters.folio.toUpperCase()}%`);
+    }
+    if (filters.serie) {
+      where.push('UPPER(e.numero_serie) LIKE ?');
+      params.push(`%${filters.serie.toUpperCase()}%`);
     }
     const page = db.paginate(filters.limit ?? 500, filters.offset ?? 0);
     const sql = `${this.baseSelect}

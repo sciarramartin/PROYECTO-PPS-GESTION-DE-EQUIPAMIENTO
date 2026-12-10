@@ -158,6 +158,7 @@ export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
     id_proveedor INTEGER,
     proveedor_externo TEXT,
     numero_remito_externo TEXT,
+    motivo_excepcion_remito TEXT,
     libro_servicio_id INTEGER REFERENCES ubicaciones(id_ubicacion),
     numero_acta_papel TEXT,
     fecha_envio TEXT,
@@ -180,6 +181,8 @@ function ensureMaintenanceIndexes(database: DatabaseSync): void {
   database.exec(`
     CREATE INDEX IF NOT EXISTS ix_mantenimientos_equipo_estado ON mantenimientos_equipos (id_equipo, estado_orden);
     CREATE INDEX IF NOT EXISTS ix_mantenimientos_estado_envio ON mantenimientos_equipos (estado_orden, fecha_envio);
+    CREATE INDEX IF NOT EXISTS ix_mantenimientos_remito ON mantenimientos_equipos (numero_remito_externo);
+    CREATE INDEX IF NOT EXISTS ix_mantenimientos_acta ON mantenimientos_equipos (numero_acta_papel);
   `);
   // Una sola orden activa por equipo. Si datos viejos tuvieran duplicados, no se
   // crea el índice (el servicio igual lo valida) y se deja aviso en el log.
@@ -216,6 +219,10 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
   }
 
   if (names.has('usuario_reporta_id')) {
+    // MNT-05 (#31): motivo cuando el remito no sigue el formato oficial.
+    if (!names.has('motivo_excepcion_remito')) {
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN motivo_excepcion_remito TEXT;');
+    }
     ensureMaintenanceIndexes(database);
     return;
   }

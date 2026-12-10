@@ -203,7 +203,7 @@ export const openApiSpec = {
       },
     },
     '/api/mantenimientos': {
-        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado, tipo_taller, id_equipo, antiguedad_min; más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller y turno_reporte' } } },
+        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado, tipo_taller, id_equipo, antiguedad_min, remito, folio, serie; más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller y turno_reporte' } } },
     },
     '/api/mantenimientos/falla': {
         post: { tags: ['Mantenimiento'], summary: 'Reportar falla: crea la orden REPORTADA, bloquea el equipo y cierra el traslado activo', responses: { '201': { description: 'Orden creada' }, '404': { description: 'Equipo inexistente' }, '409': { description: 'Orden activa o equipo de baja' } } },
@@ -213,7 +213,7 @@ export const openApiSpec = {
         patch: { tags: ['Mantenimiento'], summary: 'Datos complementarios (motivo de demora, remito, proveedor, reclamo, EN_REPARACION)', responses: { '200': { description: 'Orden actualizada' }, '409': { description: 'Orden cerrada o transición inválida' } } },
     },
     '/api/mantenimientos/{id}/derivar': {
-        post: { tags: ['Mantenimiento'], summary: 'Entrega al taller (REPORTADA -> ABIERTA) con folio del libro de actas', responses: { '200': { description: 'Orden ABIERTA' }, '409': { description: 'Transición inválida' } } },
+        post: { tags: ['Mantenimiento'], summary: 'Entrega al taller (REPORTADA -> ABIERTA) con folio del libro de actas; si es EXTERNO exige proveedor y remito 0000-00000000 (o motivo_excepcion_remito)', responses: { '200': { description: 'Orden ABIERTA' }, '400': { description: 'Datos faltantes o remito fuera de formato' }, '409': { description: 'Transición inválida' } } },
     },
     '/api/mantenimientos/{id}/recibir': {
         post: { tags: ['Mantenimiento'], summary: 'Reingreso con verificación de número de serie y resultado (-> CERRADA)', responses: { '200': { description: 'Orden CERRADA' }, '409': { description: 'Serie distinta (SERIAL_MISMATCH) o transición inválida' } } },

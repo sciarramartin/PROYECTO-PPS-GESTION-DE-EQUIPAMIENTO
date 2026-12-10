@@ -48,12 +48,17 @@ export interface MaintenanceOrderDTO extends MaintenanceOrderView {
   /** Días desde la entrega al taller (o desde el reporte si aún no se entregó). */
   dias_en_taller: number;
   turno_reporte: Turno | null;
+  /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
+  services_anteriores?: MaintenanceOrderDTO[];
 }
 
 export interface MaintenanceListFilters {
   estado?: string;
   tipo_taller?: string;
   id_equipo?: number;
+  remito?: string;
+  folio?: string;
+  serie?: string;
   antiguedad_min?: number;
   limit?: number;
   offset?: number;
@@ -72,6 +77,33 @@ function cleanText(value: unknown, max = 255): string | null {
   const t = String(value).trim();
   if (!t) return null;
   return t.slice(0, max);
+}
+
+/** MNT-05 (#31): formato oficial del remito: 4 dígitos, guion, 8 dígitos. */
+export const REMITO_REGEX = /^\d{4}-\d{8}$/;
+
+/**
+ * Valida el remito: si no sigue el formato oficial se admite solo con un motivo
+ * de excepción. Devuelve los valores normalizados para guardar.
+ */
+export function validarRemito(
+  remitoIn: unknown,
+  motivoIn: unknown,
+  obligatorio: boolean
+): { numero_remito_externo: string | null; motivo_excepcion_remito: string | null } {
+  const remito = cleanText(remitoIn, 50);
+  const motivo = cleanText(motivoIn, 255);
+  if (!remito) {
+    if (obligatorio) throw BadRequestError('Para un taller externo indicá el número de remito (formato 0000-00000000).');
+    return { numero_remito_externo: null, motivo_excepcion_remito: null };
+  }
+  if (REMITO_REGEX.test(remito)) return { numero_remito_externo: remito, motivo_excepcion_remito: null };
+  if (!motivo) {
+    throw BadRequestError(
+      `El remito "${remito}" no tiene el formato oficial 0000-00000000. Corregilo o indicá el motivo de la excepción.`
+    );
+  }
+  return { numero_remito_externo: remito, motivo_excepcion_remito: motivo };
 }
 
 function normalizeSerial(value: string): string {
@@ -100,7 +132,12 @@ export class MaintenanceService {
   getById(id: number): MaintenanceOrderDTO {
     const o = this.repo.findById(id);
     if (!o) throw NotFoundError(`Orden de mantenimiento ${id} no encontrada.`);
-    return this.toDTO(o);
+    const anteriores = this.repo
+      .findMany({ id_equipo: o.id_equipo })
+      .filter((x) => x.id_mantenimiento !== o.id_mantenimiento && x.estado_orden !== 'ANULADA')
+      .sort((a, b) => b.id_mantenimiento - a.id_mantenimiento)
+      .map((x) => this.toDTO(x));
+    return { ...this.toDTO(o), services_anteriores: anteriores };
   }
 
   list(filters: MaintenanceListFilters): MaintenanceOrderDTO[] {
@@ -119,6 +156,9 @@ export class MaintenanceService {
         estados: estados as MaintenanceStatus[] | undefined,
         tipo_taller: tipo as WorkshopType | undefined,
         id_equipo: filters.id_equipo,
+        remito: cleanText(filters.remito, 50) ?? undefined,
+        folio: cleanText(filters.folio, 50) ?? undefined,
+        serie: cleanText(filters.serie, 50) ?? undefined,
         limit: filters.limit,
         offset: filters.offset,
       })
@@ -310,6 +350,7 @@ export class MaintenanceService {
     if (tipo === 'EXTERNO' && !proveedor && !idProveedor) {
       throw BadRequestError('Para un taller externo indicá el proveedor de service.');
     }
+    const remito = validarRemito(dto.numero_remito_externo, dto.motivo_excepcion_remito, tipo === 'EXTERNO');
 
     return db.transaction(() => {
       const o = this.getOrder(id);
@@ -323,7 +364,7 @@ export class MaintenanceService {
         tipo_taller: tipo,
         id_proveedor: idProveedor,
         proveedor_externo: proveedor ?? (tipo === 'INTERNO' ? 'Taller Bioingeniería CPVS' : null),
-        numero_remito_externo: cleanText(dto.numero_remito_externo, 50),
+        ...remito,
         numero_acta_papel: acta,
         libro_servicio_id: libro,
         fecha_envio: ahora,
@@ -414,6 +455,7 @@ export class MaintenanceService {
       estado_orden?: string;
       motivo_demora?: string | null;
       numero_remito_externo?: string | null;
+      motivo_excepcion_remito?: string | null;
       id_proveedor?: number | null;
       proveedor_externo?: string | null;
       reclamo?: boolean;
@@ -440,7 +482,12 @@ export class MaintenanceService {
         cambios.estado_orden = to;
       }
       if (dto.motivo_demora !== undefined) cambios.motivo_demora = cleanText(dto.motivo_demora);
-      if (dto.numero_remito_externo !== undefined) cambios.numero_remito_externo = cleanText(dto.numero_remito_externo, 50);
+      if (dto.numero_remito_externo !== undefined) {
+        Object.assign(
+          cambios,
+          validarRemito(dto.numero_remito_externo, dto.motivo_excepcion_remito, o.tipo_taller === 'EXTERNO')
+        );
+      }
       if (dto.id_proveedor !== undefined) cambios.id_proveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
       if (dto.proveedor_externo !== undefined) cambios.proveedor_externo = cleanText(dto.proveedor_externo, 100);
       if (dto.observaciones !== undefined) cambios.observaciones = cleanText(dto.observaciones, 500);

@@ -19,6 +19,7 @@ import {
   Plus,
   Pencil,
   AlertTriangle,
+  Truck,
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
 
@@ -41,6 +42,8 @@ interface EquipmentTableProps {
   onOpenReturnModal?: (eq: Equipment) => void;
   /** MNT-04: reportar falla y bloquear el equipo. */
   onOpenFaultModal?: (eq: Equipment) => void;
+  /** MNT-05: derivar al taller un equipo con falla reportada. */
+  onOpenDispatchModal?: (eq: Equipment) => void;
   onOpenLabelModal?: (eq?: Equipment, batch?: Equipment[]) => void;
   isAdmin?: boolean;
   onOpenCreateEquipment?: () => void;
@@ -57,6 +60,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   onOpenLoanModal,
   onOpenReturnModal,
   onOpenFaultModal,
+  onOpenDispatchModal,
   onOpenLabelModal,
   isAdmin = false,
   onOpenCreateEquipment,
@@ -520,6 +524,16 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                     <span>Falla</span>
                   </button>
                 )}
+                {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
+                  <button
+                    onClick={() => onOpenDispatchModal(item)}
+                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    title={`Derivar al taller (orden #${item.orden_activa_id})`}
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Derivar</span>
+                  </button>
+                )}
                 <button
                   onClick={() => onOpenLabelModal?.(item)}
                   className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
@@ -658,7 +672,19 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       </button>
                     )}
 
-                    {item.estado_operativo === 'EN_MANTENIMIENTO' && (
+                    {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
+                      <button
+                        onClick={() => onOpenDispatchModal(item)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-xs border border-amber-300 transition-all cursor-pointer active:scale-95"
+                        title={`Derivar al taller (orden #${item.orden_activa_id})`}
+                        aria-label={`Derivar al taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>Derivar</span>
+                      </button>
+                    )}
+
+                    {item.estado_operativo === 'EN_MANTENIMIENTO' && item.orden_activa_estado !== 'REPORTADA' && (
                       <span className="text-[11px] text-slate-500" title="Equipo en taller: no se puede asignar hasta recibir el alta técnica">
                         No asignable
                       </span>
