@@ -29,6 +29,7 @@ import {
   ConfigItem,
   MaintenanceOrder,
   EquipmentHistoryResult,
+  OperationalAlert,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -427,6 +428,20 @@ export const api = {
 
   async patchMaintenance(id: number, dto: PatchMaintenanceDTO): Promise<{ success: boolean; message: string; data: MaintenanceOrder }> {
     return apiRequest(`/mantenimientos/${id}`, { method: 'PATCH', body: JSON.stringify(dto) });
+  },
+
+  // --- MNT-10 (#36): alertas operativas ---
+  async getAlerts(): Promise<{ data: OperationalAlert[]; no_leidas: number }> {
+    const json = await apiRequest<{ data: OperationalAlert[]; no_leidas: number }>('/alertas');
+    return { data: json.data, no_leidas: json.no_leidas };
+  },
+
+  async readAlert(id: number): Promise<void> {
+    await apiRequest(`/alertas/${id}/leer`, { method: 'POST' });
+  },
+
+  async readAllAlerts(): Promise<void> {
+    await apiRequest('/alertas/leer-todas', { method: 'POST' });
   },
 
   /** MNT-09 (#35): línea de tiempo del equipo (solo lectura). */

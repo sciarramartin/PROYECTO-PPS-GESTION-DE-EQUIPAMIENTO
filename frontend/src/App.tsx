@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Navbar, AppTab } from './components/layout/Navbar';
 import { MetricCards } from './components/dashboard/MetricCards';
 import { ServiceStockBreakdownView } from './components/dashboard/ServiceStockBreakdown';
@@ -19,7 +19,7 @@ import { NotificationCenter } from './components/notifications/NotificationCente
 import { PwaInstallPrompt } from './components/pwa/PwaInstallPrompt';
 import { Toast, ToastMessage } from './components/common/Toast';
 import { api, getStoredToken } from './services/api';
-import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES_MOVIMIENTOS } from './types';
+import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES_MOVIMIENTOS, OperationalAlert } from './types';
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { EquipmentHistoryModal } from './components/equipment/EquipmentHistoryModal';
@@ -171,38 +171,71 @@ export const App: React.FC = () => {
   const [bannerNotification, setBannerNotification] = useState<AppNotification | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | 'unsupported'>('default');
 
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    {
-      id: 'notif-1',
-      type: 'WARNING',
-      title: 'Bomba #09 superó 17 hs en Habitación',
-      message: 'Conectada a paciente en Piso 1 - Hab. 101 Cama A. Tocar para reingresar o certificar protocolo LT8.',
-      timestamp: 'Hace 10 min',
-      read: false,
-      actionType: 'OPEN_RETURN',
-      actionPayload: { equipmentId: 9, equipmentCode: '9' }
-    },
-    {
-      id: 'notif-2',
-      type: 'ALERT',
-      title: 'Stock Crítico en UTI Adultos',
-      message: 'Solo quedan 2 bombas de infusión libres en depósito. Se sugiere traslado preventivo.',
-      timestamp: 'Hace 45 min',
-      read: false,
-      actionType: 'OPEN_LOAN',
-      actionPayload: { tab: 'dashboard' }
-    },
-    {
-      id: 'notif-3',
-      type: 'INFO',
-      title: 'Equipo en Service: Respirador R-05',
-      message: 'Ingresó a Taller / Mantenimiento hace 5 días. Requiere calibración de volumen.',
-      timestamp: 'Hace 2 horas',
-      read: true,
-      actionType: 'VIEW_EQUIPMENT',
-      actionPayload: { tab: 'equipos', equipmentCode: 'R-05' }
+  // MNT-10 (#36): alertas operativas reales calculadas en el backend (sin notificaciones fijas).
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const seenAlertIds = useRef<Set<number> | null>(null);
+
+  const alertToNotification = (a: OperationalAlert): AppNotification => {
+    const creada = new Date(a.creada_el.includes('T') ? a.creada_el : `${a.creada_el.replace(' ', 'T')}Z`);
+    const min = Math.max(0, Math.round((Date.now() - creada.getTime()) / 60000));
+    const timestamp =
+      min < 1 ? 'Ahora' : min < 60 ? `Hace ${min} min` : min < 1440 ? `Hace ${Math.round(min / 60)} h` : `Hace ${Math.round(min / 1440)} d`;
+    return {
+      id: `alerta-${a.id_alerta}`,
+      alertId: a.id_alerta,
+      type: a.severidad === 'CRITICA' ? 'ALERT' : a.severidad === 'AVISO' ? 'WARNING' : 'INFO',
+      title: a.titulo,
+      message: a.mensaje,
+      timestamp,
+      read: a.leida,
+      actionType: a.accion === 'REINGRESO' ? 'OPEN_RETURN' : 'NAVIGATE_TAB',
+      actionPayload:
+        a.accion === 'REINGRESO'
+          ? { equipmentId: a.id_equipo ?? undefined, equipmentCode: a.numero_sticker ?? undefined }
+          : { tab: a.accion === 'TALLER' ? 'taller' : 'equipos' },
+    };
+  };
+
+  const loadAlerts = useCallback(async () => {
+    if (!currentUser) return;
+    try {
+      const { data } = await api.getAlerts();
+      const nuevas = data.map(alertToNotification);
+      // Banner y aviso nativo solo para alertas críticas que aparecen después de la primera carga.
+      const vistas = seenAlertIds.current;
+      if (vistas) {
+        const critica = nuevas.find((n) => !n.read && n.type === 'ALERT' && n.alertId && !vistas.has(n.alertId));
+        if (critica) {
+          setBannerNotification(critica);
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification(critica.title, { body: critica.message, icon: '/logo-cpvs.png' });
+            } catch {}
+          }
+        }
+      }
+      seenAlertIds.current = new Set(data.map((a) => a.id_alerta));
+      setNotifications(nuevas);
+    } catch {
+      // Sin conexión: se mantiene la última lista.
     }
-  ]);
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setNotifications([]);
+      seenAlertIds.current = null;
+      return;
+    }
+    loadAlerts();
+    const timer = window.setInterval(loadAlerts, 60000);
+    return () => window.clearInterval(timer);
+  }, [currentUser, loadAlerts]);
+
+  // Después de cada operación (préstamo, retorno, taller) se recalculan las alertas.
+  useEffect(() => {
+    if (dataVersion > 0) loadAlerts();
+  }, [dataVersion, loadAlerts]);
 
   // Verificar soporte y estado de notificaciones Push del navegador
   useEffect(() => {
@@ -234,35 +267,12 @@ export const App: React.FC = () => {
     }
   };
 
-  const simulateGuardAlert = () => {
-    const newNotif: AppNotification = {
-      id: `alert-${Date.now()}`,
-      type: 'WARNING',
-      title: 'Alerta de Guardia: Bomba #10 superó 24 hs',
-      message: 'Equipo operando en Piso 1 - Hab. 101 Cama B desde ayer. Tocar para proceder al reingreso sanitario LT8.',
-      timestamp: 'Ahora',
-      read: false,
-      actionType: 'OPEN_RETURN',
-      actionPayload: { equipmentId: 10, equipmentCode: '10' }
-    };
-
-    setNotifications(prev => [newNotif, ...prev]);
-    setBannerNotification(newNotif);
-
-    // Intentar también notificación nativa del OS en Android / iOS si hay permiso
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        new Notification(newNotif.title, {
-          body: newNotif.message,
-          icon: '/logo-cpvs.png'
-        });
-      } catch {}
-    }
-  };
-
   const handleNotificationAction = (notif: AppNotification) => {
-    // Marcar como leída
+    // Marcar como leída (también en el backend, por usuario)
     setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n));
+    if (notif.alertId && !notif.read) {
+      api.readAlert(notif.alertId).catch(() => undefined);
+    }
     setBannerNotification(null);
     setIsNotificationCenterOpen(false);
 
@@ -291,6 +301,7 @@ export const App: React.FC = () => {
 
   const markAllNotificationsAsRead = () => {
     setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    api.readAllAlerts().catch(() => undefined);
   };
 
   const handleEquipmentDetected = (detected: Equipment) => {
@@ -787,7 +798,6 @@ export const App: React.FC = () => {
         onNotificationClick={handleNotificationAction}
         onMarkAllAsRead={markAllNotificationsAsRead}
         onRequestPushPermission={requestPushPermission}
-        onSimulateNotification={simulateGuardAlert}
         permissionStatus={permissionStatus}
       />
 

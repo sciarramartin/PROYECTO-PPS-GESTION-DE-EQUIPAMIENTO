@@ -233,6 +233,24 @@ export const openApiSpec = {
           responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
         },
     },
+    '/api/alertas': {
+        get: {
+          tags: ['Alertas'],
+          summary: 'MNT-10: alertas operativas del rol (retención 48/72 h, taller cada 7 días y límite, serie inconsistente). Evalúa antes de listar.',
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            { name: 'solo_no_leidas', in: 'query', schema: { type: 'string', enum: ['1'] } },
+            { name: 'incluir_resueltas', in: 'query', schema: { type: 'string', enum: ['1'] } },
+          ],
+          responses: { '200': { description: 'Alertas con severidad, mensaje, leida y acción sugerida; no_leidas' } },
+        },
+    },
+    '/api/alertas/{id}/leer': {
+        post: { tags: ['Alertas'], summary: 'Marcar una alerta como leída por el usuario', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Leída' }, '404': { description: 'No existe o no corresponde al rol' } } },
+    },
+    '/api/alertas/leer-todas': {
+        post: { tags: ['Alertas'], summary: 'Marcar como leídas todas las alertas abiertas del usuario', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Cantidad marcada' } } },
+    },
     '/api/equipos/{id}/historial': {
         get: {
           tags: ['Equipos'],

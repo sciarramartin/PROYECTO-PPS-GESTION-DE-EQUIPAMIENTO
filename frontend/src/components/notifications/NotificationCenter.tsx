@@ -10,7 +10,6 @@ import {
   Zap, 
   Smartphone, 
   ArrowRight,
-  Sparkles
 } from 'lucide-react';
 import { AppNotification } from '../../types';
 
@@ -21,7 +20,6 @@ interface NotificationCenterProps {
   onNotificationClick: (notif: AppNotification) => void;
   onMarkAllAsRead: () => void;
   onRequestPushPermission: () => void;
-  onSimulateNotification: () => void;
   permissionStatus: NotificationPermission | 'unsupported';
 }
 
@@ -32,7 +30,6 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   onNotificationClick,
   onMarkAllAsRead,
   onRequestPushPermission,
-  onSimulateNotification,
   permissionStatus
 }) => {
   useEscapeKey(isOpen, onClose);
@@ -92,15 +89,6 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
           )}
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={onSimulateNotification}
-              className="px-2 py-1 bg-white hover:bg-blue-50 text-cpvs-blue border border-slate-200 rounded-lg font-bold text-[11px] transition-all flex items-center gap-1 shadow-2xs active:scale-95"
-              title="Disparar notificación de prueba de guardia"
-            >
-              <Sparkles className="w-3 h-3 text-amber-500" />
-              <span>Probar Push</span>
-            </button>
-
             {unreadCount > 0 && (
               <button
                 onClick={onMarkAllAsRead}
@@ -135,7 +123,9 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className={`p-1.5 rounded-lg ${
-                      notif.type === 'WARNING' || notif.type === 'ALERT'
+                      notif.type === 'ALERT'
+                        ? 'bg-rose-100 text-rose-700'
+                        : notif.type === 'WARNING'
                         ? 'bg-amber-100 text-amber-800'
                         : notif.type === 'SUCCESS'
                         ? 'bg-emerald-100 text-emerald-800'
@@ -167,6 +157,8 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
                       {notif.actionType === 'OPEN_RETURN' ? 'Proceder a Reingreso' :
                        notif.actionType === 'OPEN_LOAN' ? 'Asignar Equipo para Cubrir Guardia' :
                        notif.actionType === 'VIEW_EQUIPMENT' ? 'Ver Ficha del Equipo' :
+                       notif.actionPayload?.tab === 'taller' ? 'Abrir pantalla Taller' :
+                       notif.actionPayload?.tab === 'equipos' ? 'Ver Inventario' :
                        'Ir a Traslados'}
                     </span>
                     <ArrowRight className="w-3 h-3" />

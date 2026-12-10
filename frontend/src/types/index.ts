@@ -297,8 +297,10 @@ export interface AppNotification {
   timestamp: string;
   read: boolean;
   actionType: NotificationActionType;
+  /** MNT-10: alerta operativa del backend que originó la notificación. */
+  alertId?: number;
   actionPayload?: {
-    tab?: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin';
+    tab?: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin';
     equipmentId?: number;
     equipmentCode?: string;
     locationName?: string;
@@ -354,6 +356,25 @@ export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CER
 export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
 export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
+/** MNT-10 (#36): alerta operativa calculada en el backend. */
+export interface OperationalAlert {
+  id_alerta: number;
+  tipo: string;
+  titulo: string;
+  severidad: 'INFO' | 'AVISO' | 'CRITICA';
+  mensaje: string;
+  id_equipo: number | null;
+  id_mantenimiento: number | null;
+  id_movimiento: number | null;
+  numero_serie: string | null;
+  numero_sticker: string | null;
+  nombre_articulo: string | null;
+  creada_el: string;
+  resuelta_el: string | null;
+  leida: boolean;
+  accion: 'REINGRESO' | 'TALLER' | 'INVENTARIO';
+}
+
 /** MNT-09 (#35): línea de tiempo por equipo. */
 export type HistoryCategory = 'TRASLADO' | 'MANTENIMIENTO' | 'FICHA';
 export interface EquipmentHistoryEvent {

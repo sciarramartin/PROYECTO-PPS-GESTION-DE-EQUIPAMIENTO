@@ -294,6 +294,53 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
   }
 }
 
+/** MNT-10 (#36): tipos de alerta operativa (los no evaluados todavía quedan reservados). */
+export const ALERT_TYPES = [
+  'RETENIDO_48H',
+  'RETENIDO_72H',
+  'TALLER_RECORDATORIO_7D',
+  'TALLER_LIMITE',
+  'SERIE_INCONSISTENTE',
+  'SERVICE_PROXIMO',
+  'PRESTAMO_VENCIDO',
+  'STOCK_BAJO',
+  'EQUIPO_DESACTUALIZADO',
+] as const;
+
+/**
+ * MNT-10 (#36): alertas operativas calculadas y sus lecturas por usuario.
+ * `clave_unica` (índice único) evita duplicados; el servicio verifica la
+ * existencia antes de insertar. Idempotente.
+ */
+export function ensureAlertsSchema(database: DatabaseSync): void {
+  const hasEquipos = database
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'equipos_biomedicos'")
+    .get();
+  if (!hasEquipos) return;
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS alertas (
+      id_alerta INTEGER PRIMARY KEY AUTOINCREMENT,
+      tipo TEXT NOT NULL CONSTRAINT ck_alertas_tipo CHECK (tipo IN (${ALERT_TYPES.map((t) => `'${t}'`).join(', ')})),
+      id_equipo INTEGER REFERENCES equipos_biomedicos(id_equipo),
+      id_mantenimiento INTEGER,
+      id_movimiento INTEGER,
+      severidad TEXT NOT NULL CONSTRAINT ck_alertas_severidad CHECK (severidad IN ('INFO', 'AVISO', 'CRITICA')),
+      mensaje TEXT NOT NULL,
+      clave_unica TEXT NOT NULL,
+      creada_el TEXT NOT NULL,
+      resuelta_el TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_alertas_clave ON alertas (clave_unica);
+    CREATE INDEX IF NOT EXISTS ix_alertas_abiertas ON alertas (resuelta_el, tipo);
+    CREATE TABLE IF NOT EXISTS alertas_lecturas (
+      id_alerta INTEGER NOT NULL REFERENCES alertas(id_alerta),
+      id_usuario INTEGER NOT NULL REFERENCES usuarios(id_usuarios),
+      leida_el TEXT NOT NULL,
+      PRIMARY KEY (id_alerta, id_usuario)
+    );
+  `);
+}
+
 /** MNT-07 (#33): texto con el que se identifican las órdenes de regularización. */
 export const REGULARIZACION_FALLA = 'Regularización: equipo en taller sin orden de mantenimiento registrada';
 
@@ -398,6 +445,7 @@ export class SqliteDatabase implements IDatabase {
     ensureConfigSchema(this.db);
     ensureRolesSchema(this.db);
     ensureMaintenanceSchema(this.db);
+    ensureAlertsSchema(this.db);
     regularizeWorkshopOrders(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');

@@ -317,6 +317,23 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 
 ---
 
+### 3.7. Tablas `alertas` y `alertas_lecturas` (Alertas operativas, MNT-10)
+* **Propósito:** Alertas calculadas con datos reales (retención en sala, permanencia en taller, serie inconsistente) y su lectura por usuario. Script SQL Server: `database/11_alertas.sql`.
+
+| Campo | Tipo SQL | Nulo | Clave / Restricción | Descripción y Regla de Negocio |
+| :--- | :--- | :---: | :---: | :--- |
+| `id_alerta` | `INT IDENTITY(1,1)` | No | **PK** | Identificador de la alerta. |
+| `tipo` | `VARCHAR(30)` | No | `CHECK` | `RETENIDO_48H`, `RETENIDO_72H`, `TALLER_RECORDATORIO_7D`, `TALLER_LIMITE`, `SERIE_INCONSISTENTE` (evaluados); `SERVICE_PROXIMO`, `PRESTAMO_VENCIDO`, `STOCK_BAJO`, `EQUIPO_DESACTUALIZADO` (reservados). |
+| `id_equipo` / `id_mantenimiento` / `id_movimiento` | `INT` | Sí | **FK** equipo | Origen de la alerta. |
+| `severidad` | `VARCHAR(10)` | No | `CHECK IN ('INFO', 'AVISO', 'CRITICA')` | Color en el centro de alertas. |
+| `mensaje` | `VARCHAR(500)` | No | — | Texto para el usuario. |
+| `clave_unica` | `VARCHAR(120)` | No | **UK** | Evita duplicados (ej. `TALLER_RECORDATORIO_7D:<orden>:<n>`). Una alerta resuelta no se reabre. |
+| `creada_el` / `resuelta_el` | `DATETIME` | No / Sí | — | Fechas generadas en el servicio. Se resuelve sola cuando desaparece la causa (devolución, cierre de orden). |
+
+`alertas_lecturas` (`id_alerta`, `id_usuario`, `leida_el`; PK compuesta) guarda qué usuario leyó cada alerta. Destinatarios: `ADMIN` todas; `SUPERVISOR_GENERAL` retención y serie inconsistente.
+
+---
+
 ## 4. Matriz de Integridad Referencial y Acciones en Cascada
 
 | Tabla Origen (FK) | Columna FK | Tabla Destino (PK) | Columna PK | Acción al Eliminar (`ON DELETE`) |

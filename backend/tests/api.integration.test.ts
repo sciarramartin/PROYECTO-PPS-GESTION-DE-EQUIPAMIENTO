@@ -933,6 +933,92 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     await request(app).put('/api/configuracion/TALLER_REINCIDENCIA_INGRESOS').set(auth(adminToken)).send({ valor: 3 });
   });
 
+  it('MNT-10: ciclo de vida de las alertas (retención, taller, lectura y resolución automática)', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const { db } = await import('../src/config/database');
+    const { nowDbTimestamp } = await import('../src/utils/turno');
+    const haceHoras = (h: number) => nowDbTimestamp(new Date(Date.now() - h * 3600000));
+    const supArea = (await request(app).post('/api/auth/login').send({ login_name: 'sup_uti', password: '1234' })).body.data.token;
+    const alertas = async (token: string, q = '') => (await request(app).get(`/api/alertas${q}`).set(auth(token))).body;
+
+    expect((await request(app).get('/api/alertas')).status).toBe(401);
+
+    // Retención: 49 h aviso, 73 h crítica (el aviso se resuelve), devolución resuelve todo
+    const disponibles = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data;
+    const eq = disponibles[4];
+    const prestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
+    expect(prestamo.status).toBe(201);
+    const idMov = prestamo.body.data.id_movimiento;
+    db.execute('UPDATE movimientos_equipos SET fecha_salida = ? WHERE id_movimiento = ?', [haceHoras(49), idMov]);
+    let lista = await alertas(adminToken);
+    const aviso = lista.data.find((a: any) => a.id_movimiento === idMov);
+    expect(aviso).toMatchObject({ tipo: 'RETENIDO_48H', severidad: 'AVISO', accion: 'REINGRESO', leida: false });
+
+    db.execute('UPDATE movimientos_equipos SET fecha_salida = ? WHERE id_movimiento = ?', [haceHoras(73), idMov]);
+    lista = await alertas(adminToken);
+    const deMov = lista.data.filter((a: any) => a.id_movimiento === idMov);
+    expect(deMov.map((a: any) => a.tipo)).toEqual(['RETENIDO_72H']);
+    expect(deMov[0].severidad).toBe('CRITICA');
+    // Supervisor General ve la retención; Supervisor de Área no recibe alertas
+    expect((await alertas(guardiaToken)).data.some((a: any) => a.id_movimiento === idMov)).toBe(true);
+    expect((await alertas(supArea)).data).toEqual([]);
+
+    // Lectura por usuario
+    const antes = lista.no_leidas;
+    const leer = await request(app).post(`/api/alertas/${deMov[0].id_alerta}/leer`).set(auth(adminToken));
+    expect(leer.status).toBe(200);
+    const trasLeer = await alertas(adminToken);
+    expect(trasLeer.no_leidas).toBe(antes - 1);
+    expect(trasLeer.data.find((a: any) => a.id_alerta === deMov[0].id_alerta).leida).toBe(true);
+    expect((await alertas(guardiaToken)).data.find((a: any) => a.id_alerta === deMov[0].id_alerta).leida).toBe(false);
+
+    const ret = await request(app).post('/api/movimientos/retorno').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, desinfeccion_realizada: true });
+    expect(ret.status).toBe(200);
+    expect((await alertas(adminToken)).data.some((a: any) => a.id_movimiento === idMov)).toBe(false);
+    const resueltas = (await alertas(adminToken, '?incluir_resueltas=1')).data.filter((a: any) => a.id_movimiento === idMov);
+    expect(resueltas.length).toBe(2);
+    expect(resueltas.every((a: any) => a.resuelta_el)).toBe(true);
+
+    // Taller: a los 15 días, dos recordatorios y el límite; solo para ADMIN
+    const eq2 = disponibles[5];
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq2.id_equipo, falla_codigo: 'DISPLAY' });
+    const idOrden = falla.body.data.id_mantenimiento;
+    await request(app).post(`/api/mantenimientos/${idOrden}/derivar`).set(auth(guardiaToken))
+      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 36', libro_servicio_id: 1 });
+    db.execute('UPDATE mantenimientos_equipos SET fecha_envio = ? WHERE id_mantenimiento = ?', [haceHoras(15 * 24 + 1), idOrden]);
+    const deOrden = (await alertas(adminToken)).data.filter((a: any) => a.id_mantenimiento === idOrden);
+    expect(deOrden.map((a: any) => a.tipo).sort()).toEqual(['TALLER_LIMITE', 'TALLER_RECORDATORIO_7D', 'TALLER_RECORDATORIO_7D']);
+    expect(deOrden.every((a: any) => a.accion === 'TALLER')).toBe(true);
+    expect((await alertas(guardiaToken)).data.some((a: any) => a.id_mantenimiento === idOrden)).toBe(false);
+    const ajena = await request(app).post(`/api/alertas/${deOrden[0].id_alerta}/leer`).set(auth(guardiaToken));
+    expect(ajena.status).toBe(404);
+
+    // Intento con otra serie: alerta de serie inconsistente (visible para el Supervisor General)
+    const mal = await request(app).post(`/api/mantenimientos/${idOrden}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: 'OTRA-SERIE-36', resultado: 'REPARADO' });
+    expect(mal.status).toBe(409);
+    const serie = (await alertas(guardiaToken)).data.find((a: any) => a.id_mantenimiento === idOrden);
+    expect(serie).toMatchObject({ tipo: 'SERIE_INCONSISTENTE', severidad: 'CRITICA' });
+
+    // Cierre correcto: se resuelven solas
+    const ok = await request(app).post(`/api/mantenimientos/${idOrden}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq2.numero_serie, resultado: 'REPARADO' });
+    expect(ok.status).toBe(200);
+    expect((await alertas(adminToken)).data.some((a: any) => a.id_mantenimiento === idOrden)).toBe(false);
+
+    // Sin duplicados al reevaluar y "leer todas" deja el contador en cero
+    const { AlertService } = await import('../src/services/alertService');
+    const svc = new AlertService();
+    svc.evaluar();
+    expect(svc.evaluar().creadas).toBe(0);
+    const todas = await request(app).post('/api/alertas/leer-todas').set(auth(adminToken));
+    expect(todas.status).toBe(200);
+    expect((await alertas(adminToken)).no_leidas).toBe(0);
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)
