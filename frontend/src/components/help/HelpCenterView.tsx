@@ -22,13 +22,14 @@ import {
   Play,
   ExternalLink,
   Download,
-  Smartphone
+  Smartphone,
+  Wrench
 } from 'lucide-react';
 import { useLt8Minutes } from '../common/useSystemConfig';
 import { canPromptInstall, isStandalone, onInstallAvailability, promptInstall } from '../../services/pwaInstall';
 
 interface HelpCenterViewProps {
-  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin') => void;
+  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin') => void;
   onOpenLoan: () => void;
   onOpenScanner: () => void;
   onOpenNotifications: () => void;
@@ -39,7 +40,7 @@ interface HelpCenterViewProps {
 
 interface FaqItem {
   id: string;
-  category: 'Uso diario' | 'Escáner y QR' | 'Estados y Limpieza' | 'Administración';
+  category: 'Uso diario' | 'Taller' | 'Escáner y QR' | 'Estados y Limpieza' | 'Administración';
   question: string;
   answer: string;
   actionLabel?: string;
@@ -98,6 +99,47 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
   const faqItems: FaqItem[] = useMemo(
     () => [
       {
+        id: 'faq-taller-1',
+        category: 'Taller',
+        question: '¿Qué hago si un equipo falla?',
+        answer:
+          'Tocá "Falla" sobre el equipo (en el Inventario, en Traslados o escaneando su QR) y elegí la falla del listado. El equipo queda bloqueado al instante: nadie puede prestarlo. Si estaba en una cama, el traslado se cierra solo y no pide LT8. Las fallas de alarma de presión o volumen mínimo se marcan como críticas en el Tablero.',
+        actionLabel: 'Ir a Inventario',
+        onAction: () => onNavigateTab('equipos'),
+      },
+      {
+        id: 'faq-taller-2',
+        category: 'Taller',
+        question: '¿Cómo lo entrego al taller interno o al service externo?',
+        answer:
+          'El Supervisor General o la administración toca "Derivar" en el equipo con falla, elige taller interno o externo, el proveedor, el folio del libro de actas y, si es externo, el remito oficial (formato 0000-00000000). Desde ese momento cuenta el tiempo en taller.',
+        actionLabel: 'Abrir pantalla Taller',
+        onAction: () => onNavigateTab('taller'),
+      },
+      {
+        id: 'faq-taller-3',
+        category: 'Taller',
+        question: '¿Qué significan los colores de la pantalla Taller y cuándo reclamar?',
+        answer:
+          'Verde: menos de 7 días en taller. Ámbar: de 7 a 14 días, es momento de reclamar. Rojo: 15 días o más, demorado. Cada 7 días el sistema genera un recordatorio en la campana de alertas. Con "Reclamar" registrás la fecha y una nota de a quién llamaste; los umbrales se cambian en Admin > Configuración.',
+        actionLabel: 'Abrir pantalla Taller',
+        onAction: () => onNavigateTab('taller'),
+      },
+      {
+        id: 'faq-taller-4',
+        category: 'Taller',
+        question: '¿Cómo recibo un equipo que vuelve del taller?',
+        answer:
+          'Tocá "Recibir", ingresá o escaneá el número de serie de la placa física (nunca se completa solo) y elegí Reparado o Irreparable. Si la serie no coincide, el sistema bloquea la recepción, avisa en rojo y deja registrada la inconsistencia. Reparado vuelve Disponible a su servicio sin pedir LT8; Irreparable queda fuera de servicio para la baja patrimonial.',
+      },
+      {
+        id: 'faq-taller-5',
+        category: 'Taller',
+        question: '¿Puedo poner un equipo "En Taller" o "En Paciente" editando la ficha?',
+        answer:
+          'No. Esos estados cambian solo por sus circuitos (reporte de falla, préstamo, devolución, recepción del taller) para que siempre haya una orden o un traslado que los respalde. La ficha muestra el estado y un enlace a la orden o al traslado vigente.',
+      },
+      {
         id: 'faq-1',
         category: 'Uso diario',
         question: '¿Cómo entrego o asigno un equipo a una habitación o paciente?',
@@ -111,7 +153,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Uso diario',
         question: '¿Qué hago cuando el paciente deja de usar el equipo?',
         answer:
-          `Entrá a la pestaña "Traslados" (o escaneá el QR del equipo directamente). Tocá "Reingreso" sobre el equipo en uso y marcá la confirmación sanitaria LT8 (limpieza/desinfección con ${lt8Minutos} minutos de contacto, en un solo tilde). Si el equipo tuvo algún desperfecto, podés derivarlo a Mantenimiento/Taller desde ahí mismo.`,
+          `Entrá a la pestaña "Traslados" (o escaneá el QR del equipo directamente). Tocá "Reingreso" sobre el equipo en uso y marcá la confirmación sanitaria LT8 (limpieza/desinfección con ${lt8Minutos} minutos de contacto, en un solo tilde). Si el equipo tuvo algún desperfecto, tocá "Falla" en lugar de reingresarlo: queda bloqueado y pasa al circuito de taller.`,
         actionLabel: 'Ir a Traslados',
         onAction: () => onNavigateTab('traslados')
       },
@@ -138,7 +180,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Estados y Limpieza',
         question: '¿Qué significan los colores Disponible, En Uso / En Paciente y En Service?',
         answer:
-          'Verde (Disponible): listo en depósito para entregar. Azul/Celeste (En Paciente / En Uso): está asignado a una sala o cama activa. Naranja/Rojo (Service / Mantenimiento): está en reparación o calibración y no puede asignarse a pacientes hasta recibir el alta técnica.'
+          'Verde (Disponible): listo en depósito para entregar. Azul/Celeste (En Paciente): está asignado a una sala o cama activa. Naranja (En Taller): tiene una orden de mantenimiento abierta y no puede asignarse a pacientes hasta que se reciba reparado del taller.'
       },
       {
         id: 'faq-6',
@@ -152,7 +194,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Uso diario',
         question: '¿Necesito iniciar sesión para consultar dónde está un equipo?',
         answer:
-          'No. Cualquier integrante de guardia puede consultar el Tablero, ver Inventario, Sectores y Alertas. Solo para crear/editar equipos, ubicaciones o configurar tipos y sedes necesitás ingresar con cuenta de Administrador.',
+          'No. Cualquier integrante de guardia puede consultar el Tablero, el Inventario y los Sectores. Para registrar préstamos, devoluciones y fallas, ver la pantalla Taller, el historial de un equipo y las alertas necesitás iniciar sesión con tu usuario; crear o editar equipos, ubicaciones, tipos y sedes es solo para la administración.',
         actionLabel: 'Abrir pantalla de Ingreso',
         onAction: onOpenLogin
       },
@@ -210,6 +252,13 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
       onClick: () => onNavigateTab('traslados')
     },
     {
+      title: 'Taller',
+      desc: 'Equipos en reparación, semáforo y reclamos',
+      icon: Wrench,
+      color: 'bg-orange-50 text-orange-800 border-orange-200',
+      onClick: () => onNavigateTab('taller')
+    },
+    {
       title: 'Sectores y Camas',
       desc: 'Ver qué hay en cada habitación',
       icon: Building2,
@@ -218,7 +267,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
     },
     {
       title: 'Alertas de Guardia',
-      desc: 'Avisos de stock crítico y >17 hs',
+      desc: 'Retención 48/72 h, taller y serie inconsistente',
       icon: Bell,
       color: 'bg-rose-50 text-rose-700 border-rose-200',
       onClick: onOpenNotifications
@@ -380,6 +429,28 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
                   <ArrowRight className="hidden md:block w-4 h-4 text-slate-400" />
                 )}
               </div>
+              <h4 className="font-bold text-slate-900 text-sm">{item.title}</h4>
+              <p className="text-xs text-slate-600 leading-relaxed">{item.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* MNT-15: circuito de taller */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2">
+          <Wrench className="w-5 h-5 text-orange-600" />
+          <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Circuito de taller: falla → taller → reingreso</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          {[
+            { step: '1', title: 'Reportás la falla', text: 'Botón "Falla": el equipo queda bloqueado al instante y la orden queda registrada a tu nombre.' },
+            { step: '2', title: 'Se deriva al taller', text: 'Interno o externo, con folio del libro de actas y remito oficial si es un service externo.' },
+            { step: '3', title: 'Seguís los días', text: 'La pantalla Taller muestra el semáforo (7 y 15 días), los recordatorios y los reclamos.' },
+            { step: '4', title: 'Recibís con la serie', text: 'Se valida la serie de la placa: si coincide y está reparado, vuelve Disponible a su servicio.' },
+          ].map((item) => (
+            <div key={item.step} className="bg-orange-50/40 border border-orange-200/70 rounded-xl p-4 flex flex-col gap-2">
+              <span className="w-8 h-8 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">{item.step}</span>
               <h4 className="font-bold text-slate-900 text-sm">{item.title}</h4>
               <p className="text-xs text-slate-600 leading-relaxed">{item.text}</p>
             </div>

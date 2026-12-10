@@ -6,13 +6,13 @@ export interface TourStep {
   title: string;
   description: string;
   selector: string;
-  ensureTab?: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin' | 'ayuda';
+  ensureTab?: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin' | 'ayuda';
 }
 
 interface GuidedTourOverlayProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'ubicaciones' | 'admin' | 'ayuda') => void;
+  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin' | 'ayuda') => void;
 }
 
 const TOUR_STEPS: TourStep[] = [
@@ -36,7 +36,7 @@ const TOUR_STEPS: TourStep[] = [
     id: 'step-nav',
     title: '3. Módulos de la aplicación',
     description:
-      'Cambiá entre Tablero (stock), Inventario (equipos y stickers QR), Traslados (reingresos y limpieza LT8) y Sectores (camas y salas).',
+      'Cambiá entre Tablero (stock), Inventario (equipos y stickers QR), Traslados (reingresos y limpieza LT8), Taller (equipos en reparación con su semáforo de días) y Sectores (camas y salas).',
     selector: '[data-tour="tour-nav-desktop"], [data-tour="tour-nav-mobile"]',
     ensureTab: 'dashboard'
   },
@@ -44,7 +44,7 @@ const TOUR_STEPS: TourStep[] = [
     id: 'step-alerts',
     title: '4. Alertas y notificaciones',
     description:
-      'Acá ves avisos importantes de guardia, como equipos que llevan muchas horas con paciente o stock crítico en un servicio.',
+      'Acá ves las alertas reales: equipos con más de 48 o 72 horas en sala, órdenes de taller que llevan 7, 14 o más días y recepciones con serie distinta. Con sesión iniciada, cada alerta te lleva al reingreso o a la pantalla Taller.',
     selector: '[data-tour="tour-notifications"]',
     ensureTab: 'dashboard'
   },
