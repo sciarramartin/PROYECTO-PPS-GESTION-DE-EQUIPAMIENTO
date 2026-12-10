@@ -36,7 +36,7 @@ export class MovementController {
 
   createReturn = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { id_equipo, desinfeccion_realizada, usuario_id, observaciones } = req.body;
+      const { id_equipo, desinfeccion_realizada, usuario_id, observaciones, ubicacion_destino_id } = req.body;
 
       if (!id_equipo) {
         throw BadRequestError('Debe especificar el ID de equipo a reingresar.');
@@ -56,6 +56,7 @@ export class MovementController {
       const movement = this.service.registerReturn({
         id_equipo: Number(id_equipo),
         desinfeccion_realizada: true,
+        ubicacion_destino_id: ubicacion_destino_id ? Number(ubicacion_destino_id) : undefined,
         usuario_id: req.user?.id_usuarios || (usuario_id ? Number(usuario_id) : undefined),
         observaciones: observaciones ? String(observaciones) : undefined,
       });
