@@ -33,7 +33,7 @@ Actualmente, el control se sustenta en:
 | **Actor / Rol** | **Responsabilidad / Horarios** | **Rol en la Aplicación Web** | **Puntos de Fricción / Observaciones** |
 | :--- | :--- | :--- | :--- |
 | **Alejandra (Gestión de Equipamiento)** | Supervisión general del parque de equipos en los 22 servicios y 2 sedes. Control de stock y auditoría. | **Super-Administradora (Control Total)** | Control total de inventario, altas/bajas, trazabilidad global, auditoría y emisión de reportes para el Ministerio. |
-| **Supervisores de Área (por Servicio)** | Responsables de sector (UTI, Materno-Infantil, Trasplante, Quirófano). Horario: **Lunes a Viernes**. | **Operador de Área (Registro y Consulta)** | Registran préstamos locales y recepcionan equipos de mantenimiento de lunes a viernes en sus servicios. |
+| **Supervisores de Área (por Servicio)** | Responsables de sector (UTI, Materno-Infantil, Trasplante, Quirófano). Horario: **Lunes a Viernes**. | **Operador de Área (Registro y Consulta)** | Registran préstamos y devoluciones locales y reportan fallas en sus servicios; la recepción del taller la registran el Técnico, el Supervisor General o la administración. Cada movimiento queda con su usuario y su turno (diurno L-V, nocturno o fin de semana). |
 | **Supervisor General** | Coordinación clínica y guardia general. Horario: **Lunes a Lunes (Cobertura 24/7)**. Dispone de celular corporativo y grupo de WhatsApp. | **Operador Global 24/7 (Movimientos y Retornos)** | Registra y coordina traslados inter-servicio nocturnos/fines de semana y retiros de bombas en pisos de internación. |
 | **Pablo (Jefe de Mantenimiento) / Técnicos** | Retiro y entrega de equipos averiados/reparados en cada servicio. | **Usuario Técnico / Taller** | Hace firmar libros de actas locales. Requiere validación obligatoria de número de serie en el software. |
 | **Médicos de Guardia y Jefes de Terapia** | Solicitan respiradores/bombas de emergencia ante cirugías o ingresos agudos. | *Sin acceso directo en MVP* | La urgencia médica anula cualquier trámite; coordinan con los supervisores de área/general. |
@@ -86,6 +86,14 @@ flowchart TD
     J -- "Falla Actual" --> K["Inconsistencia: Devuelven otro N° de serie (Ej. 1617 por 2025) y se firma igual"]
     J -- "Flujo Deseado (App)" --> L["Validación Obligatoria de Serial en App antes de Cerrar Orden"]
 ```
+
+**Flujo implementado en el sistema (módulo de Mantenimiento, épica MNT-00 / #26):** el circuito se registra en dos pasos para no perder el momento de la falla.
+
+1. **Reporte de falla** (Administración, Supervisor General o Supervisor de Área): la orden nace `REPORTADA`, el equipo queda bloqueado (`EN_MANTENIMIENTO`) y, si estaba con un paciente, el traslado se cierra sin exigir LT8.
+2. **Derivación** (Administración o Supervisor General): la orden pasa a `ABIERTA` con taller interno o externo, proveedor, folio del libro de actas y remito oficial (`0000-00000000`) si es externo. Desde la entrega corren los días en taller: semáforo verde (< 7), ámbar (7 a 14) y rojo (15 o más), recordatorio cada 7 días y reclamos con nota.
+3. **Recepción** (Técnico, Supervisor General o Administración): se ingresa la serie de la placa física; si no coincide, se bloquea el cierre y queda la marca de inconsistencia con su alerta. Reparado vuelve `DISPONIBLE` a su servicio; irreparable queda fuera de servicio hasta la baja patrimonial.
+
+El estado "En Taller" solo cambia por este circuito: la ficha del equipo no lo permite editar.
 
 ---
 

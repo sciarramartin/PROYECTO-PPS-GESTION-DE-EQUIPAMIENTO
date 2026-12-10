@@ -6,6 +6,7 @@
 * **Organización:** Clínica Privada Vélez Sarsfield (Córdoba)
 * **Metodología:** Ágil (Scrum / Kanban) - Estimación en Story Points (Escala Fibonacci)
 * **Estado:** Grooming completado (Historias de Usuario atomizadas, priorizadas y estimadas sin épicas)
+* **Nota (MNT-16 / #42, 10/12/2026):** US-08 a US-16 se habían marcado como completadas sin estar implementadas. Su especificación vigente son las issues del módulo de Mantenimiento (épica [#26](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/26)), indicadas en la columna "Issue GitHub". US-09 (libro de actas) se completa con MNT-23 [#49](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/49).
 
 ---
 
@@ -20,15 +21,15 @@
 | **US-05** | Registro de Préstamo Rápido en 3 Clics (Móvil y PC) | Crítica (P1) | 5 SP | **MVP 1** | ✅ **Completada** | [#5](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/5) |
 | **US-06** | Localización Inmediata de Activos en Tiempo Real | Alta (P2) | 2 SP | **MVP 1** | ✅ **Completada** | [#6](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/6) |
 | **US-07** | Reingreso de Equipo con Tilde de Bioseguridad LT8 | Crítica (P1) | 5 SP | **MVP 1** | ✅ **Completada** | [#7](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/7) |
-| **US-08** | Bloqueo Inmediato por Falla Crítica (Anti-Uso en Sala) | Crítica (P1) | 3 SP | **MVP 2** | ✅ **Completada** | [#8](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/8) |
-| **US-09** | Registro Digital de Salida a Mantenimiento (Libros de Guardia) | Alta (P2) | 5 SP | **MVP 2** | ✅ **Completada** | [#9](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/9) |
-| **US-10** | Validación Estricta Anti-Intercambio de Serial al Retorno | Crítica (P1) | 5 SP | **MVP 2** | ✅ **Completada** | [#10](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/10) |
-| **US-11** | Carga y Asociación de Remitos Oficiales de Service Externo | Media (P3) | 3 SP | **MVP 2** | ✅ **Completada** | [#11](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/11) |
-| **US-12** | Semáforo Visual de Envejecimiento en Mantenimiento | Media (P3) | 3 SP | **MVP 2** | ✅ **Completada** | [#12](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/12) |
-| **US-13** | Alerta Preventiva de Bombas Retenidas (+48 hs en Internación) | Alta (P2) | 3 SP | **MVP 3** | ✅ **Completada** | [#13](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/13) |
-| **US-14** | Gestión y Filtro de Habilitación Ministerial | Media (P3) | 3 SP | **MVP 3** | ✅ **Completada** | [#14](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/14) |
-| **US-15** | Exportación de Planilla Oficial para Regulación Sanitaria | Alta (P2) | 5 SP | **MVP 3** | ✅ **Completada** | [#15](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/15) |
-| **US-16** | Auditoría Completa e Historial Inmutable de Movimientos | Media (P3) | 3 SP | **MVP 3** | ✅ **Completada** | [#16](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/16) |
+| **US-08** | Bloqueo Inmediato por Falla Crítica (Anti-Uso en Sala) | Crítica (P1) | 3 SP | **MVP 2** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#8](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/8) → vigente: [#30](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/30), [#33](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/33) |
+| **US-09** | Registro Digital de Salida a Mantenimiento (Libros de Guardia) | Alta (P2) | 5 SP | **MVP 2** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#9](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/9) → vigente: [#31](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/31), [#49](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/49) |
+| **US-10** | Validación Estricta Anti-Intercambio de Serial al Retorno | Crítica (P1) | 5 SP | **MVP 2** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#10](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/10) → vigente: [#32](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/32) |
+| **US-11** | Carga y Asociación de Remitos Oficiales de Service Externo | Media (P3) | 3 SP | **MVP 2** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#11](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/11) → vigente: [#31](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/31), [#35](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/35) |
+| **US-12** | Semáforo Visual de Envejecimiento en Mantenimiento | Media (P3) | 3 SP | **MVP 2** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#12](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/12) → vigente: [#34](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/34) |
+| **US-13** | Alerta Preventiva de Bombas Retenidas (+48 hs en Internación) | Alta (P2) | 3 SP | **MVP 3** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#13](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/13) → vigente: [#36](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/36) |
+| **US-14** | Gestión y Filtro de Habilitación Ministerial | Media (P3) | 3 SP | **MVP 3** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#14](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/14) → vigente: [#38](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/38) |
+| **US-15** | Exportación de Planilla Oficial para Regulación Sanitaria | Alta (P2) | 5 SP | **MVP 3** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#15](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/15) → vigente: [#39](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/39), [#37](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/37) |
+| **US-16** | Auditoría Completa e Historial Inmutable de Movimientos | Media (P3) | 3 SP | **MVP 3** | 🔄 **Implementada en el sprint de mantenimiento** (rama `feature/sprint-mantenimiento`, pendiente de integrar a `develop`) | [#16](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/16) → vigente: [#35](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/35) |
 | **US-17** | Hardening Backend: Transacciones ACID, FK, RFC 7807 y Auditoría | Crítica (P1) | 3 SP | **MVP 4** | ✅ **Completada** | [#17](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/17) |
 | **US-18** | Autenticación Local JWT y Control de Acceso por Roles (RBAC) | Crítica (P1) | 5 SP | **MVP 4** | ✅ **Completada** | [#18](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/18) |
 | **US-19** | CRUD Completo de Equipos Biomédicos y Baja Patrimonial Segura | Crítica (P1) | 5 SP | **MVP 4** | ✅ **Completada** | [#19](https://github.com/sciarramartin/PROYECTO-PPS-GESTION-DE-EQUIPAMIENTO/issues/19) |
@@ -243,12 +244,12 @@ FASE 2: MVP 2 - BLINDAJE DE TALLER Y MANTENIMIENTO (SEMANAS 4 A 6)
 * **MVP Objetivo:** MVP 2  
 * **Estructura Ágil:**
   * **Como:** Jefa de Equipamiento (Alejandra),
-  * **Quiero:** Visualizar una columna con indicador semafórico de permanencia en taller según los días transcurridos desde el envío: Verde (<15 días), Amarillo (15 a 45 días) y Rojo (>45 días),
+  * **Quiero:** Visualizar una columna con indicador semafórico de permanencia en taller según los días transcurridos desde el envío: Verde (menos de 7 días), Ámbar (7 a 14 días) y Rojo (15 días o más), con umbrales configurables (decisión validada el 04/12/2026; especificación vigente: MNT-08 / #34),
   * **Para:** Identificar equipos demorados y formalizar reclamos fundados con fecha exacta ante el taller o proveedor.
 * **Criterios de Aceptación:**
-  1. El semáforo calcula automáticamente los días corridos: `DATEDIFF(day, fecha_envio, GETDATE())`.
+  1. El semáforo calcula los días corridos en el servicio (TypeScript) desde `fecha_envio` (o `fecha_reporte` si aún no se derivó), sin funciones de fecha del motor.
   2. Permite ordenar la tabla de taller de mayor a menor antigüedad de reparación.
-  3. Los equipos con más de 45 días emiten un indicador de reclamo prioritario.
+  3. Se genera un recordatorio cada 7 días y las órdenes de 15 días o más se marcan en rojo y cuentan en el Tablero.
 
 ---
 

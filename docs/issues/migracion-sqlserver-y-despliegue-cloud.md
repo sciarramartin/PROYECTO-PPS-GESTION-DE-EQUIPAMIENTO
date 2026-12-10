@@ -852,8 +852,7 @@ Rango amplio porque depende de:
 
 ## Fuera de alcance de este backlog
 
-- Módulo de mantenimiento (MVP 2): aunque la tabla existe en el DER, no hay repositorio, servicio ni rutas implementadas.
-- Exportación ministerial (MVP 3).
+- Módulo de mantenimiento y exportación ministerial: se especificaron e implementaron aparte, en la épica MNT-00 (#26) y la rama `feature/sprint-mantenimiento` (órdenes, taller, alertas, historial, habilitación y planilla ministerial, con sus scripts T-SQL `database/03` a `13`). Este backlog solo cubre la migración y el despliegue.
 - Bot de WhatsApp.
 - App móvil nativa en React Native: la APK se resuelve con Capacitor, reutilizando el frontend web (épica C).
 
