@@ -30,6 +30,8 @@ export interface Equipment {
   orden_activa_estado?: MaintenanceStatus | null;
   orden_activa_criticidad?: MaintenanceCriticality | null;
   orden_activa_falla?: string | null;
+  /** MNT-06: hubo un intento de reingreso con otra serie. */
+  orden_activa_inconsistencia?: boolean | number | null;
 }
 
 export interface EquipmentMeta {
@@ -379,6 +381,10 @@ export interface MaintenanceOrder {
   fecha_reclamo: string | null;
   fecha_devolucion: string | null;
   numero_serie_devuelto: string | null;
+  inconsistencia_serie: boolean;
+  serie_intento_fallido: string | null;
+  fecha_inconsistencia: string | null;
+  motivo_excepcion_serie: string | null;
   usuario_recibio_id: number | null;
   nombre_usuario_recibio: string | null;
   resultado: MaintenanceResult | null;
@@ -409,8 +415,11 @@ export interface DeriveDTO {
 }
 
 export interface ReceiveDTO {
-  numero_serie_verificado: string;
+  numero_serie_verificado?: string;
   resultado: MaintenanceResult;
+  /** MNT-06: excepción ADMIN por serie ilegible o inexistente. */
+  serie_ilegible?: boolean;
+  motivo_excepcion_serie?: string | null;
   motivo_demora?: string | null;
   observaciones?: string | null;
 }

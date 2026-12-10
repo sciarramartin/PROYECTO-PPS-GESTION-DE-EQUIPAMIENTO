@@ -235,6 +235,10 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `proveedor_externo` | `VARCHAR(100)` | Sí | — | Texto libre (histórico). |
 | `numero_remito_externo` | `VARCHAR(50)` | Sí | — | Remito oficial para inspecciones. Formato `0000-00000000`; obligatorio si el taller es externo (MNT-05). |
 | `motivo_excepcion_remito` | `VARCHAR(255)` | Sí | — | Motivo cuando el remito no sigue el formato oficial (MNT-05). |
+| `inconsistencia_serie` | `BIT` | No | `DEFAULT 0` | Hubo un intento de reingreso con otra serie (MNT-06). Queda marcada aunque luego se cierre bien. |
+| `serie_intento_fallido` | `VARCHAR(50)` | Sí | — | Serie ingresada en el intento bloqueado. |
+| `fecha_inconsistencia` | `DATETIME` | Sí | — | Fecha del intento bloqueado. |
+| `motivo_excepcion_serie` | `VARCHAR(255)` | Sí | — | Excepción ADMIN por serie ilegible o inexistente (MNT-06). |
 | `libro_servicio_id` | `INT` | Sí | **FK** → `ubicaciones` | Servicio cuyo libro de actas se usó. |
 | `numero_acta_papel` | `VARCHAR(50)` | Sí | — | Folio del libro de entrega y recibo. |
 | `fecha_envio` | `DATETIME` | Sí | — | Entrega física al taller (nula mientras está `REPORTADA`). |

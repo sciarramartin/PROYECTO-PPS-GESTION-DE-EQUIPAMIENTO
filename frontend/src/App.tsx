@@ -10,6 +10,7 @@ import { LoanModal } from './components/movements/LoanModal';
 import { ReturnModal } from './components/movements/ReturnModal';
 import { FaultReportModal } from './components/maintenance/FaultReportModal';
 import { WorkshopDispatchModal } from './components/maintenance/WorkshopDispatchModal';
+import { WorkshopReturnModal } from './components/maintenance/WorkshopReturnModal';
 import { LabelPrintModal } from './components/equipment/LabelPrintModal';
 import { MobileScannerModal } from './components/scanner/MobileScannerModal';
 import { PushNotificationBanner } from './components/notifications/PushNotificationBanner';
@@ -139,6 +140,10 @@ export const App: React.FC = () => {
   // MNT-05: derivación a taller
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState<boolean>(false);
   const [dispatchEquipment, setDispatchEquipment] = useState<Equipment | null>(null);
+
+  // MNT-06: recepción desde taller
+  const [isWorkshopReturnOpen, setIsWorkshopReturnOpen] = useState<boolean>(false);
+  const [workshopReturnEquipment, setWorkshopReturnEquipment] = useState<Equipment | null>(null);
 
   const [isLabelModalOpen, setIsLabelModalOpen] = useState<boolean>(false);
   const [labelEquipment, setLabelEquipment] = useState<Equipment | null>(null);
@@ -436,6 +441,19 @@ export const App: React.FC = () => {
     loadData();
   };
 
+  // MNT-06: ADMIN, Supervisor General y Técnico reciben del taller.
+  const canReceiveFromWorkshop =
+    !currentUser || ['ADMIN', 'SUPERVISOR_GENERAL', 'TECNICO'].includes(currentUser.rol);
+  const handleOpenWorkshopReturn = (eq: Equipment) => {
+    setWorkshopReturnEquipment(eq);
+    setIsWorkshopReturnOpen(true);
+  };
+
+  const handleWorkshopReturnSuccess = (message: string, resultado: string) => {
+    showToast(resultado === 'REPARADO' ? 'success' : 'warning', 'Recepción desde taller', message);
+    loadData();
+  };
+
   const handleOpenLabel = (eq?: Equipment, batch?: Equipment[]) => {
     setLabelEquipment(eq || null);
     setLabelBatchEquipment(batch || (eq ? [eq] : equipment));
@@ -586,6 +604,7 @@ export const App: React.FC = () => {
               onOpenReturnModal={handleOpenReturn}
               onOpenFaultModal={handleOpenFault}
               onOpenDispatchModal={canDispatch ? handleOpenDispatch : undefined}
+              onOpenWorkshopReturnModal={canReceiveFromWorkshop ? handleOpenWorkshopReturn : undefined}
               onOpenLabelModal={handleOpenLabel}
               isAdmin={currentUser?.rol === 'ADMIN'}
               onOpenCreateEquipment={() => {
@@ -788,6 +807,17 @@ export const App: React.FC = () => {
         locationList={locations}
         onSuccess={handleDispatchSuccess}
         isAuthenticated={!!currentUser}
+        onRequireLogin={handleRequireLoginForMovement}
+        suspendEscape={isLoginModalOpen}
+      />
+
+      <WorkshopReturnModal
+        isOpen={isWorkshopReturnOpen}
+        onClose={() => setIsWorkshopReturnOpen(false)}
+        equipment={workshopReturnEquipment}
+        onSuccess={handleWorkshopReturnSuccess}
+        isAuthenticated={!!currentUser}
+        isAdmin={currentUser?.rol === 'ADMIN'}
         onRequireLogin={handleRequireLoginForMovement}
         suspendEscape={isLoginModalOpen}
       />

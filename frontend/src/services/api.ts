@@ -60,7 +60,7 @@ export function setStoredToken(token: string | null): void {
 }
 
 /** Error de la API con el código HTTP (401 = sin sesión o vencida, 403 = rol sin permiso). */
-export type ApiError = Error & { status?: number; code?: string };
+export type ApiError = Error & { status?: number; code?: string; details?: any };
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
@@ -82,6 +82,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     const error = new Error(errMsg) as ApiError;
     error.status = res.status;
     error.code = json?.code;
+    error.details = json?.details;
     throw error;
   }
 

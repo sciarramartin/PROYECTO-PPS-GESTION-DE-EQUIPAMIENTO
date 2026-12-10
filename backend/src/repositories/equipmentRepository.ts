@@ -37,6 +37,7 @@ export class EquipmentRepository {
       mo.estado_orden AS orden_activa_estado,
       mo.criticidad AS orden_activa_criticidad,
       mo.falla_declarada AS orden_activa_falla,
+      mo.inconsistencia_serie AS orden_activa_inconsistencia,
       e.creado_el,
       e.actualizado_el
     FROM equipos_biomedicos e

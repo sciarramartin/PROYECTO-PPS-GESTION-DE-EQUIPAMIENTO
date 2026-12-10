@@ -1,0 +1,330 @@
+import React, { useState, useEffect } from 'react';
+import { X, PackageCheck, AlertCircle, ShieldAlert, ScanLine, CheckCircle2, XCircle } from 'lucide-react';
+import { Equipment, MaintenanceResult } from '../../types';
+import { api, ApiError } from '../../services/api';
+
+interface WorkshopReturnModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  equipment: Equipment | null;
+  onSuccess: (message: string, resultado: MaintenanceResult) => void;
+  isAuthenticated: boolean;
+  /** Solo ADMIN puede usar la excepción por serie ilegible. */
+  isAdmin: boolean;
+  onRequireLogin: (reason: string, sessionExpired?: boolean) => void;
+  suspendEscape?: boolean;
+}
+
+const formatEquipmentCode = (sticker: string | null | undefined): string => {
+  if (!sticker) return '—';
+  if (sticker.startsWith('R-') || sticker.startsWith('B-') || sticker.startsWith('#')) return sticker;
+  return /^\d+$/.test(sticker) ? `#${sticker.padStart(2, '0')}` : sticker;
+};
+
+/**
+ * MNT-06 (#32): recepción de un equipo que vuelve del taller. La serie se
+ * escribe o se lee con el lector (que actúa como teclado); nunca se autocompleta.
+ * No pide el tilde LT8: con resultado REPARADO el equipo queda DISPONIBLE.
+ */
+export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
+  isOpen,
+  onClose,
+  equipment,
+  onSuccess,
+  isAuthenticated,
+  isAdmin,
+  onRequireLogin,
+  suspendEscape = false,
+}) => {
+  const [serie, setSerie] = useState('');
+  const [resultado, setResultado] = useState<MaintenanceResult>('REPARADO');
+  const [observaciones, setObservaciones] = useState('');
+  const [ilegible, setIlegible] = useState(false);
+  const [motivoIlegible, setMotivoIlegible] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [discrepancia, setDiscrepancia] = useState<{ esperada: string; ingresada: string } | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSerie('');
+      setResultado('REPARADO');
+      setObservaciones('');
+      setIlegible(false);
+      setMotivoIlegible('');
+      setError(null);
+      setDiscrepancia(null);
+    }
+  }, [isOpen, equipment]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !isOpen || suspendEscape) return;
+      if (discrepancia) setDiscrepancia(null);
+      else onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, suspendEscape, discrepancia]);
+
+  if (!isOpen || !equipment) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated) {
+      const reason = 'Para recibir el equipo tenés que iniciar sesión con tu usuario. Lo que cargaste se mantiene.';
+      setError(reason);
+      onRequireLogin(reason);
+      return;
+    }
+    if (!equipment.orden_activa_id) return setError('El equipo no tiene una orden de taller abierta.');
+    if (ilegible) {
+      if (!motivoIlegible.trim()) return setError('Indicá por qué no se puede verificar la serie.');
+    } else if (!serie.trim()) {
+      return setError('Ingresá o escaneá el número de serie de la placa del equipo.');
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      await api.receiveMaintenance(equipment.orden_activa_id, {
+        numero_serie_verificado: ilegible ? undefined : serie.trim(),
+        resultado,
+        observaciones: observaciones.trim() || null,
+        ...(ilegible ? { serie_ilegible: true, motivo_excepcion_serie: motivoIlegible.trim() } : {}),
+      });
+      const code = formatEquipmentCode(equipment.numero_sticker);
+      onSuccess(
+        resultado === 'REPARADO'
+          ? `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE en su servicio.`
+          : `${equipment.nombre_articulo} (${code}) recibido como IRREPARABLE: queda fuera de servicio hasta la baja patrimonial.`,
+        resultado
+      );
+      onClose();
+    } catch (err: any) {
+      const apiErr = err as ApiError;
+      if (apiErr?.status === 401) {
+        const reason = 'Tu sesión venció. Iniciá sesión de nuevo para recibir el equipo; lo que cargaste se mantiene.';
+        setError(reason);
+        onRequireLogin(reason, true);
+        return;
+      }
+      if (apiErr?.code === 'SERIAL_MISMATCH') {
+        setDiscrepancia({
+          esperada: apiErr.details?.serie_esperada ?? equipment.numero_serie,
+          ingresada: apiErr.details?.serie_ingresada ?? serie.trim(),
+        });
+        return;
+      }
+      setError(err.message || 'No se pudo registrar la recepción.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inputCls =
+    'w-full px-3 py-2.5 min-h-[44px] text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Recibir de taller"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      {discrepancia && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="El número de serie no coincide"
+          className="fixed inset-0 z-[60] bg-rose-700 text-white flex flex-col items-center justify-center p-6 text-center gap-4"
+        >
+          <ShieldAlert className="w-16 h-16" />
+          <h2 className="text-2xl font-black tracking-tight">El número de serie NO coincide</h2>
+          <p className="text-sm max-w-md text-rose-100">
+            Este no es el equipo que se envió al taller. La recepción quedó bloqueada y el intento se registró
+            como inconsistencia patrimonial en la orden #{equipment.orden_activa_id}.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md">
+            <div className="bg-white/10 rounded-xl p-3 border border-white/20">
+              <span className="text-[11px] uppercase font-bold text-rose-100 block">Esperada</span>
+              <span className="font-mono text-lg font-black break-all">{discrepancia.esperada}</span>
+            </div>
+            <div className="bg-white/10 rounded-xl p-3 border border-white/20">
+              <span className="text-[11px] uppercase font-bold text-rose-100 block">Ingresada</span>
+              <span className="font-mono text-lg font-black break-all">{discrepancia.ingresada}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDiscrepancia(null);
+              setSerie('');
+            }}
+            className="mt-2 px-6 py-3 min-h-[48px] rounded-xl bg-white text-rose-700 font-black text-sm cursor-pointer"
+          >
+            Volver a verificar
+          </button>
+        </div>
+      )}
+
+      <div
+        className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200/80 max-w-lg w-full overflow-hidden flex flex-col max-h-[94vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-600 p-4 sm:p-5 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
+              <PackageCheck className="w-5 h-5 text-teal-100" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-teal-100">
+                Orden #{equipment.orden_activa_id ?? '—'}
+              </span>
+              <h2 className="text-base sm:text-lg font-black tracking-tight leading-tight">Recibir de taller</h2>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-white/80 hover:text-white p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Cerrar modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
+          {error && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded font-mono font-bold text-xs bg-slate-800 text-white">
+              {formatEquipmentCode(equipment.numero_sticker)}
+            </span>
+            <span className="font-bold text-slate-900 text-xs sm:text-sm truncate">{equipment.nombre_articulo}</span>
+          </div>
+
+          {equipment.orden_activa_inconsistencia ? (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-start gap-2">
+              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>Esta orden ya tuvo un intento de recepción con otra serie. Verificá la placa con cuidado.</span>
+            </div>
+          ) : null}
+
+          {!ilegible && (
+            <div className="space-y-1.5">
+              <label htmlFor="recibir-serie" className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <ScanLine className="w-3.5 h-3.5" /> Número de serie de la placa
+              </label>
+              <input
+                id="recibir-serie"
+                value={serie}
+                onChange={(e) => setSerie(e.target.value)}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+                maxLength={50}
+                placeholder="Escribilo o escanealo con el lector"
+                className={`${inputCls} font-mono`}
+              />
+              <p className="text-[11px] text-slate-400">
+                Copiá la serie de la placa física del equipo, no de la orden. Mayúsculas y espacios no importan.
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Resultado">
+            {(['REPARADO', 'IRREPARABLE'] as MaintenanceResult[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={resultado === r}
+                onClick={() => setResultado(r)}
+                className={`px-3 py-3 min-h-[52px] rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                  resultado === r
+                    ? r === 'REPARADO'
+                      ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20 text-emerald-900'
+                      : 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20 text-rose-900'
+                    : 'bg-white border-slate-200 text-slate-600'
+                }`}
+              >
+                {r === 'REPARADO' ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                {r === 'REPARADO' ? 'Reparado' : 'Irreparable'}
+              </button>
+            ))}
+          </div>
+          {resultado === 'IRREPARABLE' && (
+            <p className="text-[11px] text-rose-700">
+              El equipo no vuelve a disponible. Queda fuera de servicio para tramitar la baja patrimonial.
+            </p>
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="recibir-obs" className="text-[11px] font-bold text-slate-700 block">
+              Observaciones <span className="font-normal text-slate-400">(opcional)</span>
+            </label>
+            <textarea
+              id="recibir-obs"
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              rows={2}
+              maxLength={500}
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
+            />
+          </div>
+
+          {isAdmin && (
+            <div className="p-3 border border-amber-200 bg-amber-50/60 rounded-xl space-y-2">
+              <label className="flex items-start gap-2 text-xs text-amber-900 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={ilegible}
+                  onChange={(e) => setIlegible(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 cursor-pointer"
+                />
+                <span>
+                  <strong>Excepción ADMIN:</strong> la serie es ilegible o el equipo no tiene número. Queda registrado
+                  con tu usuario y el motivo.
+                </span>
+              </label>
+              {ilegible && (
+                <input
+                  aria-label="Motivo de la excepción de serie"
+                  value={motivoIlegible}
+                  onChange={(e) => setMotivoIlegible(e.target.value)}
+                  maxLength={255}
+                  placeholder="Ej.: sin número, N.G. NET 003"
+                  className={inputCls}
+                />
+              )}
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 px-4 py-2.5 min-h-[48px] text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 px-4 py-2.5 min-h-[48px] text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-60 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <PackageCheck className="w-4 h-4" />
+              {loading ? 'Verificando…' : 'Confirmar recepción'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

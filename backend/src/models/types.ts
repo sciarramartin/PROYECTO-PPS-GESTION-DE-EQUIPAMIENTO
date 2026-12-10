@@ -31,6 +31,7 @@ export interface Equipment {
   orden_activa_estado?: string | null;
   orden_activa_criticidad?: string | null;
   orden_activa_falla?: string | null;
+  orden_activa_inconsistencia?: boolean | null;
   creado_el: string;
   actualizado_el: string;
 }
@@ -288,6 +289,12 @@ export interface MaintenanceOrder {
   fecha_reclamo: string | null;
   fecha_devolucion: string | null;
   numero_serie_devuelto: string | null;
+  /** MNT-06: hubo un intento de reingreso con otra serie (inconsistencia patrimonial). */
+  inconsistencia_serie: boolean;
+  serie_intento_fallido: string | null;
+  fecha_inconsistencia: string | null;
+  /** MNT-06: excepción ADMIN por serie ilegible o inexistente. */
+  motivo_excepcion_serie: string | null;
   usuario_recibio_id: number | null;
   resultado: MaintenanceResult | null;
   fecha_cierre: string | null;

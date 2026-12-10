@@ -33,6 +33,7 @@ const WRITABLE: Array<keyof MaintenanceWritable> = [
   'ubicacion_origen_id', 'tipo_taller', 'id_proveedor', 'proveedor_externo', 'numero_remito_externo',
   'motivo_excepcion_remito', 'libro_servicio_id', 'numero_acta_papel', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
   'fecha_ultimo_recordatorio', 'fecha_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
+  'inconsistencia_serie', 'serie_intento_fallido', 'fecha_inconsistencia', 'motivo_excepcion_serie',
   'usuario_recibio_id', 'resultado', 'fecha_cierre', 'observaciones',
 ];
 
@@ -140,7 +141,14 @@ export class MaintenanceRepository {
     if (keys.length === 0) return;
     db.execute(
       `UPDATE mantenimientos_equipos SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id_mantenimiento = ?`,
-      [...keys.map((k) => (fields[k] === undefined ? null : fields[k])), id]
+      [
+        ...keys.map((k) => {
+          const v = fields[k];
+          if (v === undefined) return null;
+          return typeof v === 'boolean' ? (v ? 1 : 0) : v; // bit 0/1 portable
+        }),
+        id,
+      ]
     );
   }
 }

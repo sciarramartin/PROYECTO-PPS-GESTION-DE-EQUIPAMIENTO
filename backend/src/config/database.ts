@@ -168,6 +168,10 @@ export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
     fecha_reclamo TEXT,
     fecha_devolucion TEXT,
     numero_serie_devuelto TEXT,
+    inconsistencia_serie INTEGER NOT NULL DEFAULT 0,
+    serie_intento_fallido TEXT,
+    fecha_inconsistencia TEXT,
+    motivo_excepcion_serie TEXT,
     usuario_recibio_id INTEGER REFERENCES usuarios(id_usuarios),
     resultado TEXT CONSTRAINT ck_mantenimientos_resultado CHECK (resultado IS NULL OR resultado IN ('REPARADO', 'IRREPARABLE')),
     fecha_cierre TEXT,
@@ -222,6 +226,13 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
     // MNT-05 (#31): motivo cuando el remito no sigue el formato oficial.
     if (!names.has('motivo_excepcion_remito')) {
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN motivo_excepcion_remito TEXT;');
+    }
+    // MNT-06 (#32): marca de inconsistencia patrimonial y excepción por serie ilegible.
+    if (!names.has('inconsistencia_serie')) {
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN inconsistencia_serie INTEGER NOT NULL DEFAULT 0;');
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN serie_intento_fallido TEXT;');
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN fecha_inconsistencia TEXT;');
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN motivo_excepcion_serie TEXT;');
     }
     ensureMaintenanceIndexes(database);
     return;

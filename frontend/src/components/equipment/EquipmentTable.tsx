@@ -20,6 +20,7 @@ import {
   Pencil,
   AlertTriangle,
   Truck,
+  PackageCheck,
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
 
@@ -44,6 +45,8 @@ interface EquipmentTableProps {
   onOpenFaultModal?: (eq: Equipment) => void;
   /** MNT-05: derivar al taller un equipo con falla reportada. */
   onOpenDispatchModal?: (eq: Equipment) => void;
+  /** MNT-06: recibir del taller con validación de serie. */
+  onOpenWorkshopReturnModal?: (eq: Equipment) => void;
   onOpenLabelModal?: (eq?: Equipment, batch?: Equipment[]) => void;
   isAdmin?: boolean;
   onOpenCreateEquipment?: () => void;
@@ -61,6 +64,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
   onOpenReturnModal,
   onOpenFaultModal,
   onOpenDispatchModal,
+  onOpenWorkshopReturnModal,
   onOpenLabelModal,
   isAdmin = false,
   onOpenCreateEquipment,
@@ -482,6 +486,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                         Con falla
                       </span>
                     )}
+                    {!!item.orden_activa_inconsistencia && (
+                      <span
+                        title="Hubo un intento de recepción del taller con otro número de serie"
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        Serie inconsistente
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-slate-500 mt-0.5">
                     <MapPin className="w-3 h-3 text-cpvs-cyan shrink-0" />
@@ -532,6 +545,16 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   >
                     <Truck className="w-3.5 h-3.5" />
                     <span>Derivar</span>
+                  </button>
+                )}
+                {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
+                  <button
+                    onClick={() => onOpenWorkshopReturnModal(item)}
+                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    title={`Recibir del taller (orden #${item.orden_activa_id})`}
+                  >
+                    <PackageCheck className="w-3.5 h-3.5" />
+                    <span>Recibir</span>
                   </button>
                 )}
                 <button
@@ -632,6 +655,15 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                         Con falla
                       </span>
                     )}
+                    {!!item.orden_activa_inconsistencia && (
+                      <span
+                        title="Hubo un intento de recepción del taller con otro número de serie"
+                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300"
+                      >
+                        <AlertTriangle className="w-3 h-3" />
+                        Serie inconsistente
+                      </span>
+                    )}
                   </td>
 
                   {/* Acciones Directas en Fila (Heurística 7: Eficiencia de Uso) */}
@@ -684,7 +716,19 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       </button>
                     )}
 
-                    {item.estado_operativo === 'EN_MANTENIMIENTO' && item.orden_activa_estado !== 'REPORTADA' && (
+                    {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
+                      <button
+                        onClick={() => onOpenWorkshopReturnModal(item)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white font-bold text-xs border border-teal-300 transition-all cursor-pointer active:scale-95"
+                        title={`Recibir del taller (orden #${item.orden_activa_id})`}
+                        aria-label={`Recibir del taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                      >
+                        <PackageCheck className="w-3.5 h-3.5" />
+                        <span>Recibir</span>
+                      </button>
+                    )}
+
+                    {item.estado_operativo === 'EN_MANTENIMIENTO' && !item.orden_activa_estado && (
                       <span className="text-[11px] text-slate-500" title="Equipo en taller: no se puede asignar hasta recibir el alta técnica">
                         No asignable
                       </span>

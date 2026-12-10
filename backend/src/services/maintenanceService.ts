@@ -11,7 +11,7 @@ import {
   MaintenanceStatus,
   WorkshopType,
 } from '../models/types';
-import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
 import { ConfigService } from './configService';
 
@@ -124,6 +124,7 @@ export class MaintenanceService {
     const dias = Math.max(0, Math.floor((fin.getTime() - ini.getTime()) / 86400000));
     return {
       ...o,
+      inconsistencia_serie: Number(o.inconsistencia_serie) === 1,
       dias_en_taller: dias,
       turno_reporte: calcularTurno(o.fecha_reporte, undefined, this.config.getDayShiftMinutes()),
     };
@@ -381,34 +382,60 @@ export class MaintenanceService {
   // ------------------------------------------------------- 3. reingreso y cierre
   receive(
     id: number,
-    dto: { numero_serie_verificado?: string; resultado?: string; observaciones?: string | null; motivo_demora?: string | null },
+    dto: {
+      numero_serie_verificado?: string;
+      resultado?: string;
+      observaciones?: string | null;
+      motivo_demora?: string | null;
+      /** MNT-06: excepción por serie ilegible o inexistente (solo ADMIN, con motivo). */
+      serie_ilegible?: boolean;
+      motivo_excepcion_serie?: string | null;
+    },
     actorIn?: AuthUser,
     correlationId?: string
   ): MaintenanceOrderDTO {
     const actor = this.requireActor(actorIn);
     const serie = cleanText(dto.numero_serie_verificado, 50);
-    if (!serie) throw BadRequestError('Ingresá el número de serie del equipo que vuelve del taller.');
+    const excepcion = dto.serie_ilegible === true;
+    const motivoExcepcion = cleanText(dto.motivo_excepcion_serie, 255);
+    if (excepcion) {
+      if (actor.rol !== 'ADMIN') {
+        throw ForbiddenError('Solo un ADMIN puede recibir un equipo con la serie ilegible o inexistente.');
+      }
+      if (!motivoExcepcion) throw BadRequestError('Indicá el motivo por el que no se puede verificar la serie.');
+    } else if (!serie) {
+      throw BadRequestError('Ingresá el número de serie del equipo que vuelve del taller.');
+    }
     const resultado = dto.resultado ? (String(dto.resultado).toUpperCase() as MaintenanceResult) : undefined;
     if (!resultado || !RESULTADOS.includes(resultado)) {
       throw BadRequestError(`Indicá el resultado: ${RESULTADOS.join(' o ')}.`);
     }
 
-    return db.transaction(() => {
+    const r = db.transaction(() => {
       const o = this.getOrder(id);
       this.assertTransition(o, 'CERRADA');
       const eq = this.getEquipment(o.id_equipo);
-      if (normalizeSerial(serie) !== normalizeSerial(eq.numero_serie)) {
-        throw ConflictError(
-          'El número de serie no coincide con el del equipo enviado al taller. Verificá que sea el mismo equipo.',
-          { id_mantenimiento: id },
-          'SERIAL_MISMATCH'
-        );
-      }
       const ahora = nowDbTimestamp();
+      if (!excepcion && normalizeSerial(serie!) !== normalizeSerial(eq.numero_serie)) {
+        // Se bloquea el cierre pero el intento queda guardado: la orden se marca
+        // con inconsistencia patrimonial y se audita (alerta MNT-10 / #36).
+        this.repo.update(id, { inconsistencia_serie: true, serie_intento_fallido: serie, fecha_inconsistencia: ahora });
+        this.log(
+          'UPDATE',
+          id,
+          actor,
+          o,
+          this.getOrder(id),
+          `Reingreso bloqueado: serie ingresada ${serie}, esperada ${eq.numero_serie}`,
+          correlationId
+        );
+        return { mismatch: true as const, esperada: eq.numero_serie };
+      }
       this.repo.update(id, {
         estado_orden: 'CERRADA',
         resultado,
         numero_serie_devuelto: serie,
+        motivo_excepcion_serie: excepcion ? motivoExcepcion : null,
         fecha_devolucion: ahora,
         fecha_cierre: ahora,
         usuario_recibio_id: actor.id_usuarios,
@@ -420,9 +447,27 @@ export class MaintenanceService {
       }
       // IRREPARABLE: el equipo queda EN_MANTENIMIENTO hasta la baja patrimonial (MNT-24).
       const despues = this.getOrder(id);
-      this.log('STATUS_CHANGE', id, actor, o, despues, `Reingreso desde taller: ${resultado}`, correlationId);
-      return this.toDTO(despues);
+      this.log(
+        'STATUS_CHANGE',
+        id,
+        actor,
+        o,
+        despues,
+        excepcion
+          ? `Reingreso desde taller: ${resultado} (excepción ADMIN, serie no verificable: ${motivoExcepcion})`
+          : `Reingreso desde taller: ${resultado}`,
+        correlationId
+      );
+      return { mismatch: false as const, dto: this.toDTO(despues) };
     });
+    if (r.mismatch) {
+      throw ConflictError(
+        'El número de serie no coincide con el del equipo enviado al taller. Verificá que sea el mismo equipo.',
+        { id_mantenimiento: id, serie_esperada: r.esperada, serie_ingresada: serie },
+        'SERIAL_MISMATCH'
+      );
+    }
+    return r.dto;
   }
 
   // ------------------------------------------------------- anulación

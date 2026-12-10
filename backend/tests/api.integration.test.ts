@@ -635,6 +635,62 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     }
   });
 
+  it('MNT-06: reingreso con validación estricta de serie, inconsistencia auditada y excepción ADMIN', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const tecnico = await request(app).post('/api/auth/login').send({ login_name: 'pbassi', password: '1234' });
+    const tecToken = tecnico.body.data.token;
+    const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
+    const [eqA, eqB, eqC] = disp.body.data;
+    const abrir = async (idEquipo: number) => {
+      const f = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+        .send({ id_equipo: idEquipo, falla_codigo: 'NO_ENCIENDE' });
+      await request(app).post(`/api/mantenimientos/${f.body.data.id_mantenimiento}/derivar`).set(auth(guardiaToken))
+        .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'F-900', libro_servicio_id: 1 });
+      return f.body.data.id_mantenimiento as number;
+    };
+    const recibir = (id: number, token: string, body: any) =>
+      request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(token)).send(body);
+
+    // Serie de otro equipo: bloquea, marca inconsistencia y audita el intento
+    const idA = await abrir(eqA.id_equipo);
+    const otra = await recibir(idA, tecToken, { numero_serie_verificado: eqB.numero_serie, resultado: 'REPARADO' });
+    expect(otra.status).toBe(409);
+    expect(otra.body.code).toBe('SERIAL_MISMATCH');
+    expect(otra.body.details.serie_esperada).toBe(eqA.numero_serie);
+    expect(otra.body.details.serie_ingresada).toBe(eqB.numero_serie);
+    const marcada = await request(app).get(`/api/mantenimientos/${idA}`).set(auth(guardiaToken));
+    expect(marcada.body.data.estado_orden).toBe('ABIERTA');
+    expect(marcada.body.data.inconsistencia_serie).toBe(true);
+    expect(marcada.body.data.serie_intento_fallido).toBe(eqB.numero_serie);
+    const eqMarcado = await request(app).get(`/api/equipos/${eqA.id_equipo}`);
+    expect(Number(eqMarcado.body.data.orden_activa_inconsistencia)).toBe(1);
+    const audit = await request(app).get('/api/auditoria?entidad=mantenimientos_equipos').set(auth(adminToken));
+    expect(audit.body.data.some((r: any) => Number(r.entidad_id) === idA && /Reingreso bloqueado/.test(r.motivo))).toBe(true);
+
+    // Serie correcta con espacios y minúsculas: DISPONIBLE sin pedir LT8
+    const ok = await recibir(idA, tecToken, { numero_serie_verificado: `  ${eqA.numero_serie.toLowerCase()} `, resultado: 'REPARADO' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.estado_orden).toBe('CERRADA');
+    expect(ok.body.data.inconsistencia_serie).toBe(true); // la marca queda en el historial
+    expect((await request(app).get(`/api/equipos/${eqA.id_equipo}`)).body.data.estado_operativo).toBe('DISPONIBLE');
+
+    // Excepción por serie ilegible: solo ADMIN y con motivo
+    const idB = await abrir(eqB.id_equipo);
+    const tecExc = await recibir(idB, tecToken, { serie_ilegible: true, motivo_excepcion_serie: 'Placa borrada', resultado: 'REPARADO' });
+    expect(tecExc.status).toBe(403);
+    const sinMotivo = await recibir(idB, adminToken, { serie_ilegible: true, resultado: 'REPARADO' });
+    expect(sinMotivo.status).toBe(400);
+    const exc = await recibir(idB, adminToken, { serie_ilegible: true, motivo_excepcion_serie: 'Sin número, N.G. NET 003', resultado: 'REPARADO' });
+    expect(exc.status).toBe(200);
+    expect(exc.body.data.motivo_excepcion_serie).toBe('Sin número, N.G. NET 003');
+
+    // Irreparable: el equipo no vuelve a DISPONIBLE
+    const idC = await abrir(eqC.id_equipo);
+    const irr = await recibir(idC, tecToken, { numero_serie_verificado: eqC.numero_serie, resultado: 'IRREPARABLE' });
+    expect(irr.status).toBe(200);
+    expect((await request(app).get(`/api/equipos/${eqC.id_equipo}`)).body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

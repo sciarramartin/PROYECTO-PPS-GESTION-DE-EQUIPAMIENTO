@@ -216,7 +216,7 @@ export const openApiSpec = {
         post: { tags: ['Mantenimiento'], summary: 'Entrega al taller (REPORTADA -> ABIERTA) con folio del libro de actas; si es EXTERNO exige proveedor y remito 0000-00000000 (o motivo_excepcion_remito)', responses: { '200': { description: 'Orden ABIERTA' }, '400': { description: 'Datos faltantes o remito fuera de formato' }, '409': { description: 'Transición inválida' } } },
     },
     '/api/mantenimientos/{id}/recibir': {
-        post: { tags: ['Mantenimiento'], summary: 'Reingreso con verificación de número de serie y resultado (-> CERRADA)', responses: { '200': { description: 'Orden CERRADA' }, '409': { description: 'Serie distinta (SERIAL_MISMATCH) o transición inválida' } } },
+        post: { tags: ['Mantenimiento'], summary: 'Reingreso con verificación estricta de número de serie y resultado (-> CERRADA); serie_ilegible + motivo_excepcion_serie solo ADMIN', responses: { '200': { description: 'Orden CERRADA' }, '403': { description: 'Excepción de serie sin rol ADMIN' }, '409': { description: 'Serie distinta (SERIAL_MISMATCH: el intento se audita y la orden queda marcada con inconsistencia) o transición inválida' } } },
     },
     '/api/mantenimientos/{id}/anular': {
         post: { tags: ['Mantenimiento'], summary: 'Anular por error de carga (desde REPORTADA o ABIERTA)', responses: { '200': { description: 'Orden ANULADA' }, '409': { description: 'Transición inválida' } } },
