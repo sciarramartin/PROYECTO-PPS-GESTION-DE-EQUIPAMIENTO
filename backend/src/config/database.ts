@@ -338,6 +338,50 @@ export function ensureServiceDatesSchema(database: DatabaseSync): void {
   }
 }
 
+/**
+ * Estado "Esperando taller" (PENDIENTE_TALLER): el equipo tiene la falla reportada y está en algún lugar
+ * hasta que se lo entrega al taller. Antes figuraba como "En Taller". Ajusta la restricción de la tabla
+ * de equipos (sin reconstruirla, con el procedimiento de SQLite para ampliar un CHECK) y pasa a este
+ * estado los equipos con una orden reportada todavía sin entregar. Idempotente.
+ */
+export function ensureEquipmentStates(database: DatabaseSync): void {
+  const fila = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'equipos_biomedicos'")
+    .get() as { sql: string } | undefined;
+  if (!fila) return;
+  const viejo = "'EN_MANTENIMIENTO', 'DE_BAJA'";
+  if (!fila.sql.includes('PENDIENTE_TALLER') && fila.sql.includes(viejo)) {
+    const { schema_version } = database.prepare('PRAGMA schema_version').get() as { schema_version: number };
+    // Node abre SQLite en modo defensivo (no deja tocar sqlite_master): se desactiva solo para este cambio.
+    const protegido = database as unknown as { enableDefensive(activo: boolean): void };
+    protegido.enableDefensive(false);
+    database.exec('BEGIN');
+    try {
+      database.exec('PRAGMA writable_schema = ON');
+      database
+        .prepare("UPDATE sqlite_master SET sql = replace(sql, ?, ?) WHERE type = 'table' AND name = 'equipos_biomedicos'")
+        .run(viejo, "'PENDIENTE_TALLER', 'EN_MANTENIMIENTO', 'DE_BAJA'");
+      database.exec(`PRAGMA schema_version = ${Number(schema_version) + 1}`);
+      database.exec('PRAGMA writable_schema = OFF');
+      database.exec('COMMIT');
+    } catch (err) {
+      database.exec('ROLLBACK');
+      database.exec('PRAGMA writable_schema = OFF');
+      throw err;
+    } finally {
+      protegido.enableDefensive(true);
+    }
+  }
+  const tieneOrdenes = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mantenimientos_equipos'").get();
+  if (tieneOrdenes) {
+    database.exec(`
+      UPDATE equipos_biomedicos SET estado_operativo = 'PENDIENTE_TALLER'
+       WHERE estado_operativo = 'EN_MANTENIMIENTO'
+         AND EXISTS (SELECT 1 FROM mantenimientos_equipos m WHERE m.id_equipo = equipos_biomedicos.id_equipo AND m.estado_orden = 'REPORTADA');
+    `);
+  }
+}
+
 /** MNT-14 (#40): tipos de inconsistencia de datos. */
 export const DATA_QUALITY_TYPES = ['SERIE_FICTICIA', 'SIN_SERVICIO_BASE', 'SIN_HABILITACION', 'CODIGO_ATIPICO'] as const;
 
@@ -513,6 +557,7 @@ export class SqliteDatabase implements IDatabase {
     ensureAuditSchema(this.db);
     ensureConfigSchema(this.db);
     ensureMaintenanceSchema(this.db);
+    ensureEquipmentStates(this.db);
     ensureServiceDatesSchema(this.db);
     ensureAlertsSchema(this.db);
     ensureDataQualitySchema(this.db);

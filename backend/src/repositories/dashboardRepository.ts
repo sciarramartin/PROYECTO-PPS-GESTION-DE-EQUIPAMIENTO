@@ -29,6 +29,7 @@ export class DashboardRepository {
         COUNT(*) AS total,
         SUM(CASE WHEN e.estado_operativo = 'DISPONIBLE' THEN 1 ELSE 0 END) AS disponibles,
         SUM(CASE WHEN e.estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
+        SUM(CASE WHEN e.estado_operativo = 'PENDIENTE_TALLER' THEN 1 ELSE 0 END) AS pendiente_taller,
         SUM(CASE WHEN e.estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos e
       INNER JOIN articulos a ON e.articulo_id = a.articulo
@@ -44,6 +45,7 @@ export class DashboardRepository {
       total: Number(c.total || 0),
       disponibles: Number(c.disponibles || 0),
       en_uso: Number(c.en_uso || 0),
+      pendiente_taller: Number(c.pendiente_taller || 0),
       en_mantenimiento: Number(c.en_mantenimiento || 0),
     }));
 
@@ -62,6 +64,7 @@ export class DashboardRepository {
         total: 0,
         disponibles: 0,
         en_uso: 0,
+        pendiente_taller: 0,
         en_mantenimiento: 0,
       });
     }
@@ -96,11 +99,12 @@ export class DashboardRepository {
         COUNT(*) AS total_equipos,
         SUM(CASE WHEN estado_operativo = 'DISPONIBLE' THEN 1 ELSE 0 END) AS disponibles,
         SUM(CASE WHEN estado_operativo = 'EN_USO' THEN 1 ELSE 0 END) AS en_uso,
+        SUM(CASE WHEN estado_operativo = 'PENDIENTE_TALLER' THEN 1 ELSE 0 END) AS pendiente_taller,
         SUM(CASE WHEN estado_operativo = 'EN_MANTENIMIENTO' THEN 1 ELSE 0 END) AS en_mantenimiento
       FROM equipos_biomedicos
       WHERE estado_operativo != 'DE_BAJA'
     `;
-    const totRaw = db.queryOne<{ total_equipos: number; disponibles: number; en_uso: number; en_mantenimiento: number }>(totSql);
+    const totRaw = db.queryOne<{ total_equipos: number; disponibles: number; en_uso: number; pendiente_taller: number; en_mantenimiento: number }>(totSql);
 
     // 5. Desglose enriquecido por Servicio Clínico
     const serviciosSql = `
@@ -168,6 +172,7 @@ export class DashboardRepository {
         total_equipos: Number(totRaw?.total_equipos || (bombas.total + respiradores.total)),
         disponibles: Number(totRaw?.disponibles || (bombas.disponibles + respiradores.disponibles)),
         en_uso: Number(totRaw?.en_uso || (bombas.en_uso + respiradores.en_uso)),
+        pendiente_taller: Number(totRaw?.pendiente_taller || 0),
         en_mantenimiento: Number(totRaw?.en_mantenimiento || (bombas.en_mantenimiento + respiradores.en_mantenimiento)),
       },
       desglose_por_servicio: desglose.map((d: any) => ({

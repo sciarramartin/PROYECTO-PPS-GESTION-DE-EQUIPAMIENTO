@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS equipos_biomedicos (
     numero_serie TEXT NOT NULL UNIQUE,
     numero_sticker TEXT,
     codigo_qr TEXT NOT NULL UNIQUE,
-    estado_operativo TEXT NOT NULL CHECK (estado_operativo IN ('DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA')) DEFAULT 'DISPONIBLE',
+    estado_operativo TEXT NOT NULL CHECK (estado_operativo IN ('DISPONIBLE', 'EN_USO', 'PENDIENTE_TALLER', 'EN_MANTENIMIENTO', 'DE_BAJA')) DEFAULT 'DISPONIBLE',
     deposito_propietario_id INTEGER NOT NULL REFERENCES depositos(id_depositos),
     ubicacion_actual_id INTEGER NOT NULL REFERENCES ubicaciones(id_ubicacion),
     habilitado_ministerio INTEGER NOT NULL DEFAULT 1,

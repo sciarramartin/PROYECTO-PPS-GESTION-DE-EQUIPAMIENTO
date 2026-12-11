@@ -89,7 +89,7 @@ flowchart TD
 
 **Flujo implementado en el sistema (módulo de Mantenimiento, épica MNT-00 / #26):** el circuito se registra en dos pasos para no perder el momento de la falla.
 
-1. **Reporte de falla** (Administración, Supervisor General o Supervisor de Área): la orden nace `REPORTADA`, el equipo queda bloqueado (`EN_MANTENIMIENTO`) y, si estaba con un paciente, el traslado se cierra sin exigir LT8.
+1. **Reporte de falla** (Administración, Supervisor General o Supervisor de Área): la orden nace `REPORTADA`, el equipo queda bloqueado en el estado "Esperando taller" (`PENDIENTE_TALLER`) y ubicado donde se elija hasta que se lo entregue al taller (recién ahí pasa a `EN_MANTENIMIENTO`, "En Taller") y, si estaba con un paciente, el traslado se cierra sin exigir LT8.
 2. **Entrega al taller** (Administración o Supervisor General): la orden pasa a `ABIERTA` con el nombre del taller y su contacto (por ahora no se pide remito, folio ni tipo de taller hasta definirlo con la usuaria). Desde la entrega corren los días en taller: semáforo verde (< 7), ámbar (7 a 14) y rojo (15 o más), recordatorio cada 7 días y reclamos con nota.
 3. **Recepción** (Técnico, Supervisor General o Administración): se ingresa la serie de la placa física; si no coincide, se bloquea el cierre y queda la marca de inconsistencia con su alerta. Reparado vuelve `DISPONIBLE` a su servicio; irreparable queda fuera de servicio hasta la baja patrimonial.
 
@@ -269,7 +269,7 @@ erDiagram
         string numero_serie UK "N° de serie de fábrica (Validación anti-fuga)"
         string numero_sticker "Identificador corto visible (ej. 1..32 para Lexx)"
         string codigo_qr "Hash/token único autogenerado para escaneo QR"
-        string estado_operativo "DISPONIBLE / EN_USO / EN_MANTENIMIENTO / DE_BAJA"
+        string estado_operativo "DISPONIBLE / EN_USO / PENDIENTE_TALLER / EN_MANTENIMIENTO / DE_BAJA"
         numeric deposito_propietario_id FK "FK a depositos (Servicio base: UTIP)"
         int ubicacion_actual_id FK "FK a ubicaciones (Ubicación real hoy: Hab 280)"
         bit habilitado_ministerio "1: Declarado ante Min. Salud / 0: En trámite o flota internación"

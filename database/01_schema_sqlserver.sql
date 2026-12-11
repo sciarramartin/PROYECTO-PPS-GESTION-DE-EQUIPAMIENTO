@@ -150,7 +150,7 @@ BEGIN
         CONSTRAINT [PK_equipos_biomedicos] PRIMARY KEY CLUSTERED ([id_equipo] ASC),
         CONSTRAINT [UK_equipos_numero_serie] UNIQUE ([numero_serie]),
         CONSTRAINT [UK_equipos_codigo_qr] UNIQUE ([codigo_qr]),
-        CONSTRAINT [CK_equipos_estado] CHECK ([estado_operativo] IN ('DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA')),
+        CONSTRAINT [CK_equipos_estado] CHECK ([estado_operativo] IN ('DISPONIBLE', 'EN_USO', 'PENDIENTE_TALLER', 'EN_MANTENIMIENTO', 'DE_BAJA')),
         CONSTRAINT [FK_equipos_articulo] FOREIGN KEY ([articulo_id]) REFERENCES [dbo].[articulos] ([articulo]),
         CONSTRAINT [FK_equipos_deposito_prop] FOREIGN KEY ([deposito_propietario_id]) REFERENCES [dbo].[depositos] ([id_depositos]),
         CONSTRAINT [FK_equipos_ubicacion_actual] FOREIGN KEY ([ubicacion_actual_id]) REFERENCES [dbo].[ubicaciones] ([id_ubicacion])

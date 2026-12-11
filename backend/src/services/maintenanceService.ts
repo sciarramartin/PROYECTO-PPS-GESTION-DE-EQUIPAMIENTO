@@ -365,7 +365,7 @@ export class MaintenanceService {
       }
 
       // El equipo queda en la ubicación de espera elegida hasta que se lo entregue al taller.
-      this.setEquipment(idEquipo, 'EN_MANTENIMIENTO', esperaId, ahora);
+      this.setEquipment(idEquipo, 'PENDIENTE_TALLER', esperaId, ahora);
       const creada = this.getOrder(id);
       this.log('INSERT', id, actor, { estado_operativo: eq.estado_operativo, movimiento_cerrado: mov?.id_movimiento ?? null }, creada, `Reporte de falla del equipo ${eq.numero_serie}`, correlationId);
       return this.toDTO(creada);

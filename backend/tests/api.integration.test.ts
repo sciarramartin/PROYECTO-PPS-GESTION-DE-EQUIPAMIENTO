@@ -403,7 +403,8 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(orden).not.toHaveProperty('turno_reporte');
 
     const eqDespues = await request(app).get(`/api/equipos/${eq.id_equipo}`);
-    expect(eqDespues.body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
+    // Con la falla reportada espera en su lugar: todavía NO está en el taller
+    expect(eqDespues.body.data.estado_operativo).toBe('PENDIENTE_TALLER');
     const activos = await request(app).get('/api/movimientos/activos');
     expect(activos.body.data.some((m: any) => m.id_equipo === eq.id_equipo)).toBe(false);
     const hist = await request(app).get(`/api/movimientos/historial?id_equipo=${eq.id_equipo}`);
@@ -441,6 +442,8 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(derivada.status).toBe(200);
     expect(derivada.body.data.proveedor_externo).toBe('Service Oficial');
     expect(derivada.body.data.taller_contacto).toBe('Ing. Pérez 351 111-2222');
+    // Recién al entregarlo pasa a "En Taller"
+    expect((await request(app).get(`/api/equipos/${eq.id_equipo}`)).body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
     expect(derivada.body.data.estado_orden).toBe('ABIERTA');
     expect(derivada.body.data.usuario_entrego_id).toBe(2);
     expect(derivada.body.data.fecha_envio).toBeTruthy();
@@ -545,7 +548,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ id_equipo: eq.id_equipo, falla_declarada: 'No alarma de presión' });
     expect(rep.status).toBe(201);
     expect(rep.body.data.falla_declarada).toBe('No alarma de presión');
-    expect(rep.body.equipo.estado_operativo).toBe('EN_MANTENIMIENTO');
+    expect(rep.body.equipo.estado_operativo).toBe('PENDIENTE_TALLER');
     expect(rep.body.equipo.orden_activa_id).toBe(rep.body.data.id_mantenimiento);
 
     const despues = await request(app).get('/api/dashboard/resumen');
@@ -685,7 +688,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
     expect(prestamo.status).toBe(201);
     const hist = (await request(app).get(`/api/equipos/${eq.id_equipo}/historial`).set(auth(adminToken))).body.data;
-    const traslado = hist.find((e: any) => e.tipo === 'PRESTAMO');
+    const traslado = hist.find((e: any) => e.tipo === 'PRESTAMO' && e.id_movimiento === prestamo.body.data.id_movimiento);
     expect(traslado.origen).toMatch(/taller/i);
   });
 

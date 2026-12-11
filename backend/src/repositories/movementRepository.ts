@@ -159,7 +159,7 @@ export class MovementRepository {
         throw ConflictError('El equipo ya se encuentra registrado EN_USO.', { id_equipo: dto.id_equipo });
       }
 
-      if (eq.estado_operativo === 'EN_MANTENIMIENTO') {
+      if (eq.estado_operativo === 'EN_MANTENIMIENTO' || eq.estado_operativo === 'PENDIENTE_TALLER') {
         // MNT-04: el bloqueo menciona la orden de mantenimiento activa
         const orden = db.queryOne<{ id_mantenimiento: number; estado_orden: string; falla_declarada: string }>(
           `SELECT id_mantenimiento, estado_orden, falla_declarada FROM mantenimientos_equipos

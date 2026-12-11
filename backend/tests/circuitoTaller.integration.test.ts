@@ -58,7 +58,7 @@ describe('MNT-15: circuito falla → taller → reingreso', () => {
     expect(falla.status).toBe(201);
     const id = falla.body.data.id_mantenimiento;
     expect(falla.body.data).toMatchObject({ estado_orden: 'REPORTADA', falla_declarada: 'No alarma de presión', tipo_mantenimiento: 'CORRECTIVO' });
-    expect((await ficha()).estado_operativo).toBe('EN_MANTENIMIENTO');
+    expect((await ficha()).estado_operativo).toBe('PENDIENTE_TALLER');
     const otroPrestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardia))
       .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
     expect(otroPrestamo.status).toBeGreaterThanOrEqual(400);
@@ -70,6 +70,7 @@ describe('MNT-15: circuito falla → taller → reingreso', () => {
       .send({ taller_nombre: 'Service Oficial', taller_contacto: '351 444-5555' });
     expect(derivada.status).toBe(200);
     expect(derivada.body.data.estado_orden).toBe('ABIERTA');
+    expect((await ficha()).estado_operativo).toBe('EN_MANTENIMIENTO');
     const enTaller = (await request(app).get('/api/mantenimientos?estado=activas').set(auth(guardia))).body.data
       .find((o: any) => o.id_mantenimiento === id);
     expect(enTaller.semaforo).toBe('VERDE');

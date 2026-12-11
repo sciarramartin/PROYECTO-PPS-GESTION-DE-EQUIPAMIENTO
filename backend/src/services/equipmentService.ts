@@ -56,7 +56,7 @@ export function normalizarService(
   return { ultimo_service_fecha: ultimo, proximo_service_fecha: proximo, tipo_ultimo_mantenimiento: tipo, frecuencia_service_dias: frecuencia };
 }
 
-const ESTADOS_VALIDOS = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA'];
+const ESTADOS_VALIDOS = ['DISPONIBLE', 'EN_USO', 'PENDIENTE_TALLER', 'EN_MANTENIMIENTO', 'DE_BAJA'];
 
 /**
  * MNT-07 (#33): el estado operativo no se edita a mano. "En Paciente" y
@@ -70,7 +70,7 @@ function motivoCambioEstado(
 ): { mensaje: string; flujo: string } | null {
   if (pedido === actual.estado_operativo) return null;
   const orden = actual.orden_activa_id ? ` (orden #${actual.orden_activa_id})` : '';
-  if (pedido === 'EN_MANTENIMIENTO') {
+  if (pedido === 'EN_MANTENIMIENTO' || pedido === 'PENDIENTE_TALLER') {
     return {
       mensaje: 'Para enviar un equipo al taller usá "Reportar falla": el estado En Taller solo cambia con una orden de mantenimiento.',
       flujo: 'REPORTE_FALLA',
@@ -80,6 +80,12 @@ function motivoCambioEstado(
     return {
       mensaje: 'Para asignar un equipo a un paciente registrá el préstamo en Traslados: el estado En Paciente solo cambia con un traslado.',
       flujo: 'PRESTAMO',
+    };
+  }
+  if (actual.estado_operativo === 'PENDIENTE_TALLER') {
+    return {
+      mensaje: `El equipo está Esperando taller${orden}: sale de ese estado al entregarlo al taller o al anular la orden.`,
+      flujo: 'ORDEN_MANTENIMIENTO',
     };
   }
   if (actual.estado_operativo === 'EN_MANTENIMIENTO') {

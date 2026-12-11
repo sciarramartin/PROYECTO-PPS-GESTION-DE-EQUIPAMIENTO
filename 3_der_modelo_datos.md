@@ -110,7 +110,7 @@ erDiagram
         string numero_serie UK "Serial de fábrica único"
         string numero_sticker "Identificador visible (1..32)"
         string codigo_qr "Token/hash único para escaneo"
-        string estado_operativo "DISPONIBLE / EN_USO / EN_MANTENIMIENTO / DE_BAJA"
+        string estado_operativo "DISPONIBLE / EN_USO / PENDIENTE_TALLER / EN_MANTENIMIENTO / DE_BAJA"
         numeric deposito_propietario_id FK "Servicio base"
         int ubicacion_actual_id FK "Dónde está hoy"
         bit habilitado_ministerio "1: Declarado / 0: En trámite o internación"
@@ -184,7 +184,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `numero_serie` | `VARCHAR(50)` | No | **UK** | Número de serie de fábrica. **Único e inmutable**; previene la duplicación y fugas. |
 | `numero_sticker` | `VARCHAR(20)` | Sí | — | Identificador visible a simple vista (ej. **1 al 32** para bombas Lexx). |
 | `codigo_qr` | `VARCHAR(64)` | No | **UK** | Token/Hash alfanumérico único para renderizado y escaneo de código QR. |
-| `estado_operativo` | `VARCHAR(20)` | No | `CHECK IN ('DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'DE_BAJA')` | Estado del activo. Inicializa en `DISPONIBLE`. No se edita en la ficha (MNT-07): `EN_USO` y `EN_MANTENIMIENTO` cambian solo por traslados y órdenes de mantenimiento; `DE_BAJA` por la baja y la reactivación. Todo equipo `EN_MANTENIMIENTO` tiene una orden activa, salvo el cerrado como `IRREPARABLE` a la espera de la baja (script `database/08_regularizacion_taller.sql`). |
+| `estado_operativo` | `VARCHAR(20)` | No | `CHECK IN ('DISPONIBLE', 'EN_USO', 'PENDIENTE_TALLER', 'EN_MANTENIMIENTO', 'DE_BAJA')` | Estado del activo. Inicializa en `DISPONIBLE`. No se edita en la ficha (MNT-07): `EN_USO`, `PENDIENTE_TALLER` ("Esperando taller": falla reportada, equipo ubicado en algún lugar y todavía sin entregar al taller) y `EN_MANTENIMIENTO` ("En Taller": ya entregado) cambian solo por traslados y órdenes de mantenimiento; script `database/17_estado_pendiente_taller.sql`; `DE_BAJA` por la baja y la reactivación. Todo equipo `EN_MANTENIMIENTO` tiene una orden activa, salvo el cerrado como `IRREPARABLE` a la espera de la baja (script `database/08_regularizacion_taller.sql`). |
 | `deposito_propietario_id`| `NUMERIC(18,0)`| No | **FK** $\rightarrow$ `depositos` | Servicio clínico dueño patrimonial (ej. UTIP, Neonatología, UTI). |
 | `ubicacion_actual_id` | `INT` | No | **FK** $\rightarrow$ `ubicaciones` | Ubicación física en tiempo real (dónde está operando hoy). |
 | `habilitado_ministerio`| `BIT` | No | `DEFAULT 1` | 1: Declarado oficialmente ante el Ministerio / 0: En trámite o flota internación. |
