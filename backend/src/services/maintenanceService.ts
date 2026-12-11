@@ -93,6 +93,8 @@ interface EquipmentRow {
   estado_operativo: string;
   deposito_propietario_id: number;
   ubicacion_actual_id: number;
+  codigo_qr: string | null;
+  numero_sticker: string | null;
 }
 
 function cleanText(value: unknown, max = 255): string | null {
@@ -214,7 +216,7 @@ export class MaintenanceService {
 
   private getEquipment(idEquipo: number): EquipmentRow {
     const eq = db.queryOne<EquipmentRow>(
-      `SELECT id_equipo, numero_serie, estado_operativo, deposito_propietario_id, ubicacion_actual_id
+      `SELECT id_equipo, numero_serie, estado_operativo, deposito_propietario_id, ubicacion_actual_id, codigo_qr, numero_sticker
        FROM equipos_biomedicos WHERE id_equipo = ?`,
       [idEquipo]
     );
@@ -404,6 +406,10 @@ export class MaintenanceService {
     id: number,
     dto: {
       numero_serie_verificado?: string;
+      /** Código leído de la etiqueta QR del equipo: alcanza para verificar que es el mismo equipo. */
+      codigo_etiqueta?: string;
+      /** Deja al equipo reparado donde está (en el taller) para llevarlo enseguida con un traslado. */
+      mantener_ubicacion?: boolean;
       resultado?: string;
       observaciones?: string | null;
       motivo_demora?: string | null;
@@ -422,6 +428,8 @@ export class MaintenanceService {
   ): MaintenanceOrderDTO {
     const actor = this.requireActor(actorIn);
     const serie = cleanText(dto.numero_serie_verificado, 50);
+    const codigoEtiqueta = serie ? null : cleanText(dto.codigo_etiqueta, 200);
+    const ingresado = serie ?? codigoEtiqueta;
     const excepcion = dto.serie_ilegible === true;
     const motivoExcepcion = cleanText(dto.motivo_excepcion_serie, 255);
     if (excepcion) {
@@ -429,8 +437,8 @@ export class MaintenanceService {
         throw ForbiddenError('Solo un ADMIN puede recibir un equipo con la serie ilegible o inexistente.');
       }
       if (!motivoExcepcion) throw BadRequestError('Indicá el motivo por el que no se puede verificar la serie.');
-    } else if (!serie) {
-      throw BadRequestError('Ingresá el número de serie del equipo que vuelve del taller.');
+    } else if (!ingresado) {
+      throw BadRequestError('Escaneá la etiqueta QR del equipo o ingresá su número de serie.');
     }
     const resultado = dto.resultado ? (String(dto.resultado).toUpperCase() as MaintenanceResult) : undefined;
     if (!resultado || !RESULTADOS.includes(resultado)) {
@@ -449,17 +457,27 @@ export class MaintenanceService {
       this.assertTransition(o, 'CERRADA');
       const eq = this.getEquipment(o.id_equipo);
       const ahora = nowDbTimestamp();
-      if (!excepcion && normalizeSerial(serie!) !== normalizeSerial(eq.numero_serie)) {
+      // La etiqueta se valida acá, contra la del propio equipo (el cliente no decide si coincide).
+      const normalizada = excepcion ? '' : normalizeSerial(ingresado!);
+      const coincide = serie
+        ? normalizada === normalizeSerial(eq.numero_serie)
+        : [eq.codigo_qr, eq.numero_sticker].some((x) => {
+            const v = x ? normalizeSerial(String(x)) : '';
+            return v.length >= 3 && (normalizada === v || normalizada.includes(v));
+          });
+      if (!excepcion && !coincide) {
         // Se bloquea el cierre pero el intento queda guardado: la orden se marca
         // con inconsistencia patrimonial y se audita (alerta MNT-10 / #36).
-        this.repo.update(id, { inconsistencia_serie: true, serie_intento_fallido: serie, fecha_inconsistencia: ahora });
+        this.repo.update(id, { inconsistencia_serie: true, serie_intento_fallido: ingresado, fecha_inconsistencia: ahora });
         this.log(
           'UPDATE',
           id,
           actor,
           o,
           this.getOrder(id),
-          `Reingreso bloqueado: serie ingresada ${serie}, esperada ${eq.numero_serie}`,
+          serie
+            ? `Reingreso bloqueado: serie ingresada ${serie}, esperada ${eq.numero_serie}`
+            : `Reingreso bloqueado: la etiqueta escaneada (${codigoEtiqueta}) no es la del equipo ${eq.numero_serie}`,
           correlationId
         );
         return { mismatch: true as const, esperada: eq.numero_serie };
@@ -474,10 +492,21 @@ export class MaintenanceService {
         usuario_recibio_id: actor.id_usuarios,
         ...(tipoIn ? { tipo_mantenimiento: tipoIn as MaintenanceOrderView['tipo_mantenimiento'] } : {}),
         ...(dto.motivo_demora !== undefined ? { motivo_demora: cleanText(dto.motivo_demora) } : {}),
-        ...(dto.observaciones ? { observaciones: cleanText(dto.observaciones, 500) } : {}),
+        ...(dto.observaciones || codigoEtiqueta
+          ? {
+              observaciones: [dto.observaciones ? cleanText(dto.observaciones, 500) : null, codigoEtiqueta ? 'Equipo verificado por la etiqueta QR (no se ingresó la serie)' : null]
+                .filter(Boolean)
+                .join(' | '),
+            }
+          : {}),
       });
       if (resultado === 'REPARADO') {
-        const destino = dto.ubicacion_destino_id ? this.requireLocation(dto.ubicacion_destino_id, 'La ubicación de destino') : this.ownerLocation(eq);
+        // mantener_ubicacion: queda donde está (taller) y el traslado siguiente lo registra con ese origen.
+        const destino = dto.mantener_ubicacion === true
+          ? null
+          : dto.ubicacion_destino_id
+            ? this.requireLocation(dto.ubicacion_destino_id, 'La ubicación de destino')
+            : this.ownerLocation(eq);
         this.setEquipment(o.id_equipo, 'DISPONIBLE', destino, ahora);
         this.registrarService(o.id_equipo, fechaService, (tipoIn ?? o.tipo_mantenimiento ?? 'CORRECTIVO') as string, ahora);
       }
@@ -491,15 +520,17 @@ export class MaintenanceService {
         despues,
         excepcion
           ? `Reingreso desde taller: ${resultado} (excepción ADMIN, serie no verificable: ${motivoExcepcion})`
-          : `Reingreso desde taller: ${resultado}`,
+          : `Reingreso desde taller: ${resultado}${codigoEtiqueta ? ' (verificado por etiqueta QR)' : ''}`,
         correlationId
       );
       return { mismatch: false as const, dto: this.toDTO(despues) };
     });
     if (r.mismatch) {
       throw ConflictError(
-        'El número de serie no coincide con el del equipo enviado al taller. Verificá que sea el mismo equipo.',
-        { id_mantenimiento: id, serie_esperada: r.esperada, serie_ingresada: serie },
+        serie
+          ? 'El número de serie no coincide con el del equipo enviado al taller. Verificá que sea el mismo equipo.'
+          : 'La etiqueta escaneada no es la del equipo enviado al taller. Verificá que sea el mismo equipo.',
+        { id_mantenimiento: id, serie_esperada: r.esperada, serie_ingresada: ingresado },
         'SERIAL_MISMATCH'
       );
     }

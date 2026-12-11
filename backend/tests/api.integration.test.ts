@@ -638,6 +638,44 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(ficha.ubicacion_actual_id).toBe(3);
   });
 
+  it('MNT-06: alcanza con la etiqueta QR del equipo y puede quedar en el taller para el traslado siguiente', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const lista = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data;
+    const eq = lista[4];
+    const otro = lista[5];
+    expect(eq.codigo_qr).toBeTruthy();
+
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'No enciende' });
+    const id = falla.body.data.id_mantenimiento;
+    await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken)).send({ taller_nombre: 'Taller de prueba' });
+
+    // Sin serie ni etiqueta: se pide una de las dos
+    const nada = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken)).send({ resultado: 'REPARADO' });
+    expect(nada.status).toBe(400);
+    // Etiqueta de otro equipo: se bloquea y queda como inconsistencia
+    const ajena = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ codigo_etiqueta: otro.codigo_qr, resultado: 'REPARADO' });
+    expect(ajena.status).toBe(409);
+    expect(ajena.body.code).toBe('SERIAL_MISMATCH');
+    // Etiqueta propia: alcanza, sin serie. Queda en el taller (mantener_ubicacion) hasta el traslado
+    const ok = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ codigo_etiqueta: eq.codigo_qr, resultado: 'REPARADO', mantener_ubicacion: true });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.observaciones).toContain('verificado por la etiqueta QR');
+    const ficha = (await request(app).get(`/api/equipos/${eq.id_equipo}`)).body.data;
+    expect(ficha.estado_operativo).toBe('DISPONIBLE');
+    expect(ficha.nombre_ubicacion_actual).toMatch(/taller/i);
+
+    // El traslado siguiente sale del taller y queda en el historial
+    const prestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
+    expect(prestamo.status).toBe(201);
+    const hist = (await request(app).get(`/api/equipos/${eq.id_equipo}/historial`).set(auth(adminToken))).body.data;
+    const traslado = hist.find((e: any) => e.tipo === 'PRESTAMO');
+    expect(traslado.origen).toMatch(/taller/i);
+  });
+
   it('MNT-06: reingreso con validación estricta de serie, inconsistencia auditada y excepción ADMIN', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const tecnico = await request(app).post('/api/auth/login').send({ login_name: 'pbassi', password: '1234' });
