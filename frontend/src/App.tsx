@@ -18,7 +18,7 @@ import { PushNotificationBanner } from './components/notifications/PushNotificat
 import { NotificationCenter } from './components/notifications/NotificationCenter';
 import { PwaInstallPrompt } from './components/pwa/PwaInstallPrompt';
 import { Toast, ToastMessage } from './components/common/Toast';
-import { api, getStoredToken } from './services/api';
+import { api, getStoredToken, SESION_INVALIDA_EVENT, TOKEN_STORAGE_KEY } from './services/api';
 import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES_MOVIMIENTOS, OperationalAlert } from './types';
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
@@ -363,10 +363,48 @@ export const App: React.FC = () => {
       api
         .getMe()
         .then(setCurrentUser)
-        .catch(() => api.logout())
+        // Solo se descarta el token si el servidor dice que no vale (401). Un corte de red o un
+        // reinicio del servidor no debe cerrar la sesión (ni la de otras pestañas abiertas).
+        .catch((err) => {
+          if ((err as { status?: number })?.status === 401) api.logout();
+        })
         .finally(() => setAuthReady(true));
     }
   }, []);
+
+  // Si la sesión se pierde (token vencido, borrado desde otra pestaña), se avisa y se pide volver a entrar
+  // en vez de dejar la pantalla mostrando un usuario que ya no tiene sesión.
+  const usuarioRef = useRef<AuthUser | null>(null);
+  usuarioRef.current = currentUser;
+  const tabRef = useRef(activeTab);
+  tabRef.current = activeTab;
+  useEffect(() => {
+    const sesionPerdida = () => {
+      if (!usuarioRef.current) return;
+      api.logout();
+      setCurrentUser(null);
+      if (tabRef.current === 'admin') setActiveTab('dashboard');
+      setLoginReason('Tu sesión venció o se cerró en otra pestaña. Iniciá sesión de nuevo para seguir.');
+      setIsLoginModalOpen(true);
+    };
+    const alCambiarAlmacen = (e: StorageEvent) => {
+      if (e.key === TOKEN_STORAGE_KEY && !e.newValue) sesionPerdida();
+    };
+    window.addEventListener(SESION_INVALIDA_EVENT, sesionPerdida);
+    window.addEventListener('storage', alCambiarAlmacen);
+    return () => {
+      window.removeEventListener(SESION_INVALIDA_EVENT, sesionPerdida);
+      window.removeEventListener('storage', alCambiarAlmacen);
+    };
+  }, []);
+
+  const handleOpenHistory = (eq: Equipment) => {
+    if (!currentUser) {
+      handleOpenLogin('Iniciá sesión para ver el historial del equipo.');
+      return;
+    }
+    setHistoryEquipment(eq);
+  };
 
   const handleOpenLogin = (reason?: string) => {
     setLoginReason(reason);
@@ -650,13 +688,7 @@ export const App: React.FC = () => {
                 setIsEquipmentDrawerOpen(true);
               }}
               onOpenPlanilla={canExportPlanilla ? () => setIsPlanillaOpen(true) : undefined}
-              onOpenHistory={(eq) => {
-                if (!currentUser) {
-                  handleOpenLogin('Iniciá sesión para ver el historial del equipo.');
-                  return;
-                }
-                setHistoryEquipment(eq);
-              }}
+              onOpenHistory={handleOpenHistory}
             />
           </div>
         )}
@@ -669,6 +701,7 @@ export const App: React.FC = () => {
               onOpenReturnModal={handleOpenReturn}
               onOpenFaultModal={handleOpenFault}
               equipmentList={equipment}
+              onOpenHistory={handleOpenHistory}
             />
           </div>
         )}
@@ -677,6 +710,7 @@ export const App: React.FC = () => {
         {activeTab === 'taller' && (
           <WorkshopView
             equipmentList={equipment}
+            onOpenHistory={handleOpenHistory}
             currentUser={currentUser}
             onRequireLogin={(reason) => handleOpenLogin(reason)}
             onOpenDispatch={canDispatch ? handleOpenDispatch : undefined}

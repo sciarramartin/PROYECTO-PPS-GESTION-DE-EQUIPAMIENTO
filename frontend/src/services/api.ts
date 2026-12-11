@@ -43,6 +43,8 @@ export type PublicConfig = Record<string, string | number> & { LT8_MINUTOS: numb
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3001/api';
 const TOKEN_STORAGE_KEY = 'cpvs_auth_token';
+export const SESION_INVALIDA_EVENT = 'cpvs:sesion-invalida';
+export { TOKEN_STORAGE_KEY };
 
 export function getStoredToken(): string | null {
   try {
@@ -88,6 +90,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     error.status = res.status;
     error.code = json?.code;
     error.details = json?.details;
+    // Sesión perdida o vencida: se avisa a la app una sola vez para que pida iniciar sesión.
+    if (res.status === 401 && !path.startsWith('/auth/login')) {
+      window.dispatchEvent(new CustomEvent(SESION_INVALIDA_EVENT));
+    }
     throw error;
   }
 

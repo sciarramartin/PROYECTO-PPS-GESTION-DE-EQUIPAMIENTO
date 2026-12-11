@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldCheck,
   Monitor,
@@ -162,6 +162,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   useEscapeKey(branchModalOpen, () => setBranchModalOpen(false));
   useEscapeKey(userModalOpen, () => setUserModalOpen(false));
 
+  // onNotify cambia en cada render del padre: si fuera dependencia, cada error volvería a pedir los datos sin parar.
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
   const loadSectionData = useCallback(async () => {
     setLoading(true);
     try {
@@ -194,11 +198,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
         setAuditVisible(AUDIT_PAGE_SIZE);
       }
     } catch (err: any) {
-      onNotify('error', 'Error en Backoffice', err.message || 'No se pudo cargar la sección.');
+      onNotifyRef.current('error', 'Error en Backoffice', err.message || 'No se pudo cargar la sección.');
     } finally {
       setLoading(false);
     }
-  }, [subTab, auditEntityFilter, onNotify]);
+  }, [subTab, auditEntityFilter]);
 
   useEffect(() => {
     loadSectionData();
