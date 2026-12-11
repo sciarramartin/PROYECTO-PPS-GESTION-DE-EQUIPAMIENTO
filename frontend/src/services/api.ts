@@ -27,6 +27,7 @@ import {
   ShiftReport,
   ConfigItem,
   MaintenanceOrder,
+  RoleInfo,
   EquipmentHistoryResult,
   OperationalAlert,
   HabilitacionReport,
@@ -312,6 +313,11 @@ export const api = {
     return apiRequest(`/articulos/${id}`, {
       method: 'DELETE',
     });
+  },
+
+  async getRoles(): Promise<RoleInfo[]> {
+    const json = await apiRequest<{ data: RoleInfo[] }>('/usuarios/roles');
+    return json.data;
   },
 
   async getUsers(): Promise<AuthUser[]> {

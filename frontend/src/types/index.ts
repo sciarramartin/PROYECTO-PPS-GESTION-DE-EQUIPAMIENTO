@@ -265,6 +265,14 @@ export interface AuthUser {
   activo: 'S' | 'N';
 }
 
+/** Qué puede hacer un rol (lo calcula el servidor desde la matriz de permisos). */
+export interface RoleInfo {
+  rol: UserRole;
+  nombre: string;
+  descripcion: string;
+  permisos: string[];
+}
+
 export interface CreateUserDTO {
   login_name: string;
   password: string;

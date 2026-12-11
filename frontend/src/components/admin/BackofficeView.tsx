@@ -25,7 +25,7 @@ import {
 import { ConfigPanel } from './ConfigPanel';
 import { DataQualityPanel } from './DataQualityPanel';
 import { api } from '../../services/api';
-import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
+import { Article, AuditEntry, AuthUser, RoleInfo, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
 import { formatEquipmentCode } from '../equipment/EquipmentTable';
 import { useEscapeKey } from '../common/useEscapeKey';
 
@@ -151,6 +151,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const [uEmail, setUEmail] = useState('');
   const [uRol, setURol] = useState<UserRole>('SUPERVISOR_AREA');
   const [uPassword, setUPassword] = useState('');
+  const [roles, setRoles] = useState<RoleInfo[]>([]);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -181,8 +182,9 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
         const list = await api.getBranches(true);
         setBranches(list);
       } else if (subTab === 'usuarios') {
-        const list = await api.getUsers();
+        const [list, rolesInfo] = await Promise.all([api.getUsers(), api.getRoles().catch(() => [] as RoleInfo[])]);
         setUsers(list);
+        setRoles(rolesInfo);
       } else if (subTab === 'auditoria') {
         const list = await api.getAuditLogs({
           entidad: auditEntityFilter === 'ALL' ? undefined : auditEntityFilter,
@@ -430,6 +432,21 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
       setFormError(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const rolNombre = (rol: UserRole): string => roles.find((r) => r.rol === rol)?.nombre ?? ROLE_LABELS[rol];
+
+  // Cambio de rol directo desde la lista (queda en Auditoría con el valor anterior y el nuevo)
+  const changeRole = async (u: AuthUser, rol: UserRole) => {
+    if (rol === u.rol) return;
+    try {
+      const res = await api.updateUser(u.id_usuarios, { rol });
+      onNotify('success', 'Rol actualizado', `${u.login_name} ahora es ${rolNombre(rol)}.`);
+      setUsers((list) => list.map((x) => (x.id_usuarios === u.id_usuarios ? res.data : x)));
+    } catch (err: any) {
+      onNotify('error', 'No se pudo cambiar el rol', err.message);
+      await loadSectionData();
     }
   };
 
@@ -1234,6 +1251,29 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                   </button>
                 </div>
 
+                <details className="border-b border-slate-100 group">
+                  <summary className="px-4 py-3 text-xs font-bold text-cpvs-blue cursor-pointer select-none hover:bg-slate-50">
+                    ¿Qué puede hacer cada rol?
+                  </summary>
+                  <div className="px-4 pb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    {roles.length === 0 && <p className="text-xs text-slate-500">No se pudo cargar el detalle de los roles.</p>}
+                    {roles.map((r) => (
+                      <div key={r.rol} className="border border-slate-200 rounded-xl p-3 bg-slate-50/50">
+                        <p className="text-xs font-black text-slate-800">{r.nombre}</p>
+                        <p className="text-[11px] text-slate-500 mb-2">{r.descripcion}</p>
+                        <ul className="space-y-1">
+                          {r.permisos.map((p) => (
+                            <li key={p} className="text-[11px] text-slate-700 flex items-start gap-1.5">
+                              <ShieldCheck className="w-3 h-3 text-emerald-600 mt-0.5 shrink-0" />
+                              <span>{p}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+
                 {/* Vista Mobile / Tablet (< lg) Usuarios */}
                 <div className="lg:hidden divide-y divide-slate-100">
                   {filteredUsers.map((u) => (
@@ -1241,13 +1281,24 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono font-bold text-xs text-slate-900">{u.login_name}</span>
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-cpvs-blue">
-                            {u.rol}
-                          </span>
                         </div>
                         <p className="text-xs text-slate-700 mt-0.5 truncate">{u.nombre}</p>
-                        <p className={`text-[11px] font-bold mt-0.5 ${u.activo === 'S' ? 'text-emerald-700' : 'text-rose-600'}`}>
-                          {u.activo === 'S' ? 'Cuenta Habilitada' : 'Cuenta Bloqueada'}
+                        <select
+                          aria-label={`Rol de ${u.login_name}`}
+                          value={u.rol}
+                          onChange={(e) => changeRole(u, e.target.value as UserRole)}
+                          disabled={u.id_usuarios === currentUserId}
+                          title={u.id_usuarios === currentUserId ? 'No podés cambiar tu propio rol' : 'Cambiar el rol'}
+                          className="mt-1 max-w-full px-2 py-1.5 min-h-[36px] text-[11px] font-bold bg-white border border-slate-200 rounded-lg disabled:opacity-60 cursor-pointer"
+                        >
+                          {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                            <option key={r} value={r}>
+                              {rolNombre(r)}
+                            </option>
+                          ))}
+                        </select>
+                        <p className={`text-[11px] font-bold mt-1 ${u.activo === 'S' ? 'text-emerald-700' : 'text-rose-600'}`}>
+                          {u.activo === 'S' ? 'Cuenta habilitada' : 'Cuenta dada de baja'}
                         </p>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -1263,8 +1314,8 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           type="button"
                           onClick={() => toggleUser(u)}
                           disabled={u.id_usuarios === currentUserId}
-                          title={u.id_usuarios === currentUserId ? 'No podés bloquear tu propia cuenta' : undefined}
-                          aria-label={u.activo === 'S' ? `Bloquear a ${u.login_name}` : `Habilitar a ${u.login_name}`}
+                          title={u.id_usuarios === currentUserId ? 'No podés darte de baja a vos mismo' : u.activo === 'S' ? 'Dar de baja' : 'Reactivar'}
+                          aria-label={u.activo === 'S' ? `Dar de baja a ${u.login_name}` : `Reactivar a ${u.login_name}`}
                           className={`p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                             u.activo === 'S' ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50'
                           }`}
@@ -1295,21 +1346,26 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           <td className="py-2.5 px-3 font-semibold text-slate-800 truncate" title={u.nombre}>{u.nombre}</td>
                           <td className="py-2.5 px-3 text-slate-500 truncate" title={u.email || ''}>{u.email || '—'}</td>
                           <td className="py-2.5 px-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold inline-block truncate max-w-full ${
-                                u.rol === 'ADMIN'
-                                  ? 'bg-blue-50 text-cpvs-blue border border-blue-200'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}
+                            <select
+                              aria-label={`Rol de ${u.login_name}`}
+                              value={u.rol}
+                              onChange={(e) => changeRole(u, e.target.value as UserRole)}
+                              disabled={u.id_usuarios === currentUserId}
+                              title={u.id_usuarios === currentUserId ? 'No podés cambiar tu propio rol' : 'Cambiar el rol'}
+                              className="w-full px-2 py-1.5 min-h-[34px] text-[11px] font-bold bg-white border border-slate-200 rounded-lg disabled:opacity-60 cursor-pointer"
                             >
-                              {u.rol}
-                            </span>
+                              {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                                <option key={r} value={r}>
+                                  {rolNombre(r)}
+                                </option>
+                              ))}
+                            </select>
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             {u.activo === 'S' ? (
                               <span className="text-emerald-700 font-bold text-[11px]">Habilitada</span>
                             ) : (
-                              <span className="text-rose-600 font-bold text-[11px]">Bloqueada</span>
+                              <span className="text-rose-600 font-bold text-[11px]">De baja</span>
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
@@ -1324,14 +1380,14 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               type="button"
                               onClick={() => toggleUser(u)}
                               disabled={u.id_usuarios === currentUserId}
-                              title={u.id_usuarios === currentUserId ? 'No podés bloquear tu propia cuenta' : undefined}
+                              title={u.id_usuarios === currentUserId ? 'No podés darte de baja a vos mismo' : undefined}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                 u.activo === 'S'
                                   ? 'text-rose-700 bg-rose-50 hover:bg-rose-100'
                                   : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
                               }`}
                             >
-                              <Power className="w-3 h-3" /> {u.activo === 'S' ? 'Bloquear' : 'Habilitar'}
+                              <Power className="w-3 h-3" /> {u.activo === 'S' ? 'Dar de baja' : 'Reactivar'}
                             </button>
                           </td>
                         </tr>
@@ -1591,18 +1647,31 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Rol de Acceso</label>
-                <select
-                  value={uRol}
-                  onChange={(e) => setURol(e.target.value as UserRole)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
-                >
-                  {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
-                    </option>
-                  ))}
-                </select>
+                <span className="block text-xs font-bold text-slate-700 mb-1">Rol de acceso (define qué puede hacer)</span>
+                <div className="space-y-1.5" role="radiogroup" aria-label="Rol de acceso">
+                  {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => {
+                    const info = roles.find((x) => x.rol === r);
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        role="radio"
+                        aria-checked={uRol === r}
+                        onClick={() => setURol(r)}
+                        className={`w-full text-left p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                          uRol === r ? 'border-cpvs-blue bg-blue-50 ring-2 ring-cpvs-blue/20' : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold text-slate-800">{rolNombre(r)}</span>
+                        {info && (
+                          <span className="block text-[11px] text-slate-500 leading-snug">
+                            {info.descripcion} Puede: {info.permisos.join('; ').toLowerCase()}.
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
