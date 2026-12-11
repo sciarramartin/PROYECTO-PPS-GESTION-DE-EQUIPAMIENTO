@@ -23,7 +23,6 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { ConfigPanel } from './ConfigPanel';
-import { DataQualityPanel } from './DataQualityPanel';
 import { api } from '../../services/api';
 import { Article, AuditEntry, AuthUser, RoleInfo, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
 import { formatEquipmentCode } from '../equipment/EquipmentTable';
@@ -88,7 +87,7 @@ interface BackofficeViewProps {
   onGlobalDataChanged: () => void;
 }
 
-type SubTab = 'equipos' | 'calidad' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
+type SubTab = 'equipos' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'ADMIN (Control Total)',
@@ -170,7 +169,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const loadSectionData = useCallback(async () => {
     setLoading(true);
     try {
-      if (subTab === 'equipos' || subTab === 'calidad') {
+      if (subTab === 'equipos') {
         const list = await api.getAllEquipment({ incluir_baja: true });
         setAllEquipment(list);
       } else if (subTab === 'articulos') {
@@ -556,7 +555,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
       >
         {[
           { id: 'equipos', label: 'Equipos y Bajas', icon: Monitor },
-          { id: 'calidad', label: 'Calidad de datos', icon: ShieldCheck },
           { id: 'articulos', label: 'Modelos', icon: Boxes },
           { id: 'tipos', label: 'Tipos de Equipo', icon: Layers },
           { id: 'ubicaciones', label: 'Sectores y Camas', icon: Building2 },
@@ -701,10 +699,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     <thead>
                       <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
                         <th className="py-3 px-3 w-[16%]">Sticker / Serie</th>
-                        <th className="py-3 px-3 w-[26%]">Modelo</th>
+                        <th className="py-3 px-3 w-[23%]">Modelo</th>
                         <th className="py-3 px-3 w-[18%]">Servicio Base</th>
                         <th className="py-3 px-3 w-[22%]">Estado / Propiedad</th>
-                        <th className="py-3 px-3 w-[18%] text-right">Acciones</th>
+                        <th className="py-3 px-3 w-[21%] text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -751,26 +749,30 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               </span>
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                            {eq.estado_operativo === 'DE_BAJA' && (
-                              <button
-                                type="button"
-                                onClick={() => handleRestoreEquipment(eq)}
-                                className="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 cursor-pointer"
-                              >
-                                <RotateCcw className="w-3 h-3" />
-                                <span>Reactivar</span>
-                              <InfoTip texto="Vuelve a poner en el inventario un equipo que estaba dado de baja." /></button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onOpenEditEquipment(eq)}
-                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white border border-blue-200 cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Gestionar</span>
-                            <InfoTip texto="Abre la ficha completa: editar datos, dar de baja patrimonial o reactivar el equipo." /></button>
-                          </td>
+                          <td className="py-2.5 px-3">
+            <div className="grid grid-cols-[100px_108px] justify-end gap-1">
+              {eq.estado_operativo === 'DE_BAJA' ? (
+                <button
+                type="button"
+                onClick={() => handleRestoreEquipment(eq)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200"
+              >
+                <RotateCcw className="w-3 h-3" /> Reactivar
+                <InfoTip texto={'Vuelve a poner este equipo en el inventario: estaba dado de baja.'} />
+              </button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenEditEquipment(eq)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white border border-blue-200"
+              >
+                <Pencil className="w-3 h-3" /> Gestionar
+                <InfoTip texto={'Abre la ficha completa del equipo: editar sus datos, darlo de baja patrimonial o reactivarlo.'} />
+              </button>
+            </div>
+          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -827,11 +829,19 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         >
                           <Power className="w-3.5 h-3.5" />
                         </button>
-                        {(art.equipos_count || 0) === 0 && (
+                        {(art.equipos_count || 0) === 0 ? (
                           <button
                             type="button"
                             onClick={() => deleteArticle(art)}
                             className="p-1.5 rounded-lg text-rose-700 bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button" tabIndex={-1} aria-hidden="true" disabled
+                            
+                            className="invisible p-1.5 rounded-lg text-rose-700 bg-rose-50 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -846,11 +856,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     <thead>
                       <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
                         <th className="py-3 px-3 w-[8%]">ID</th>
-                        <th className="py-3 px-3 w-[34%]">Nombre del Modelo / Marca</th>
+                        <th className="py-3 px-3 w-[30%]">Nombre del Modelo / Marca</th>
                         <th className="py-3 px-3 w-[18%]">Categoría</th>
                         <th className="py-3 px-3 w-[10%] text-center">Equipos</th>
                         <th className="py-3 px-3 w-[10%] text-center">Estado</th>
-                        <th className="py-3 px-3 w-[20%] text-right">Acciones</th>
+                        <th className="py-3 px-3 w-[24%] text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -877,32 +887,39 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               </span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditArticle(art)}
-                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" /> Editar
-                            <InfoTip texto="Cambia el nombre, el mail, el rol o la contraseña de este usuario." /></button>
-                            <button
-                              type="button"
-                              onClick={() => toggleArticle(art)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 cursor-pointer"
-                            >
-                              <Power className="w-3 h-3" /> {art.activo ? 'Desactivar' : 'Activar'}
-                            </button>
-                            {(art.equipos_count || 0) === 0 && (
-                              <button
-                                type="button"
-                                onClick={() => deleteArticle(art)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white cursor-pointer"
-                                title="Eliminar si no tiene equipos asociados"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            )}
-                          </td>
+                          <td className="py-2.5 px-3">
+            <div className="grid grid-cols-[76px_96px_34px] justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => openEditArticle(art)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white"
+              >
+                <Pencil className="w-3 h-3" /> Editar
+                <InfoTip texto={'Cambia el nombre y la categoría del modelo.'} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleArticle(art)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-amber-800 bg-amber-50 hover:bg-amber-100"
+              >
+                <Power className="w-3 h-3" /> {art.activo ? 'Desactivar' : 'Activar'}
+                <InfoTip texto={art.activo ? 'Desactivar oculta el modelo al cargar equipos nuevos. Los equipos que ya existen no se modifican. Se puede volver a activar.' : 'Activar vuelve a mostrar el modelo para cargar equipos nuevos.'} />
+              </button>
+              {(art.equipos_count || 0) === 0 ? (
+                <button
+                type="button"
+                onClick={() => deleteArticle(art)}
+                aria-label="Eliminar"
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> 
+                <InfoTip texto={'Elimina el modelo de forma definitiva. Solo se puede si no tiene equipos asociados.'} />
+              </button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
+            </div>
+          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -959,11 +976,19 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         >
                           <Power className="w-4 h-4" />
                         </button>
-                        {(t.articulos_count || 0) === 0 && (
+                        {(t.articulos_count || 0) === 0 ? (
                           <button
                             type="button"
                             onClick={() => deleteType(t)}
                             className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button" tabIndex={-1} aria-hidden="true" disabled
+                            
+                            className="invisible p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -978,10 +1003,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     <thead>
                       <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
                         <th className="py-3 px-3 w-[24%]">Código</th>
-                        <th className="py-3 px-3 w-[34%]">Nombre Visible (Tablero y Filtros)</th>
+                        <th className="py-3 px-3 w-[30%]">Nombre Visible (Tablero y Filtros)</th>
                         <th className="py-3 px-3 w-[12%] text-center">Modelos</th>
                         <th className="py-3 px-3 w-[10%] text-center">Estado</th>
-                        <th className="py-3 px-3 w-[20%] text-right">Acciones</th>
+                        <th className="py-3 px-3 w-[24%] text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -999,31 +1024,39 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               <span className="text-slate-400 font-bold text-[11px]">Inactivo</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditType(t)}
-                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" /> Editar
-                            <InfoTip texto="Cambia el nombre, el mail, el rol o la contraseña de este usuario." /></button>
-                            <button
-                              type="button"
-                              onClick={() => toggleType(t)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 cursor-pointer"
-                            >
-                              <Power className="w-3 h-3" /> {t.activo ? 'Baja' : 'Activar'}
-                            </button>
-                            {(t.articulos_count || 0) === 0 && (
-                              <button
-                                type="button"
-                                onClick={() => deleteType(t)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            )}
-                          </td>
+                          <td className="py-2.5 px-3">
+            <div className="grid grid-cols-[76px_84px_34px] justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => openEditType(t)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white"
+              >
+                <Pencil className="w-3 h-3" /> Editar
+                <InfoTip texto={'Cambia el nombre visible del tipo (tablero y filtros). El código no se modifica.'} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleType(t)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-amber-800 bg-amber-50 hover:bg-amber-100"
+              >
+                <Power className="w-3 h-3" /> {t.activo ? 'Baja' : 'Activar'}
+                <InfoTip texto={t.activo ? 'Dar de baja oculta el tipo del tablero y de los filtros, sin borrar sus equipos. Se puede reactivar.' : 'Reactiva el tipo: vuelve a aparecer en el tablero y en los filtros.'} />
+              </button>
+              {(t.articulos_count || 0) === 0 ? (
+                <button
+                type="button"
+                onClick={() => deleteType(t)}
+                aria-label="Eliminar"
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> 
+                <InfoTip texto={'Elimina el tipo de forma definitiva. Solo se puede si no tiene modelos asociados.'} />
+              </button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
+            </div>
+          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1070,7 +1103,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 shrink-0 cursor-pointer"
                       >
                         <Pencil className="w-3 h-3" /> Gestionar
-                      <InfoTip texto="Edita los datos de este registro (nombre, estado o ubicación)." /></button>
+                      <InfoTip texto="Abre la ficha del sector, habitación o cama: nombre, tipo, sede, piso y número. Desde ahí también se puede dar de baja o eliminar si no se usa." /></button>
                     </div>
                   ))}
                 </div>
@@ -1110,7 +1143,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" /> Gestionar
-                            <InfoTip texto="Edita los datos de este registro (nombre, estado o ubicación)." /></button>
+                            <InfoTip texto="Abre la ficha del sector, habitación o cama: nombre, tipo, sede, piso y número. Desde ahí también se puede dar de baja o eliminar si no se usa." /></button>
                           </td>
                         </tr>
                       ))}
@@ -1166,11 +1199,19 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                         >
                           <Power className="w-4 h-4" />
                         </button>
-                        {(b.ubicaciones_count || 0) === 0 && (
+                        {(b.ubicaciones_count || 0) === 0 ? (
                           <button
                             type="button"
                             onClick={() => deleteBranch(b)}
                             className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button" tabIndex={-1} aria-hidden="true" disabled
+                            
+                            className="invisible p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-rose-700 bg-rose-50 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1185,11 +1226,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     <thead>
                       <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
                         <th className="py-3 px-3 w-[8%]">ID</th>
-                        <th className="py-3 px-3 w-[26%]">Nombre de Sede</th>
-                        <th className="py-3 px-3 w-[34%]">Dirección</th>
+                        <th className="py-3 px-3 w-[24%]">Nombre de Sede</th>
+                        <th className="py-3 px-3 w-[26%]">Dirección</th>
                         <th className="py-3 px-3 w-[12%] text-center">Ubicaciones</th>
                         <th className="py-3 px-3 w-[8%] text-center">Estado</th>
-                        <th className="py-3 px-3 w-[12%] text-right">Acciones</th>
+                        <th className="py-3 px-3 w-[22%] text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1208,31 +1249,39 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               <span className="text-rose-600 font-bold text-[11px]">Inactiva</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditBranch(b)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleBranch(b)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 cursor-pointer"
-                            >
-                              <Power className="w-3 h-3" />
-                            </button>
-                            {(b.ubicaciones_count || 0) === 0 && (
-                              <button
-                                type="button"
-                                onClick={() => deleteBranch(b)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
-                            )}
-                          </td>
+                          <td className="py-2.5 px-3">
+            <div className="grid grid-cols-[76px_84px_34px] justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => openEditBranch(b)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white"
+              >
+                <Pencil className="w-3 h-3" /> Editar
+                <InfoTip texto={'Cambia el nombre y la dirección de la sede.'} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleBranch(b)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-amber-800 bg-amber-50 hover:bg-amber-100"
+              >
+                <Power className="w-3 h-3" /> {b.activo !== false ? 'Baja' : 'Activar'}
+                <InfoTip texto={b.activo !== false ? 'Dar de baja oculta la sede al crear ubicaciones nuevas. Se puede reactivar.' : 'Reactiva la sede.'} />
+              </button>
+              {(b.ubicaciones_count || 0) === 0 ? (
+                <button
+                type="button"
+                onClick={() => deleteBranch(b)}
+                aria-label="Eliminar"
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> 
+                <InfoTip texto={'Elimina la sede de forma definitiva. Solo se puede si no tiene ubicaciones.'} />
+              </button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
+            </div>
+          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1338,10 +1387,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                       <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase text-[11px]">
                         <th className="py-3 px-3 w-[13%]">Usuario</th>
                         <th className="py-3 px-3 w-[23%]">Nombre</th>
-                        <th className="py-3 px-3 w-[22%]">Email</th>
+                        <th className="py-3 px-3 w-[19%]">Email</th>
                         <th className="py-3 px-3 w-[16%]">Rol</th>
                         <th className="py-3 px-3 w-[10%] text-center">Cuenta</th>
-                        <th className="py-3 px-3 w-[16%] text-right">Acciones</th>
+                        <th className="py-3 px-3 w-[19%] text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1373,28 +1422,28 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               <span className="text-rose-600 font-bold text-[11px]">De baja</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                            <button
-                              type="button"
-                              onClick={() => openEditUser(u)}
-                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" /> Editar
-                            <InfoTip texto="Cambia el nombre, el mail, el rol o la contraseña de este usuario." /></button>
-                            <button
-                              type="button"
-                              onClick={() => toggleUser(u)}
-                              disabled={u.id_usuarios === currentUserId}
-                              title={u.id_usuarios === currentUserId ? 'No podés darte de baja a vos mismo' : undefined}
-                              className={`relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                u.activo === 'S'
-                                  ? 'text-rose-700 bg-rose-50 hover:bg-rose-100'
-                                  : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                              }`}
-                            >
-                              <Power className="w-3 h-3" /> {u.activo === 'S' ? 'Dar de baja' : 'Reactivar'}
-                            <InfoTip texto="Dar de baja bloquea el acceso del usuario sin borrarlo; se puede reactivar. Queda en Auditoría." /></button>
-                          </td>
+                          <td className="py-2.5 px-3">
+            <div className="grid grid-cols-[76px_108px] justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => openEditUser(u)}
+                className="relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white"
+              >
+                <Pencil className="w-3 h-3" /> Editar
+                <InfoTip texto={'Cambia el nombre, el mail, el rol o la contraseña de este usuario.'} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleUser(u)}
+                disabled={u.id_usuarios === currentUserId}
+                title={u.id_usuarios === currentUserId ? 'No podés darte de baja a vos mismo' : undefined}
+                className={`relative w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 min-h-[32px] rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${u.activo === 'S' ? 'text-rose-700 bg-rose-50 hover:bg-rose-100' : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'}`}
+              >
+                <Power className="w-3 h-3" /> {u.activo === 'S' ? 'Dar de baja' : 'Reactivar'}
+                <InfoTip texto={u.activo === 'S' ? 'Dar de baja bloquea el acceso del usuario sin borrarlo. Se puede reactivar y queda registrado en Auditoría.' : 'Reactivar le devuelve el acceso al usuario. Queda registrado en Auditoría.'} />
+              </button>
+            </div>
+          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1406,16 +1455,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
             {/* 5. LOG DE AUDITORÍA */}
             {subTab === 'configuracion' && <ConfigPanel onNotify={onNotify} />}
 
-
-            {/* MNT-14: calidad de datos */}
-            {subTab === 'calidad' && (
-              <DataQualityPanel
-                allEquipment={allEquipment}
-                onOpenEditEquipment={onOpenEditEquipment}
-                onNotify={onNotify}
-                refreshKey={refreshKey}
-              />
-            )}
 
             {subTab === 'auditoria' && (
               <div>
