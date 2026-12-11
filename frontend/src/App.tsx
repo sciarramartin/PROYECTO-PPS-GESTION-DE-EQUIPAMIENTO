@@ -23,7 +23,6 @@ import { DashboardSummary, Equipment, Location, AppNotification, AuthUser, ROLES
 import { LoginModal } from './components/auth/LoginModal';
 import { EquipmentFormDrawer } from './components/equipment/EquipmentFormDrawer';
 import { EquipmentHistoryModal } from './components/equipment/EquipmentHistoryModal';
-import { HabilitacionReportModal } from './components/reports/HabilitacionReportModal';
 import { PlanillaMinisterialModal } from './components/reports/PlanillaMinisterialModal';
 import { LocationFormModal } from './components/locations/LocationFormModal';
 import { BackofficeView } from './components/admin/BackofficeView';
@@ -31,6 +30,7 @@ import { HelpCenterView } from './components/help/HelpCenterView';
 import { GuidedTourOverlay } from './components/help/GuidedTourOverlay';
 import { ErrorState, DEFAULT_CONNECTION_ERROR } from './components/common/ErrorState';
 import { RefreshCw, Zap, Camera, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { InfoTip } from './components/common/InfoTip';
 
 // Rutas por hash (#/inventario): permiten botón Atrás, links directos y compartir pantallas
 // sin necesitar reglas de reescritura en el hosting.
@@ -153,7 +153,6 @@ export const App: React.FC = () => {
   // MNT-09: historial del equipo
   const [historyEquipment, setHistoryEquipment] = useState<Equipment | null>(null);
   // MNT-12: reporte de habilitación ministerial
-  const [isHabilitacionOpen, setIsHabilitacionOpen] = useState(false);
   // MNT-13: planilla para Regulación Sanitaria
   const [isPlanillaOpen, setIsPlanillaOpen] = useState(false);
   const canExportPlanilla = !!currentUser && (currentUser.rol === 'ADMIN' || currentUser.rol === 'SUPERVISOR_GENERAL');
@@ -599,12 +598,12 @@ export const App: React.FC = () => {
                 <button
                   data-tour="tour-action-loan"
                   onClick={() => handleOpenLoan()}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
+                  className="relative flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue via-blue-600 to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
                   title="Asignar y trasladar equipo a una habitación o cama"
                 >
                   <Zap className="w-4 h-4 text-amber-300" />
                   <span>+ Asignar equipo a sala</span>
-                </button>
+                <InfoTip texto="Lleva un equipo disponible a una habitación o cama y deja registrado quién lo envió. Queda en uso hasta su reingreso." /></button>
               )}
 
               {/* Sincronización */}
@@ -645,15 +644,6 @@ export const App: React.FC = () => {
               summary={summary} 
               onFilterCategory={handleFilterCategory}
               onOpenWorkshop={() => setActiveTab('taller')}
-              onOpenHabilitacion={() => {
-                if (!currentUser) {
-                  handleOpenLogin('Iniciá sesión para ver el reporte de habilitación.');
-                } else if (currentUser.rol !== 'ADMIN' && currentUser.rol !== 'SUPERVISOR_GENERAL') {
-                  showToast('error', 'Acción no permitida', 'El reporte de habilitación es para la administración y el Supervisor General.');
-                } else {
-                  setIsHabilitacionOpen(true);
-                }
-              }}
             />
 
             <ServiceStockBreakdownView 
@@ -909,6 +899,7 @@ export const App: React.FC = () => {
         onClose={() => setIsWorkshopReturnOpen(false)}
         equipment={workshopReturnEquipment}
         locationList={locations}
+        equipmentList={equipment}
         onSuccess={handleWorkshopReturnSuccess}
         isAuthenticated={!!currentUser}
         isAdmin={currentUser?.rol === 'ADMIN'}
@@ -925,7 +916,6 @@ export const App: React.FC = () => {
       />
 
       <EquipmentHistoryModal equipment={historyEquipment} onClose={() => setHistoryEquipment(null)} />
-      <HabilitacionReportModal isOpen={isHabilitacionOpen} onClose={() => setIsHabilitacionOpen(false)} />
       <PlanillaMinisterialModal isOpen={isPlanillaOpen} onClose={() => setIsPlanillaOpen(false)} />
 
       <EquipmentFormDrawer

@@ -12,6 +12,8 @@ interface WorkshopReturnModalProps {
   equipment: Equipment | null;
   /** Ubicaciones donde puede quedar el equipo reparado. */
   locationList?: Location[];
+  /** Para reconocer si lo escaneado es la etiqueta de otro equipo. */
+  equipmentList?: Equipment[];
   onSuccess: (message: string, resultado: MaintenanceResult) => void;
   isAuthenticated: boolean;
   /** Solo ADMIN puede usar la excepción por serie ilegible. */
@@ -36,6 +38,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   onClose,
   equipment,
   locationList = [],
+  equipmentList = [],
   onSuccess,
   isAuthenticated,
   isAdmin,
@@ -44,8 +47,8 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
 }) => {
   const [serie, setSerie] = useState('');
   const [escaneando, setEscaneando] = useState(false);
-  // Serie leída con la cámara (para avisar al instante si coincide con el equipo de la orden)
-  const [leidaConCamara, setLeidaConCamara] = useState(false);
+  // Qué se leyó con la cámara (para avisar al instante si corresponde al equipo de la orden)
+  const [lectura, setLectura] = useState<{ tipo: 'serie' | 'etiqueta_propia' | 'etiqueta_otra' | 'desconocido'; texto: string; otro?: string } | null>(null);
   const [destinoId, setDestinoId] = useState<number | ''>('');
   const [resultado, setResultado] = useState<MaintenanceResult>('REPARADO');
   const [observaciones, setObservaciones] = useState('');
@@ -64,7 +67,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
     if (isOpen) {
       setSerie('');
       setEscaneando(false);
-      setLeidaConCamara(false);
+      setLectura(null);
       setDestinoId('');
       setResultado('REPARADO');
       setObservaciones('');
@@ -87,15 +90,38 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, suspendEscape, discrepancia]);
 
-  const alLeerSerie = useCallback((texto: string) => {
-    setSerie(texto);
-    setLeidaConCamara(true);
-    setEscaneando(false);
-  }, []);
+  // La etiqueta QR pegada al equipo trae su código de etiqueta, no la serie de la placa del fabricante.
+  // Se distingue qué se leyó para no marcar "no coincide" cuando es la etiqueta del propio equipo.
+  const alLeerSerie = useCallback(
+    (texto: string) => {
+      setEscaneando(false);
+      if (!equipment) return;
+      const n = normalizarSerie(texto);
+      const coincideCon = (e: Equipment, incluyeSerie: boolean): boolean =>
+        [e.codigo_qr, e.numero_sticker, formatEquipmentCode(e.numero_sticker), incluyeSerie ? e.numero_serie : null].some((x) => {
+          const v = x ? normalizarSerie(String(x)) : '';
+          return v !== '' && v !== '—' && (n === v || (v.length >= 3 && n.includes(v)));
+        });
+      if (n === normalizarSerie(equipment.numero_serie)) {
+        setSerie(texto);
+        setLectura({ tipo: 'serie', texto });
+      } else if (coincideCon(equipment, false)) {
+        setLectura({ tipo: 'etiqueta_propia', texto });
+      } else {
+        const otro = equipmentList.find((e) => e.id_equipo !== equipment.id_equipo && coincideCon(e, true));
+        if (otro) {
+          setLectura({ tipo: 'etiqueta_otra', texto, otro: `${formatEquipmentCode(otro.numero_sticker)} · ${otro.nombre_articulo}` });
+        } else {
+          // No se reconoce: se completa el campo para que se vea y el servidor haga la verificación final.
+          setSerie(texto);
+          setLectura({ tipo: 'desconocido', texto });
+        }
+      }
+    },
+    [equipment, equipmentList]
+  );
 
   if (!isOpen || !equipment) return null;
-
-  const coincide = serie.trim() !== '' && normalizarSerie(serie) === normalizarSerie(equipment.numero_serie);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,7 +285,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
                   value={serie}
                   onChange={(e) => {
                     setSerie(e.target.value);
-                    setLeidaConCamara(false);
+                    setLectura(null);
                   }}
                   autoComplete="off"
                   autoCorrect="off"
@@ -279,16 +305,34 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
                   <Camera className="w-5 h-5" />
                 </button>
               </div>
-              {leidaConCamara && serie.trim() !== '' && (
-                coincide ? (
-                  <p role="status" className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Leída con la cámara: coincide con el equipo de la orden.
-                  </p>
-                ) : (
-                  <p role="alert" className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
-                    <ShieldAlert className="w-3.5 h-3.5" /> Leída con la cámara: NO coincide con el equipo de la orden. Revisá que sea el equipo correcto.
-                  </p>
-                )
+              {lectura && (
+                <div
+                  role={lectura.tipo === 'serie' || lectura.tipo === 'etiqueta_propia' ? 'status' : 'alert'}
+                  className={`text-[11px] font-bold flex items-start gap-1.5 rounded-lg p-2 border ${
+                    lectura.tipo === 'serie'
+                      ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                      : lectura.tipo === 'etiqueta_propia'
+                        ? 'text-sky-800 bg-sky-50 border-sky-200'
+                        : 'text-rose-800 bg-rose-50 border-rose-200'
+                  }`}
+                >
+                  {lectura.tipo === 'serie' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  ) : lectura.tipo === 'etiqueta_propia' ? (
+                    <ScanLine className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  ) : (
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  )}
+                  <span>
+                    {lectura.tipo === 'serie' && 'Leída con la cámara: coincide con la serie del equipo de la orden.'}
+                    {lectura.tipo === 'etiqueta_propia' &&
+                      'Leíste la etiqueta de este equipo: es el equipo correcto. Para cerrar la recepción falta la serie de la placa del fabricante (escribila o escaneala).'}
+                    {lectura.tipo === 'etiqueta_otra' &&
+                      `Esa es la etiqueta de OTRO equipo (${lectura.otro}). Revisá que sea el equipo que volvió del taller.`}
+                    {lectura.tipo === 'desconocido' &&
+                      `Leído: «${lectura.texto}». No coincide con la serie registrada de este equipo ni es una etiqueta conocida. Revisá la placa.`}
+                  </span>
+                </div>
               )}
               <p className="text-[11px] text-slate-400">
                 Copiá la serie de la placa física del equipo, no de la orden. Mayúsculas y espacios no importan.
