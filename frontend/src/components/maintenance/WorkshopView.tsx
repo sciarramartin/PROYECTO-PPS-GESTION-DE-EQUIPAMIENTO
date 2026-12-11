@@ -145,12 +145,12 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
   const Acciones: React.FC<{ o: MaintenanceOrder }> = ({ o }) => {
     const eq = equipoDe(o);
     return (
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5">
         {o.estado_orden === 'REPORTADA' && onOpenDispatch && eq && (
           <button
             type="button"
             onClick={() => onOpenDispatch(eq)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-lg bg-cpvs-blue text-white text-[11px] font-bold cursor-pointer hover:bg-blue-800"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-cpvs-blue text-white text-[11px] font-bold cursor-pointer hover:bg-blue-800"
           >
             <Truck className="w-3.5 h-3.5" /> Derivar
           </button>
@@ -159,7 +159,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
           <button
             type="button"
             onClick={() => abrirReclamo(o)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-lg bg-amber-500 text-white text-[11px] font-bold cursor-pointer hover:bg-amber-600"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-amber-500 text-white text-[11px] font-bold cursor-pointer hover:bg-amber-600"
           >
             <Megaphone className="w-3.5 h-3.5" /> Reclamar
           </button>
@@ -168,7 +168,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenReceive(eq)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer hover:bg-emerald-700"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer hover:bg-emerald-700"
           >
             <PackageCheck className="w-3.5 h-3.5" /> Recibir
           </button>
@@ -199,12 +199,15 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
     ) : null;
 
   const Recordatorio: React.FC<{ o: MaintenanceOrder }> = ({ o }) => (
-    <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
+    <span className="text-[11px] text-slate-500 inline-flex items-center gap-1 whitespace-nowrap">
       <Clock className="w-3 h-3" />
       {(o.recordatorios_generados ?? 0) > 0
-        ? `${o.recordatorios_generados} recordatorio${o.recordatorios_generados === 1 ? '' : 's'}`
-        : 'Sin recordatorios aún'}
-      {o.proximo_recordatorio_en_dias != null && ` · próximo en ${o.proximo_recordatorio_en_dias} d`}
+        ? `${o.recordatorios_generados} recordatorio${o.recordatorios_generados === 1 ? '' : 's'}${
+            o.proximo_recordatorio_en_dias != null ? ` · próximo en ${o.proximo_recordatorio_en_dias} d` : ''
+          }`
+        : o.proximo_recordatorio_en_dias != null
+          ? `Primer recordatorio en ${o.proximo_recordatorio_en_dias} d`
+          : 'Sin recordatorios aún'}
     </span>
   );
 
@@ -230,7 +233,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Encabezado y resumen del semáforo */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
@@ -251,40 +254,40 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Resumen del semáforo: tres fichas chicas que también filtran por color */}
           {(['VERDE', 'AMBAR', 'ROJO'] as WorkshopSemaphore[]).map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setSemaforo(semaforo === s ? '' : s)}
               aria-pressed={semaforo === s}
-              className={`rounded-xl border p-2.5 text-left cursor-pointer transition-all ${SEMAFORO_ESTILO[s].chip} ${
+              title={semaforo === s ? 'Quitar el filtro de color' : 'Filtrar por este color'}
+              className={`inline-flex items-center gap-2 rounded-full border pl-2.5 pr-3 py-1.5 min-h-[40px] cursor-pointer transition-all ${SEMAFORO_ESTILO[s].chip} ${
                 semaforo === s ? 'ring-2 ring-offset-1 ring-cpvs-blue' : ''
               }`}
             >
-              <span className="flex items-center gap-1.5 text-[11px] font-bold">
-                <span className={`w-2 h-2 rounded-full ${SEMAFORO_ESTILO[s].punto}`} />
-                {SEMAFORO_ESTILO[s].texto}
-              </span>
-              <span className="text-xl font-black font-mono">{semaforo && semaforo !== s ? '—' : conteo[s]}</span>
+              <span className={`w-2 h-2 rounded-full ${SEMAFORO_ESTILO[s].punto}`} aria-hidden="true" />
+              <span className="text-[11px] font-bold">{SEMAFORO_ESTILO[s].texto}</span>
+              <span className="text-base font-black font-mono leading-none">{conteo[s]}</span>
             </button>
           ))}
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <span className="hidden lg:block h-6 w-px bg-slate-200 mx-1" aria-hidden="true" />
+
           <input
             type="search"
             aria-label="Buscar por taller"
             value={taller}
             onChange={(e) => setTaller(e.target.value)}
             placeholder="Buscar por taller…"
-            className={selectClass}
+            className={`${selectClass} flex-1 min-w-[150px] lg:flex-none lg:w-56`}
           />
           <select
             aria-label="Servicio"
             value={servicio}
             onChange={(e) => setServicio(e.target.value ? Number(e.target.value) : '')}
-            className={selectClass}
+            className={`${selectClass} flex-1 min-w-[150px] lg:flex-none lg:w-56`}
           >
             <option value="">Todos los servicios</option>
             {meta?.depositos.map((d) => (
@@ -292,17 +295,6 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                 {d.nombre}
               </option>
             ))}
-          </select>
-          <select
-            aria-label="Semáforo"
-            value={semaforo}
-            onChange={(e) => setSemaforo(e.target.value as typeof semaforo)}
-            className={selectClass}
-          >
-            <option value="">Todos los colores</option>
-            <option value="VERDE">Verde (en plazo)</option>
-            <option value="AMBAR">Ámbar (reclamar)</option>
-            <option value="ROJO">Rojo (demorado)</option>
           </select>
         </div>
       </div>
@@ -369,8 +361,17 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
 
       {/* Escritorio: tabla */}
       {ordenes.length > 0 && (
-        <div className="hidden md:block bg-white border border-slate-200 rounded-2xl overflow-x-auto">
-          <table className="w-full text-xs">
+        <div className="hidden md:block bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <table className="w-full table-fixed text-xs">
+            <colgroup>
+              <col className="w-[21%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+              <col className="w-[8%]" />
+              <col className="w-[27%]" />
+              <col className="w-[8%]" />
+              <col className="w-[16%]" />
+            </colgroup>
             <thead className="bg-slate-50 text-slate-600 text-left">
               <tr>
                 <th className="px-3 py-2 font-bold">Equipo</th>
@@ -378,7 +379,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                 <th className="px-3 py-2 font-bold">Taller</th>
                 <th className="px-3 py-2 font-bold">Contacto</th>
                 <th className="px-3 py-2 font-bold">Días</th>
-                <th className="px-3 py-2 font-bold">Motivo de demora / reclamo</th>
+                <th className="px-3 py-2 font-bold">Demora / reclamo</th>
                 <th className="px-3 py-2 font-bold">Acciones</th>
               </tr>
             </thead>
@@ -394,16 +395,16 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                     </p>
                     <Reincidente o={o} />
                   </td>
-                  <td className="px-3 py-2 text-slate-700">{o.nombre_servicio_propietario || '—'}</td>
-                  <td className="px-3 py-2 text-slate-700">{o.proveedor_externo || '—'}</td>
-                  <td className="px-3 py-2 text-slate-700">{o.taller_contacto || '—'}</td>
-                  <td className="px-3 py-2 space-y-1">
-                    <Semaforo o={o} />
-                    <div>
+                  <td className="px-3 py-2 text-slate-700 break-words">{o.nombre_servicio_propietario || '—'}</td>
+                  <td className="px-3 py-2 text-slate-700 break-words">{o.proveedor_externo || '—'}</td>
+                  <td className="px-3 py-2 text-slate-700 break-words">{o.taller_contacto || '—'}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Semaforo o={o} />
                       <Recordatorio o={o} />
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-slate-700 max-w-[220px]">
+                  <td className="px-3 py-2 text-slate-700 break-words">
                     {o.motivo_demora || <span className="text-slate-400">—</span>}
                     {o.fecha_reclamo && (
                       <p className="text-[11px] text-slate-500 mt-1">
