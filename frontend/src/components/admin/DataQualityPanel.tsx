@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Pencil, RefreshCw, Save } from 'lucide-react';
 import { api } from '../../services/api';
 import { DataQualityCase, DataQualityReport, Equipment } from '../../types';
+import { InfoTip } from '../common/InfoTip';
 
 interface DataQualityPanelProps {
   allEquipment: Equipment[];
@@ -148,10 +149,10 @@ export const DataQualityPanel: React.FC<DataQualityPanelProps> = ({ allEquipment
                   <button
                     type="button"
                     onClick={() => onOpenEditEquipment(eq)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 border border-blue-200 cursor-pointer"
+                    className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 border border-blue-200 cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" /> Editar ficha
-                  </button>
+                  <InfoTip texto="Abre la ficha del equipo para corregir el dato dudoso." /></button>
                 )}
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -176,12 +177,12 @@ export const DataQualityPanel: React.FC<DataQualityPanelProps> = ({ allEquipment
                   type="button"
                   disabled={saving === key(c)}
                   onClick={() => guardar(c, !c.regularizado)}
-                  className={`inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 ${
+                  className={`relative inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 ${
                     c.regularizado ? 'text-slate-600 bg-slate-100 border border-slate-200' : 'text-white bg-emerald-600'
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" /> {c.regularizado ? 'Reabrir' : 'Regularizado'}
-                </button>
+                <InfoTip texto="Marca el caso como revisado y resuelto (o lo vuelve a abrir). Queda registrado con tu usuario." /></button>
               </div>
             </li>
           );

@@ -5,6 +5,7 @@ import { AuthUser, Equipment, EquipmentMeta, MaintenanceOrder, WorkshopSemaphore
 import { useSystemConfig } from '../common/useSystemConfig';
 import { useEscapeKey } from '../common/useEscapeKey';
 import { CodigoEquipo } from '../equipment/CodigoEquipo';
+import { InfoTip } from '../common/InfoTip';
 
 interface WorkshopViewProps {
   equipmentList: Equipment[];
@@ -154,28 +155,28 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenDispatch(eq)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-cpvs-blue text-white text-[11px] font-bold cursor-pointer hover:bg-blue-800"
+            className="relative inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-cpvs-blue text-white text-[11px] font-bold cursor-pointer hover:bg-blue-800"
           >
             <Truck className="w-3.5 h-3.5" /> Derivar
-          </button>
+          <InfoTip texto="Registra que el equipo con falla se entregó al taller (nombre y contacto). Desde ahí cuentan los días en taller." /></button>
         )}
         {(o.estado_orden === 'ABIERTA' || o.estado_orden === 'EN_REPARACION') && canClaim && (
           <button
             type="button"
             onClick={() => abrirReclamo(o)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-amber-500 text-white text-[11px] font-bold cursor-pointer hover:bg-amber-600"
+            className="relative inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-amber-500 text-white text-[11px] font-bold cursor-pointer hover:bg-amber-600"
           >
             <Megaphone className="w-3.5 h-3.5" /> Reclamar
-          </button>
+          <InfoTip texto="Registra un reclamo al taller, con fecha y nota, por un equipo que tarda de más." /></button>
         )}
         {(o.estado_orden === 'ABIERTA' || o.estado_orden === 'EN_REPARACION') && onOpenReceive && eq && (
           <button
             type="button"
             onClick={() => onOpenReceive(eq)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer hover:bg-emerald-700"
+            className="relative inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] whitespace-nowrap rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer hover:bg-emerald-700"
           >
             <PackageCheck className="w-3.5 h-3.5" /> Recibir
-          </button>
+          <InfoTip texto="Registra el regreso del taller: se verifica la serie de la placa y se elige dónde queda el equipo." /></button>
         )}
       </div>
     );

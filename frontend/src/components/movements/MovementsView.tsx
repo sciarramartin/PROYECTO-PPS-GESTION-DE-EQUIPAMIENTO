@@ -18,6 +18,7 @@ import { Movement, Equipment } from '../../types';
 import { api } from '../../services/api';
 import { ErrorState, DEFAULT_CONNECTION_ERROR } from '../common/ErrorState';
 import { CodigoEquipo } from '../equipment/CodigoEquipo';
+import { InfoTip } from '../common/InfoTip';
 
 type UsageTone = 'ok' | 'warn' | 'critical';
 
@@ -185,7 +186,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
         onClick={() => handleReturnClick(mov)}
         title="Reingreso sanitario con LT8"
         aria-label={`Reingreso del equipo ${formatEquipmentCode(mov.numero_sticker)}`}
-        className={`inline-flex items-center gap-1.5 rounded-lg font-bold shadow-2xs transition-all active:scale-95 cursor-pointer ${
+        className={`relative inline-flex items-center gap-1.5 rounded-lg font-bold shadow-2xs transition-all active:scale-95 cursor-pointer ${
           mobile ? 'px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs' : 'px-3 py-2 min-h-[36px] text-xs'
         } ${
           critical
@@ -195,7 +196,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
       >
         <ShieldCheck className={`w-3.5 h-3.5 ${critical ? 'text-white' : ''}`} />
         <span>Reingreso</span>
-      </button>
+      <InfoTip texto="Registra que el equipo vuelve de la sala a su servicio base, con el protocolo de desinfección LT8." /></button>
     );
   };
 
@@ -209,13 +210,13 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
         }}
         title="Reportar falla y bloquear el equipo"
         aria-label={`Reportar falla del equipo ${formatEquipmentCode(mov.numero_sticker)}`}
-        className={`ml-1.5 inline-flex items-center gap-1 font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white transition-all active:scale-95 cursor-pointer ${
+        className={`relative ml-1.5 inline-flex items-center gap-1 font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white transition-all active:scale-95 cursor-pointer ${
           mobile ? 'px-3 py-2.5 min-h-[44px] rounded-xl text-xs' : 'px-2.5 py-2 min-h-[36px] rounded-lg text-xs'
         }`}
       >
         <AlertTriangle className="w-3.5 h-3.5" />
         <span>Falla</span>
-      </button>
+      <InfoTip texto="Reporta una falla: el equipo queda bloqueado (en mantenimiento) y no se puede prestar hasta que el taller lo cierre." /></button>
     );
   };
 
@@ -247,11 +248,11 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
         {/* Botón Principal Destacado */}
         <button
           onClick={() => onOpenLoanModal()}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer w-full md:w-auto"
+          className="relative inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-cpvs-blue to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer w-full md:w-auto"
         >
           <Zap className="w-4 h-4 text-amber-300" />
           <span>+ Asignar Equipo a Sala</span>
-        </button>
+        <InfoTip texto="Lleva un equipo disponible a una habitación o cama y deja registrado quién lo envió. Queda en uso hasta su reingreso." /></button>
       </div>
 
       {/* Selector de Solapas y Buscador */}

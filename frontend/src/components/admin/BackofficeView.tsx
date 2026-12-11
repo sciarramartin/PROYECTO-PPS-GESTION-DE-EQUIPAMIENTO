@@ -28,6 +28,7 @@ import { api } from '../../services/api';
 import { Article, AuditEntry, AuthUser, RoleInfo, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
 import { formatEquipmentCode } from '../equipment/EquipmentTable';
 import { useEscapeKey } from '../common/useEscapeKey';
+import { InfoTip } from '../common/InfoTip';
 
 // Vocabulario único de estados (el mismo que ve el operador en Inventario y Tablero)
 const STATUS_LABELS: Record<string, string> = {
@@ -622,19 +623,19 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     <button
                       type="button"
                       onClick={onOpenPlanilla}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 cursor-pointer shrink-0"
+                      className="relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 cursor-pointer shrink-0"
                     >
                       <span>Exportar planilla</span>
-                    </button>
+                    <InfoTip texto="Descarga en PDF o Excel la planilla de equipos para Regulación Sanitaria (Ministerio de Salud)." /></button>
                   )}
                   <button
                     type="button"
                     onClick={onOpenCreateEquipment}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer shrink-0"
+                    className="relative inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo Equipo</span>
-                  </button>
+                  <InfoTip texto="Da de alta un equipo en el inventario con su serie, modelo y servicio. Se le genera su etiqueta con código QR." /></button>
                 </div>
 
                 {/* Vista Mobile / Tablet (< lg) Tarjetas */}
@@ -674,20 +675,20 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenEditEquipment(eq)}
-                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 border border-blue-200 cursor-pointer"
+                            className="relative inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 border border-blue-200 cursor-pointer"
                           >
                             <Pencil className="w-3 h-3" />
                             <span>Gestionar</span>
-                          </button>
+                          <InfoTip texto="Abre la ficha completa: editar datos, dar de baja patrimonial o reactivar el equipo." /></button>
                           {eq.estado_operativo === 'DE_BAJA' && (
                             <button
                               type="button"
                               onClick={() => handleRestoreEquipment(eq)}
-                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 cursor-pointer"
+                              className="relative inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 cursor-pointer"
                             >
                               <RotateCcw className="w-3 h-3" />
                               <span>Reactivar</span>
-                            </button>
+                            <InfoTip texto="Vuelve a poner en el inventario un equipo que estaba dado de baja." /></button>
                           )}
                         </div>
                       </div>
@@ -755,20 +756,20 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleRestoreEquipment(eq)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 cursor-pointer"
+                                className="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 cursor-pointer"
                               >
                                 <RotateCcw className="w-3 h-3" />
                                 <span>Reactivar</span>
-                              </button>
+                              <InfoTip texto="Vuelve a poner en el inventario un equipo que estaba dado de baja." /></button>
                             )}
                             <button
                               type="button"
                               onClick={() => onOpenEditEquipment(eq)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white border border-blue-200 cursor-pointer"
+                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white border border-blue-200 cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" />
                               <span>Gestionar</span>
-                            </button>
+                            <InfoTip texto="Abre la ficha completa: editar datos, dar de baja patrimonial o reactivar el equipo." /></button>
                           </td>
                         </tr>
                       ))}
@@ -788,11 +789,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                   <button
                     type="button"
                     onClick={openCreateArticle}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                    className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo Modelo</span>
-                  </button>
+                  <InfoTip texto="Agrega un modelo al catálogo (por ejemplo, una bomba o un respirador nuevo) para poder cargar equipos de ese modelo." /></button>
                 </div>
 
                 {/* Vista Mobile / Tablet (< lg) Artículos */}
@@ -880,10 +881,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditArticle(art)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" /> Editar
-                            </button>
+                            <InfoTip texto="Cambia el nombre, el mail, el rol o la contraseña de este usuario." /></button>
                             <button
                               type="button"
                               onClick={() => toggleArticle(art)}
@@ -920,11 +921,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                   <button
                     type="button"
                     onClick={openCreateType}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                    className="relative inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo Tipo de Equipo</span>
-                  </button>
+                  <InfoTip texto="Crea una familia de equipos (Bombas, Respiradores…) que aparece en el tablero." /></button>
                 </div>
 
                 {/* Vista Mobile/Tablet Tipos */}
@@ -1002,10 +1003,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditType(t)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" /> Editar
-                            </button>
+                            <InfoTip texto="Cambia el nombre, el mail, el rol o la contraseña de este usuario." /></button>
                             <button
                               type="button"
                               onClick={() => toggleType(t)}
@@ -1041,11 +1042,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenCreateLocation}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                    className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo Sector / Cama</span>
-                  </button>
+                  <InfoTip texto="Agrega un servicio, habitación o cama a donde se pueden asignar equipos." /></button>
                 </div>
 
                 {/* Vista Mobile / Tablet (< lg) Ubicaciones */}
@@ -1066,10 +1067,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenEditLocation(loc)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 shrink-0 cursor-pointer"
+                        className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 shrink-0 cursor-pointer"
                       >
                         <Pencil className="w-3 h-3" /> Gestionar
-                      </button>
+                      <InfoTip texto="Edita los datos de este registro (nombre, estado o ubicación)." /></button>
                     </div>
                   ))}
                 </div>
@@ -1106,10 +1107,10 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenEditLocation(loc)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" /> Gestionar
-                            </button>
+                            <InfoTip texto="Edita los datos de este registro (nombre, estado o ubicación)." /></button>
                           </td>
                         </tr>
                       ))}
@@ -1129,11 +1130,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                   <button
                     type="button"
                     onClick={openCreateBranch}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                    className="relative inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nueva Sede</span>
-                  </button>
+                  <InfoTip texto="Agrega una sede de la clínica." /></button>
                 </div>
 
                 {/* Vista Mobile/Tablet Sedes */}
@@ -1248,11 +1249,11 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                   <button
                     type="button"
                     onClick={openCreateUser}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
+                    className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Nuevo Operador</span>
-                  </button>
+                  <InfoTip texto="Crea un usuario y elegí su rol: define qué puede hacer en el sistema." /></button>
                 </div>
 
                 <details className="border-b border-slate-100 group">
@@ -1376,23 +1377,23 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             <button
                               type="button"
                               onClick={() => openEditUser(u)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
+                              className="relative inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-cpvs-blue bg-blue-50 hover:bg-cpvs-blue hover:text-white cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" /> Editar
-                            </button>
+                            <InfoTip texto="Cambia el nombre, el mail, el rol o la contraseña de este usuario." /></button>
                             <button
                               type="button"
                               onClick={() => toggleUser(u)}
                               disabled={u.id_usuarios === currentUserId}
                               title={u.id_usuarios === currentUserId ? 'No podés darte de baja a vos mismo' : undefined}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                              className={`relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                 u.activo === 'S'
                                   ? 'text-rose-700 bg-rose-50 hover:bg-rose-100'
                                   : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
                               }`}
                             >
                               <Power className="w-3 h-3" /> {u.activo === 'S' ? 'Dar de baja' : 'Reactivar'}
-                            </button>
+                            <InfoTip texto="Dar de baja bloquea el acceso del usuario sin borrarlo; se puede reactivar. Queda en Auditoría." /></button>
                           </td>
                         </tr>
                       ))}

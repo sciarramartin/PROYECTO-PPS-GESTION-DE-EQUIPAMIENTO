@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
 import { CodigoEquipo } from './CodigoEquipo';
+import { InfoTip } from '../common/InfoTip';
 
 export const formatEquipmentCode = (sticker: string | null | undefined): string => {
   if (!sticker) return '—';
@@ -235,39 +236,39 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
             {onOpenPlanilla && (
               <button
                 onClick={onOpenPlanilla}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shadow-2xs transition-all active:scale-95 cursor-pointer"
                 title="Exportar la planilla para Regulación Sanitaria (PDF o Excel)"
               >
                 <span>Exportar planilla</span>
-              </button>
+              <InfoTip texto="Descarga en PDF o Excel la planilla de equipos para Regulación Sanitaria (Ministerio de Salud)." /></button>
             )}
             {isAdmin && (
               <button
                 onClick={() => onOpenCreateEquipment?.()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 border border-blue-200 hover:bg-cpvs-blue hover:text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
+                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 border border-blue-200 hover:bg-cpvs-blue hover:text-white shadow-2xs transition-all active:scale-95 cursor-pointer"
                 title="Registrar nuevo equipo en inventario"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Nuevo Equipo</span>
-              </button>
+              <InfoTip texto="Da de alta un equipo en el inventario con su serie, modelo y servicio. Se le genera su etiqueta con código QR." /></button>
             )}
 
             <button
               onClick={() => onOpenLabelModal?.(undefined, filteredEquipment)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200/90 hover:bg-slate-50 hover:text-cpvs-blue shadow-2xs transition-all active:scale-95 cursor-pointer"
+              className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200/90 hover:bg-slate-50 hover:text-cpvs-blue shadow-2xs transition-all active:scale-95 cursor-pointer"
               title="Generar e imprimir etiquetas físicas para los equipos filtrados"
             >
               <Printer className="w-3.5 h-3.5 text-slate-500" />
               <span>Imprimir</span>
-            </button>
+            <InfoTip texto="Genera las etiquetas con código QR de los equipos que estás viendo, para imprimirlas y pegarlas en cada equipo." /></button>
 
             <button
               onClick={() => onOpenLoanModal?.()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cpvs-blue to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-sm hover:shadow transition-all active:scale-95 cursor-pointer"
+              className="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cpvs-blue to-cpvs-cyan hover:from-blue-700 hover:to-teal-600 shadow-sm hover:shadow transition-all active:scale-95 cursor-pointer"
             >
               <Zap className="w-3.5 h-3.5 text-amber-300" />
               <span>+ Asignar equipo a sala</span>
-            </button>
+            <InfoTip texto="Lleva un equipo disponible a una habitación o cama y deja registrado quién lo envió. Queda en uso hasta su reingreso." /></button>
           </div>
         </div>
 
@@ -588,52 +589,52 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {item.estado_operativo === 'DISPONIBLE' && (
                   <button
                     onClick={() => onOpenLoanModal?.(item)}
-                    className="col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="relative col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Asignar a Sala"
                   >
                     <Zap className="w-3.5 h-3.5 text-amber-300" />
                     <span>Asignar</span>
-                  </button>
+                  <InfoTip texto="Lleva este equipo a una habitación o cama." /></button>
                 )}
                 {item.estado_operativo === 'EN_USO' && (
                   <button
                     onClick={() => onOpenReturnModal?.(item)}
-                    className="col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200/60 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="relative col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200/60 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Reingreso Sanitario LT8"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                     <span>Reingreso</span>
-                  </button>
+                  <InfoTip texto="Registra que el equipo vuelve de la sala a su servicio base, con el protocolo de desinfección LT8." /></button>
                 )}
                 {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
                   <button
                     onClick={() => onOpenFaultModal(item)}
-                    className="col-start-2 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="relative col-start-2 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Reportar falla y bloquear el equipo"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>Falla</span>
-                  </button>
+                  <InfoTip texto="Reporta una falla: el equipo queda bloqueado (en mantenimiento) y no se puede prestar hasta que el taller lo cierre." /></button>
                 )}
                 {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
                   <button
                     onClick={() => onOpenDispatchModal(item)}
-                    className="col-start-2 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="relative col-start-2 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title={`Derivar al taller (orden #${item.orden_activa_id})`}
                   >
                     <Truck className="w-3.5 h-3.5" />
                     <span>Derivar</span>
-                  </button>
+                  <InfoTip texto="Registra que el equipo con falla se entregó al taller (nombre y contacto). Desde ahí cuentan los días en taller." /></button>
                 )}
                 {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
                   <button
                     onClick={() => onOpenWorkshopReturnModal(item)}
-                    className="col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="relative col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title={`Recibir del taller (orden #${item.orden_activa_id})`}
                   >
                     <PackageCheck className="w-3.5 h-3.5" />
                     <span>Recibir</span>
-                  </button>
+                  <InfoTip texto="Registra el regreso del taller: se verifica la serie de la placa y se elige dónde queda el equipo." /></button>
                 )}
                 {onOpenHistory && (
                   <button
@@ -795,61 +796,61 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       {item.estado_operativo === 'DISPONIBLE' && (
                         <button
                           onClick={() => onOpenLoanModal?.(item)}
-                          className="col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-white text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 font-bold text-xs border border-slate-300 transition-all cursor-pointer active:scale-95"
+                          className="relative col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-white text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 font-bold text-xs border border-slate-300 transition-all cursor-pointer active:scale-95"
                           title="Asignar y trasladar este equipo a una sala"
                           aria-label={`Asignar el equipo ${formatEquipmentCode(item.numero_sticker)} a una sala`}
                         >
                           <Zap className="w-3.5 h-3.5 text-emerald-600" />
                           <span>Asignar</span>
-                        </button>
+                        <InfoTip texto="Lleva este equipo a una habitación o cama." /></button>
                       )}
 
                       {item.estado_operativo === 'EN_USO' && (
                         <button
                           onClick={() => onOpenReturnModal?.(item)}
-                          className="col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-blue-50 text-cpvs-blue hover:bg-cpvs-blue hover:text-white font-bold text-xs border border-blue-200/80 transition-all cursor-pointer active:scale-95"
+                          className="relative col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-blue-50 text-cpvs-blue hover:bg-cpvs-blue hover:text-white font-bold text-xs border border-blue-200/80 transition-all cursor-pointer active:scale-95"
                           title="Reingreso del equipo al servicio base"
                           aria-label={`Reingreso del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>Reingreso</span>
-                        </button>
+                        <InfoTip texto="Registra que el equipo vuelve de la sala a su servicio base, con el protocolo de desinfección LT8." /></button>
                       )}
 
                       {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
                         <button
                           onClick={() => onOpenFaultModal(item)}
-                          className="col-start-2 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white font-bold text-xs border border-rose-200 transition-all cursor-pointer active:scale-95"
+                          className="relative col-start-2 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white font-bold text-xs border border-rose-200 transition-all cursor-pointer active:scale-95"
                           title="Reportar falla y bloquear el equipo"
                           aria-label={`Reportar falla del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
                           <AlertTriangle className="w-3.5 h-3.5" />
                           <span>Falla</span>
-                        </button>
+                        <InfoTip texto="Reporta una falla: el equipo queda bloqueado (en mantenimiento) y no se puede prestar hasta que el taller lo cierre." /></button>
                       )}
 
                       {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
                         <button
                           onClick={() => onOpenDispatchModal(item)}
-                          className="col-start-2 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-xs border border-amber-300 transition-all cursor-pointer active:scale-95"
+                          className="relative col-start-2 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-xs border border-amber-300 transition-all cursor-pointer active:scale-95"
                           title={`Derivar al taller (orden #${item.orden_activa_id})`}
                           aria-label={`Derivar al taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
                           <Truck className="w-3.5 h-3.5" />
                           <span>Derivar</span>
-                        </button>
+                        <InfoTip texto="Registra que el equipo con falla se entregó al taller (nombre y contacto). Desde ahí cuentan los días en taller." /></button>
                       )}
 
                       {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
                         <button
                           onClick={() => onOpenWorkshopReturnModal(item)}
-                          className="col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white font-bold text-xs border border-teal-300 transition-all cursor-pointer active:scale-95"
+                          className="relative col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white font-bold text-xs border border-teal-300 transition-all cursor-pointer active:scale-95"
                           title={`Recibir del taller (orden #${item.orden_activa_id})`}
                           aria-label={`Recibir del taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
                           <PackageCheck className="w-3.5 h-3.5" />
                           <span>Recibir</span>
-                        </button>
+                        <InfoTip texto="Registra el regreso del taller: se verifica la serie de la placa y se elige dónde queda el equipo." /></button>
                       )}
 
                       {item.estado_operativo === 'EN_MANTENIMIENTO' && !item.orden_activa_estado && (
