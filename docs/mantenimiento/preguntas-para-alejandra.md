@@ -23,13 +23,15 @@ Cada pregunta indica qué hace hoy el sistema, para que pueda responder sobre al
 2. ¿Qué significa "en trámite" para ellos? ¿Quién actualiza ese estado y cuándo se pasa a "habilitado"?
 3. ¿Prefiere verlo en el tablero o dentro de la exportación de la planilla?
 
-## 3. Pantalla "Calidad de datos" (Administración)
+## 3. Pantalla "Calidad de datos" (¿se incluye en el sistema?)
 
-**Qué hace:** detecta equipos con datos dudosos para corregirlos antes de usar el sistema en serio: series que no identifican al equipo (por ejemplo "S/N", "ilegible", "0000"), equipos sin servicio base clínico, equipos fuera de la planilla ministerial y códigos de etiqueta de prueba. "Regularizado" marca un caso como revisado.
+**Qué hacía:** era una pestaña de Administración que revisaba el inventario y marcaba los equipos con datos dudosos, para corregirlos antes de usar el sistema en serio: series que no identifican al equipo (por ejemplo "S/N", "ilegible" o "0000"), equipos sin servicio base clínico, equipos fuera de la planilla ministerial y códigos de etiqueta de prueba. Cada caso se podía marcar como "regularizado" con una observación. **Se retiró de la pantalla** hasta que ella decida; el cálculo sigue disponible en el servidor y se puede volver a mostrar.
 
-1. ¿Quién va a revisar y regularizar estos casos y con qué frecuencia?
-2. Para un equipo sin número de serie legible, ¿cómo lo identifican hoy? ¿Aceptan un código interno?
-3. ¿Los equipos "en trámite" deben seguir apareciendo como pendientes o es una situación normal?
+1. ¿Quiere que el sistema incluya una pantalla así? ¿Le sirve para revisar el inventario o prefiere hacerlo por otro medio (por ejemplo, la planilla del Ministerio)?
+2. Si se incluye, ¿quién la usaría y con qué frecuencia (una vez al cargar los datos, o de forma permanente)?
+3. ¿Qué controles le interesan? Por ejemplo: series repetidas o ilegibles, equipos sin servicio, equipos fuera de la planilla, equipos sin fecha de último service. ¿Hay otros?
+4. Para un equipo sin número de serie legible, ¿cómo lo identifican hoy? ¿Aceptan un código interno?
+5. ¿Los equipos "en trámite" de habilitación deben aparecer como pendientes o es una situación normal?
 
 ## 4. Taller y mantenimiento
 
