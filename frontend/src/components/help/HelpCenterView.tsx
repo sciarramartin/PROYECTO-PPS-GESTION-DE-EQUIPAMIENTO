@@ -112,7 +112,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Taller',
         question: '¿Cómo lo entrego al taller interno o al service externo?',
         answer:
-          'El Supervisor General o la administración toca "Derivar" en el equipo con falla, elige taller interno o externo, el proveedor, el folio del libro de actas y, si es externo, el remito oficial (formato 0000-00000000). Desde ese momento cuenta el tiempo en taller.',
+          'El Supervisor General o la administración toca "Entregar al taller" en el equipo con falla y carga el nombre del taller y su contacto. Desde ese momento cuenta el tiempo en taller.',
         actionLabel: 'Abrir pantalla Taller',
         onAction: () => onNavigateTab('taller'),
       },
@@ -445,7 +445,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           {[
             { step: '1', title: 'Reportás la falla', text: 'Botón "Falla": el equipo queda bloqueado al instante y la orden queda registrada a tu nombre.' },
-            { step: '2', title: 'Se deriva al taller', text: 'Interno o externo, con folio del libro de actas y remito oficial si es un service externo.' },
+            { step: '2', title: 'Se entrega al taller', text: 'Se carga el nombre del taller y su contacto; el equipo y la falla ya están en la orden.' },
             { step: '3', title: 'Seguís los días', text: 'La pantalla Taller muestra el semáforo (7 y 15 días), los recordatorios y los reclamos.' },
             { step: '4', title: 'Recibís con la serie', text: 'Se valida la serie de la placa: si coincide y está reparado, vuelve Disponible a su servicio.' },
           ].map((item) => (

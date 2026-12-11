@@ -39,7 +39,6 @@ const ICONO: Record<EquipmentHistoryEvent['tipo'], { icon: React.ComponentType<{
   REACTIVACION: { icon: RotateCcw, color: 'bg-emerald-700', titulo: 'Reactivación' },
 };
 
-const TURNO: Record<string, string> = { DIURNO: 'Turno diurno', NOCTURNO: 'Turno noche', FIN_DE_SEMANA: 'Fin de semana' };
 
 const FILTROS: Array<{ valor: '' | HistoryCategory; texto: string }> = [
   { valor: '', texto: 'Todo' },
@@ -171,7 +170,6 @@ export const EquipmentHistoryTimeline: React.FC<EquipmentHistoryTimelineProps> =
               )}
               <div className="flex items-center gap-1.5 flex-wrap mt-1">
                 {e.usuario && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{e.usuario}</span>}
-                {e.turno && <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">{TURNO[e.turno] ?? e.turno}</span>}
                 {e.lt8 === 'CUMPLIDO' && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">LT8 cumplido</span>
                 )}

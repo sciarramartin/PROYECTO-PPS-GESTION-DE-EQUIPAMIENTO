@@ -155,13 +155,13 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                 {totales_globales.en_mantenimiento}
               </span>
               <span className="text-[11px] text-amber-600 block mt-0.5">En reparación</span>
-              {(summary.fallas_criticas ?? 0) > 0 && (
+              {(summary.fallas_reportadas ?? 0) > 0 && (
                 <span
                   className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[10px] font-black text-rose-700"
-                  title="Órdenes abiertas con falla crítica (alarma de presión, volumen mínimo)"
+                  title="Equipos con falla reportada que todavía no se entregaron al taller"
                 >
                   <AlertTriangle className="w-3 h-3" />
-                  {summary.fallas_criticas} con falla crítica
+                  {summary.fallas_reportadas} con falla reportada
                 </span>
               )}
               {(summary.taller_en_rojo ?? 0) > 0 && (

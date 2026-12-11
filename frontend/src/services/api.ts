@@ -24,7 +24,6 @@ import {
   CreateUserDTO,
   UpdateUserDTO,
   AuditEntry,
-  Turno,
   ShiftReport,
   ConfigItem,
   MaintenanceOrder,
@@ -33,7 +32,6 @@ import {
   HabilitacionReport,
   PlanillaItem,
   DataQualityReport,
-  ServiceProvider,
   ReportFailureDTO,
   DeriveDTO,
   ReceiveDTO,
@@ -376,9 +374,8 @@ export const api = {
     return json.data;
   },
 
-  async getShiftReport(filters: { turno?: Turno; desde?: string; hasta?: string; usuario_id?: number }): Promise<ShiftReport> {
+  async getShiftReport(filters: { desde?: string; hasta?: string; usuario_id?: number }): Promise<ShiftReport> {
     const params = new URLSearchParams();
-    if (filters.turno) params.append('turno', filters.turno);
     if (filters.desde) params.append('desde', filters.desde);
     if (filters.hasta) params.append('hasta', filters.hasta);
     if (filters.usuario_id) params.append('usuario_id', String(filters.usuario_id));
@@ -389,7 +386,6 @@ export const api = {
   // --- MNT-02 (#28): órdenes de mantenimiento ---
   async getMaintenanceOrders(filters?: {
     estado?: string;
-    tipo_taller?: string;
     id_equipo?: number;
     antiguedad_min?: number;
     /** MNT-08: VERDE, AMBAR, ROJO. */
@@ -397,16 +393,14 @@ export const api = {
     /** MNT-08: servicio dueño del equipo. */
     servicio?: number;
     orden?: 'antiguedad';
-    remito?: string;
-    folio?: string;
     serie?: string;
+    /** Búsqueda por nombre del taller. */
+    taller?: string;
   }): Promise<MaintenanceOrder[]> {
     const params = new URLSearchParams();
-    if (filters?.remito) params.append('remito', filters.remito);
-    if (filters?.folio) params.append('folio', filters.folio);
+    if (filters?.taller) params.append('taller', filters.taller);
     if (filters?.serie) params.append('serie', filters.serie);
     if (filters?.estado) params.append('estado', filters.estado);
-    if (filters?.tipo_taller) params.append('tipo_taller', filters.tipo_taller);
     if (filters?.id_equipo) params.append('id_equipo', String(filters.id_equipo));
     if (filters?.antiguedad_min !== undefined) params.append('antiguedad_min', String(filters.antiguedad_min));
     if (filters?.semaforo) params.append('semaforo', filters.semaforo);
@@ -467,28 +461,6 @@ export const api = {
       throw error;
     }
     return res.blob();
-  },
-
-  // --- MNT-25 (#51): proveedores de service externo ---
-  async getProviders(incluirInactivos = false): Promise<ServiceProvider[]> {
-    const json = await apiRequest<{ data: ServiceProvider[] }>(`/proveedores${incluirInactivos ? '?incluir_inactivos=1' : ''}`);
-    return json.data;
-  },
-
-  async createProvider(dto: Partial<ServiceProvider>): Promise<{ message: string; data: ServiceProvider }> {
-    return apiRequest('/proveedores', { method: 'POST', body: JSON.stringify(dto) });
-  },
-
-  async updateProvider(id: number, dto: Partial<ServiceProvider>): Promise<{ message: string; data: ServiceProvider }> {
-    return apiRequest(`/proveedores/${id}`, { method: 'PUT', body: JSON.stringify(dto) });
-  },
-
-  async setProviderActive(id: number, activo: boolean): Promise<{ message: string; data: ServiceProvider }> {
-    return apiRequest(`/proveedores/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) });
-  },
-
-  async deleteProvider(id: number): Promise<{ message: string }> {
-    return apiRequest(`/proveedores/${id}`, { method: 'DELETE' });
   },
 
   // --- MNT-14 (#40): calidad de datos ---

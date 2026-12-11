@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertTriangle, AlertCircle, Lock } from 'lucide-react';
-import { Equipment, MaintenanceCriticality } from '../../types';
+import { Equipment } from '../../types';
 import { api, ApiError } from '../../services/api';
 
 interface FaultReportModalProps {
@@ -13,16 +13,6 @@ interface FaultReportModalProps {
   onRequireLogin: (reason: string, sessionExpired?: boolean) => void;
   suspendEscape?: boolean;
 }
-
-/** MNT-04: fallas frecuentes (deben coincidir con el catálogo del backend). */
-const FALLAS_FRECUENTES: { codigo: string; etiqueta: string; criticidad: MaintenanceCriticality }[] = [
-  { codigo: 'ALARMA_PRESION', etiqueta: 'No alarma de presión', criticidad: 'CRITICA' },
-  { codigo: 'VOLUMEN_MINIMO', etiqueta: 'Falla de volumen mínimo', criticidad: 'CRITICA' },
-  { codigo: 'DISPLAY', etiqueta: 'Falla de pantalla / display', criticidad: 'NORMAL' },
-  { codigo: 'NO_ENCIENDE', etiqueta: 'No enciende', criticidad: 'NORMAL' },
-  { codigo: 'BATERIA', etiqueta: 'Batería / no mantiene carga', criticidad: 'NORMAL' },
-  { codigo: 'OTRA', etiqueta: 'Otra falla', criticidad: 'NORMAL' },
-];
 
 const formatEquipmentCode = (sticker: string | null | undefined): string => {
   if (!sticker) return '—';
@@ -39,14 +29,12 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
   onRequireLogin,
   suspendEscape = false,
 }) => {
-  const [codigo, setCodigo] = useState<string | null>(null);
   const [detalle, setDetalle] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setCodigo(null);
       setDetalle('');
       setError(null);
     }
@@ -62,8 +50,6 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
 
   if (!isOpen || !equipment) return null;
 
-  const seleccion = FALLAS_FRECUENTES.find((f) => f.codigo === codigo) || null;
-  const requiereTexto = !seleccion || seleccion.codigo === 'OTRA';
   const yaBloqueado = equipment.orden_activa_id != null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,12 +61,8 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
       return;
     }
     const texto = detalle.trim();
-    if (!seleccion) {
-      setError('Elegí el tipo de falla.');
-      return;
-    }
-    if (requiereTexto && !texto) {
-      setError('Describí brevemente la falla del equipo.');
+    if (!texto) {
+      setError('Escribí la observación de la falla del equipo.');
       return;
     }
 
@@ -89,14 +71,11 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
       setError(null);
       const res = await api.reportFailure({
         id_equipo: equipment.id_equipo,
-        falla_codigo: seleccion.codigo,
-        falla_declarada: seleccion.codigo === 'OTRA' ? texto : texto ? `${seleccion.etiqueta}: ${texto}` : seleccion.etiqueta,
+        falla_declarada: texto,
       });
       const orden = res.data;
       onSuccess(
-        `Falla reportada: ${equipment.nombre_articulo} (${formatEquipmentCode(equipment.numero_sticker)}) bloqueado. Orden #${orden.id_mantenimiento}${
-          orden.criticidad === 'CRITICA' ? ' · CRÍTICA' : ''
-        }.`
+        `Falla reportada: ${equipment.nombre_articulo} (${formatEquipmentCode(equipment.numero_sticker)}) bloqueado. Orden #${orden.id_mantenimiento}.`
       );
       onClose();
     } catch (err: any) {
@@ -168,39 +147,17 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
           ) : (
             <>
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-slate-700 block">Tipo de falla</span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {FALLAS_FRECUENTES.map((f) => (
-                    <button
-                      key={f.codigo}
-                      type="button"
-                      onClick={() => setCodigo(f.codigo)}
-                      className={`text-left px-3 py-2.5 min-h-[44px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                        codigo === f.codigo
-                          ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-500/20 text-rose-900'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-rose-300'
-                      }`}
-                    >
-                      <span className="block">{f.etiqueta}</span>
-                      {f.criticidad === 'CRITICA' && (
-                        <span className="text-[10px] font-black uppercase text-rose-600">Crítica</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
                 <label htmlFor="falla-detalle" className="text-[11px] font-bold text-slate-700 block">
-                  {requiereTexto ? 'Descripción de la falla' : 'Detalle (opcional)'}
+                  Observación de la falla
                 </label>
                 <textarea
                   id="falla-detalle"
                   value={detalle}
                   onChange={(e) => setDetalle(e.target.value)}
-                  rows={2}
+                  rows={3}
+                  required
                   maxLength={500}
-                  placeholder="Qué pasó con el equipo…"
+                  placeholder="Contá qué le pasa al equipo…"
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-600"
                 />
               </div>

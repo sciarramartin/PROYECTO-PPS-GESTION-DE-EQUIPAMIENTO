@@ -24,9 +24,8 @@ import {
 } from 'lucide-react';
 import { ConfigPanel } from './ConfigPanel';
 import { DataQualityPanel } from './DataQualityPanel';
-import { ProvidersPanel } from './ProvidersPanel';
 import { api } from '../../services/api';
-import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole, TurnoAsignado, TURNO_LABELS } from '../../types';
+import { Article, AuditEntry, AuthUser, Branch, Equipment, EquipmentType, Location, UserRole } from '../../types';
 import { formatEquipmentCode } from '../equipment/EquipmentTable';
 import { useEscapeKey } from '../common/useEscapeKey';
 
@@ -88,7 +87,7 @@ interface BackofficeViewProps {
   onGlobalDataChanged: () => void;
 }
 
-type SubTab = 'equipos' | 'calidad' | 'proveedores' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
+type SubTab = 'equipos' | 'calidad' | 'articulos' | 'tipos' | 'ubicaciones' | 'sedes' | 'usuarios' | 'configuracion' | 'auditoria';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ADMIN: 'ADMIN (Control Total)',
@@ -151,8 +150,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
   const [uNombre, setUNombre] = useState('');
   const [uEmail, setUEmail] = useState('');
   const [uRol, setURol] = useState<UserRole>('SUPERVISOR_AREA');
-  // MNT-03: turno habitual del operador ('' = sin turno fijo)
-  const [uTurno, setUTurno] = useState<TurnoAsignado | ''>('');
   const [uPassword, setUPassword] = useState('');
 
   const [formError, setFormError] = useState<string | null>(null);
@@ -391,7 +388,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
     setUNombre('');
     setUEmail('');
     setURol('SUPERVISOR_AREA');
-    setUTurno('');
     setUPassword('');
     setFormError(null);
     setUserModalOpen(true);
@@ -403,7 +399,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
     setUNombre(u.nombre);
     setUEmail(u.email || '');
     setURol(u.rol);
-    setUTurno(u.turno_asignado || '');
     setUPassword('');
     setFormError(null);
     setUserModalOpen(true);
@@ -419,7 +414,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
             nombre: uNombre,
             email: uEmail || null,
             rol: uRol,
-            turno_asignado: uTurno || null,
             ...(uPassword.trim() ? { password: uPassword } : {}),
           })
         : await api.createUser({
@@ -428,7 +422,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
             nombre: uNombre,
             email: uEmail || null,
             rol: uRol,
-            turno_asignado: uTurno || null,
           });
       onNotify('success', 'Operadores Actualizados', res.message);
       setUserModalOpen(false);
@@ -488,8 +481,7 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
     (u) =>
       !q ||
       u.login_name.toLowerCase().includes(q) ||
-      u.nombre.toLowerCase().includes(q) ||
-      (u.turno_asignado ? TURNO_LABELS[u.turno_asignado].toLowerCase().includes(q) : false)
+      u.nombre.toLowerCase().includes(q)
   );
 
   const bajasCount = allEquipment.filter((e) => e.estado_operativo === 'DE_BAJA').length;
@@ -543,7 +535,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
         {[
           { id: 'equipos', label: 'Equipos y Bajas', icon: Monitor },
           { id: 'calidad', label: 'Calidad de datos', icon: ShieldCheck },
-          { id: 'proveedores', label: 'Proveedores', icon: Boxes },
           { id: 'articulos', label: 'Modelos', icon: Boxes },
           { id: 'tipos', label: 'Tipos de Equipo', icon: Layers },
           { id: 'ubicaciones', label: 'Sectores y Camas', icon: Building2 },
@@ -1253,11 +1244,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                           <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-cpvs-blue">
                             {u.rol}
                           </span>
-                          {u.turno_asignado && (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700">
-                              {TURNO_LABELS[u.turno_asignado]}
-                            </span>
-                          )}
                         </div>
                         <p className="text-xs text-slate-700 mt-0.5 truncate">{u.nombre}</p>
                         <p className={`text-[11px] font-bold mt-0.5 ${u.activo === 'S' ? 'text-emerald-700' : 'text-rose-600'}`}>
@@ -1318,11 +1304,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                             >
                               {u.rol}
                             </span>
-                            {u.turno_asignado && (
-                              <span className="block mt-1 text-[11px] font-semibold text-indigo-700">
-                                Turno {TURNO_LABELS[u.turno_asignado].toLowerCase()}
-                              </span>
-                            )}
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             {u.activo === 'S' ? (
@@ -1364,8 +1345,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
             {/* 5. LOG DE AUDITORÍA */}
             {subTab === 'configuracion' && <ConfigPanel onNotify={onNotify} />}
 
-            {/* MNT-25: proveedores de service externo */}
-            {subTab === 'proveedores' && <ProvidersPanel onNotify={onNotify} refreshKey={refreshKey} />}
 
             {/* MNT-14: calidad de datos */}
             {subTab === 'calidad' && (
@@ -1624,25 +1603,6 @@ export const BackofficeView: React.FC<BackofficeViewProps> = ({
                     </option>
                   ))}
                 </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Turno habitual</label>
-                <select
-                  value={uTurno}
-                  onChange={(e) => setUTurno(e.target.value as TurnoAsignado | '')}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl"
-                >
-                  <option value="">Sin turno fijo</option>
-                  {(Object.keys(TURNO_LABELS) as TurnoAsignado[]).map((t) => (
-                    <option key={t} value={t}>
-                      {TURNO_LABELS[t]}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Sirve para organizar a los supervisores de día, de noche y de fin de semana. El turno de cada
-                  movimiento se calcula solo por la hora en que se registra.
-                </p>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">

@@ -64,7 +64,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
   const [meta, setMeta] = useState<EquipmentMeta | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [tipo, setTipo] = useState<'' | 'INTERNO' | 'EXTERNO'>('');
+  const [taller, setTaller] = useState('');
   const [servicio, setServicio] = useState<number | ''>('');
   const [semaforo, setSemaforo] = useState<'' | WorkshopSemaphore>('');
   const [reclamo, setReclamo] = useState<MaintenanceOrder | null>(null);
@@ -86,7 +86,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
       const data = await api.getMaintenanceOrders({
         estado: 'activas',
         orden: 'antiguedad',
-        tipo_taller: tipo || undefined,
+        taller: taller.trim() || undefined,
         servicio: servicio || undefined,
         semaforo: semaforo || undefined,
       });
@@ -99,7 +99,7 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [currentUser, tipo, servicio, semaforo]);
+  }, [currentUser, taller, servicio, semaforo]);
 
   useEffect(() => {
     cargar();
@@ -272,11 +272,14 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <select aria-label="Tipo de taller" value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} className={selectClass}>
-            <option value="">Interno y externo</option>
-            <option value="INTERNO">Taller interno</option>
-            <option value="EXTERNO">Service externo</option>
-          </select>
+          <input
+            type="search"
+            aria-label="Buscar por taller"
+            value={taller}
+            onChange={(e) => setTaller(e.target.value)}
+            placeholder="Buscar por taller…"
+            className={selectClass}
+          />
           <select
             aria-label="Servicio"
             value={servicio}
@@ -338,14 +341,10 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
               <dd className="text-slate-800 font-semibold truncate">{o.nombre_servicio_propietario || '—'}</dd>
               <dt className="text-slate-500">Estado</dt>
               <dd className="text-slate-800">{ESTADO_ORDEN[o.estado_orden] || o.estado_orden}</dd>
-              <dt className="text-slate-500">Taller / proveedor</dt>
-              <dd className="text-slate-800 truncate">
-                {o.tipo_taller ? `${o.tipo_taller === 'INTERNO' ? 'Interno' : 'Externo'} · ${o.proveedor_externo || '—'}` : '—'}
-              </dd>
-              <dt className="text-slate-500">Remito / folio</dt>
-              <dd className="text-slate-800 font-mono truncate">
-                {o.numero_remito_externo || '—'} / {o.numero_acta_papel || '—'}
-              </dd>
+              <dt className="text-slate-500">Taller</dt>
+              <dd className="text-slate-800 truncate">{o.proveedor_externo || '—'}</dd>
+              <dt className="text-slate-500">Contacto</dt>
+              <dd className="text-slate-800 truncate">{o.taller_contacto || '—'}</dd>
               {o.motivo_demora && (
                 <>
                   <dt className="text-slate-500">Motivo de demora</dt>
@@ -376,9 +375,8 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
               <tr>
                 <th className="px-3 py-2 font-bold">Equipo</th>
                 <th className="px-3 py-2 font-bold">Servicio</th>
-                <th className="px-3 py-2 font-bold">Taller / proveedor</th>
-                <th className="px-3 py-2 font-bold">Remito</th>
-                <th className="px-3 py-2 font-bold">Folio</th>
+                <th className="px-3 py-2 font-bold">Taller</th>
+                <th className="px-3 py-2 font-bold">Contacto</th>
                 <th className="px-3 py-2 font-bold">Días</th>
                 <th className="px-3 py-2 font-bold">Motivo de demora / reclamo</th>
                 <th className="px-3 py-2 font-bold">Acciones</th>
@@ -397,11 +395,8 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                     <Reincidente o={o} />
                   </td>
                   <td className="px-3 py-2 text-slate-700">{o.nombre_servicio_propietario || '—'}</td>
-                  <td className="px-3 py-2 text-slate-700">
-                    {o.tipo_taller ? `${o.tipo_taller === 'INTERNO' ? 'Interno' : 'Externo'} · ${o.proveedor_externo || '—'}` : '—'}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-slate-700">{o.numero_remito_externo || '—'}</td>
-                  <td className="px-3 py-2 font-mono text-slate-700">{o.numero_acta_papel || '—'}</td>
+                  <td className="px-3 py-2 text-slate-700">{o.proveedor_externo || '—'}</td>
+                  <td className="px-3 py-2 text-slate-700">{o.taller_contacto || '—'}</td>
                   <td className="px-3 py-2 space-y-1">
                     <Semaforo o={o} />
                     <div>

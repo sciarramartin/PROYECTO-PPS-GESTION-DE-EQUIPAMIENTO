@@ -14,6 +14,8 @@ const formatFecha = (value: string | null): string => {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
 };
 
+const valorTexto = (i: ConfigItem): string => (i.valor === null || i.valor === undefined ? '' : String(i.valor));
+
 /** MNT-27 (#53): parámetros del sistema agrupados, con validación y auditoría en el servidor. */
 export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
   const [items, setItems] = useState<ConfigItem[]>([]);
@@ -27,7 +29,7 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
     try {
       const list = await api.getConfig();
       setItems(list);
-      setDraft(Object.fromEntries(list.map((i) => [i.clave, String(i.valor)])));
+      setDraft(Object.fromEntries(list.map((i) => [i.clave, valorTexto(i)])));
       setErrors({});
     } catch (err: any) {
       onNotify('error', 'Configuración', err.message || 'No se pudo cargar la configuración.');
@@ -54,9 +56,10 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
     setSavingKey(item.clave);
     setErrors((e) => ({ ...e, [item.clave]: '' }));
     try {
-      const res = await api.updateConfig(item.clave, item.tipo === 'ENTERO' ? Number(raw) : raw);
+      // Un parámetro opcional vacío significa "sin configurar" (la función queda apagada).
+      const res = await api.updateConfig(item.clave, raw === '' && item.opcional ? '' : Number(raw));
       setItems((list) => list.map((i) => (i.clave === item.clave ? res.data : i)));
-      setDraft((d) => ({ ...d, [item.clave]: String(res.data.valor) }));
+      setDraft((d) => ({ ...d, [item.clave]: valorTexto(res.data) }));
       onNotify('success', 'Configuración actualizada', res.message);
     } catch (err: any) {
       setErrors((e) => ({ ...e, [item.clave]: err.message || 'Valor inválido.' }));
@@ -84,7 +87,7 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
           <h3 className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">{grupo}</h3>
           <div className="divide-y divide-slate-100">
             {list.map((item) => {
-              const changed = draft[item.clave] !== String(item.valor);
+              const changed = draft[item.clave] !== valorTexto(item);
               return (
                 <div key={item.clave} className="p-4 flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex-1 min-w-0">
@@ -107,7 +110,8 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
                   <div className="flex items-center gap-2 shrink-0">
                     <input
                       id={`cfg-${item.clave}`}
-                      type={item.tipo === 'ENTERO' ? 'number' : 'time'}
+                      type="number"
+                      placeholder={item.opcional ? 'Sin configurar' : undefined}
                       min={item.min}
                       max={item.max}
                       value={draft[item.clave] ?? ''}
@@ -129,7 +133,7 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
                         type="button"
                         title="Descartar cambio"
                         onClick={() => {
-                          setDraft((d) => ({ ...d, [item.clave]: String(item.valor) }));
+                          setDraft((d) => ({ ...d, [item.clave]: valorTexto(item) }));
                           setErrors((e) => ({ ...e, [item.clave]: '' }));
                         }}
                         className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 bg-slate-100 cursor-pointer"

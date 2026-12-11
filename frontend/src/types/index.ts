@@ -28,7 +28,6 @@ export interface Equipment {
   /** MNT-04: orden de mantenimiento activa (si la hay). */
   orden_activa_id?: number | null;
   orden_activa_estado?: MaintenanceStatus | null;
-  orden_activa_criticidad?: MaintenanceCriticality | null;
   orden_activa_falla?: string | null;
   /** MNT-06: hubo un intento de reingreso con otra serie. */
   orden_activa_inconsistencia?: boolean | number | null;
@@ -180,8 +179,8 @@ export interface ServiceStockBreakdown {
 
 export interface DashboardSummary {
   categorias?: CategorySummary[];
-  /** MNT-04: órdenes activas con falla crítica. */
-  fallas_criticas?: number;
+  /** MNT-04: equipos con falla reportada que todavía no se entregaron al taller. */
+  fallas_reportadas?: number;
   /** MNT-08: órdenes activas que superan el límite de días en taller. */
   taller_en_rojo?: number;
   taller_en_ambar?: number;
@@ -234,9 +233,6 @@ export interface Movement {
   nombre_usuario_recibe?: string | null;
   estado_movimiento: EstadoMovimiento;
   observaciones?: string | null;
-  /** MNT-03: turno calculado por el servidor. */
-  turno_salida?: Turno | null;
-  turno_retorno?: Turno | null;
 }
 
 export interface CreateLoanDTO {
@@ -267,7 +263,6 @@ export interface AuthUser {
   email: string | null;
   rol: UserRole;
   activo: 'S' | 'N';
-  turno_asignado?: TurnoAsignado | null;
 }
 
 export interface CreateUserDTO {
@@ -276,7 +271,6 @@ export interface CreateUserDTO {
   nombre: string;
   email?: string | null;
   rol: UserRole;
-  turno_asignado?: TurnoAsignado | null;
 }
 
 export interface UpdateUserDTO {
@@ -284,7 +278,6 @@ export interface UpdateUserDTO {
   email?: string | null;
   rol?: UserRole;
   password?: string;
-  turno_asignado?: TurnoAsignado | null;
 }
 
 export interface AuditEntry {
@@ -319,16 +312,7 @@ export interface AppNotification {
   };
 }
 
-// MNT-03 (#29): turnos y permisos por rol
-export type Turno = 'DIURNO' | 'NOCTURNO' | 'FIN_DE_SEMANA';
-export type TurnoAsignado = Turno | 'ROTATIVO';
-
-export const TURNO_LABELS: Record<TurnoAsignado, string> = {
-  DIURNO: 'Diurno',
-  NOCTURNO: 'Nocturno',
-  FIN_DE_SEMANA: 'Fin de semana',
-  ROTATIVO: 'Rotativo',
-};
+// MNT-03 (#29): permisos por rol
 
 /** Roles que pueden registrar préstamos y retornos (misma matriz que el backend). */
 export const ROLES_MOVIMIENTOS = ['ADMIN', 'SUPERVISOR_GENERAL', 'SUPERVISOR_AREA'] as const;
@@ -336,7 +320,6 @@ export const ROLES_MOVIMIENTOS = ['ADMIN', 'SUPERVISOR_GENERAL', 'SUPERVISOR_ARE
 export interface ShiftReportEvent {
   tipo: 'SALIDA' | 'RETORNO';
   fecha: string;
-  turno: Turno;
   usuario_id: number | null;
   nombre_usuario: string | null;
   movimiento: Movement;
@@ -350,8 +333,10 @@ export interface ShiftReport {
 // MNT-27 (#53): parámetros editables del sistema
 export interface ConfigItem {
   clave: string;
-  valor: string | number;
-  tipo: 'ENTERO' | 'HORA';
+  /** Nulo = sin configurar (solo parámetros opcionales). */
+  valor: number | null;
+  opcional?: boolean;
+  tipo: 'ENTERO';
   grupo: string;
   etiqueta: string;
   unidad?: string;
@@ -365,8 +350,6 @@ export interface ConfigItem {
 
 // MNT-01 / MNT-02 (#27, #28): órdenes de mantenimiento
 export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CERRADA' | 'ANULADA';
-export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
-export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
 /** MNT-11 (#37): tipo de mantenimiento. */
 export type MaintenanceType = 'PREVENTIVO' | 'CORRECTIVO';
@@ -400,19 +383,6 @@ export interface PlanillaItem {
   cuit_propietario: string;
   habilitado: string;
   observaciones: string;
-}
-
-/** MNT-25 (#51): proveedor de service externo. */
-export interface ServiceProvider {
-  id_proveedor: number;
-  nombre: string;
-  cuit: string | null;
-  telefono: string | null;
-  email: string | null;
-  contacto: string | null;
-  activo: boolean;
-  creado_el: string;
-  ordenes_count: number;
 }
 
 /** MNT-14 (#40): calidad de datos. */
@@ -472,7 +442,6 @@ export interface EquipmentHistoryEvent {
   categoria: HistoryCategory;
   fecha: string;
   usuario: string | null;
-  turno: Turno | null;
   origen: string | null;
   destino: string | null;
   detalle: string;
@@ -500,23 +469,17 @@ export interface MaintenanceOrder {
   nombre_articulo: string;
   estado_operativo: string;
   estado_orden: MaintenanceStatus;
-  criticidad: MaintenanceCriticality | null;
   tipo_mantenimiento?: MaintenanceType;
-  falla_codigo: string | null;
+  /** Observación de la falla (texto libre). */
   falla_declarada: string;
   fecha_reporte: string;
   usuario_reporta_id: number;
   nombre_usuario_reporta: string | null;
   ubicacion_origen_id: number | null;
   nombre_ubicacion_origen: string | null;
-  tipo_taller: WorkshopType | null;
-  id_proveedor: number | null;
+  /** Nombre del taller al que se entregó el equipo. */
   proveedor_externo: string | null;
-  numero_remito_externo: string | null;
-  motivo_excepcion_remito: string | null;
-  libro_servicio_id: number | null;
-  nombre_libro_servicio: string | null;
-  numero_acta_papel: string | null;
+  taller_contacto: string | null;
   fecha_envio: string | null;
   usuario_entrego_id: number | null;
   nombre_usuario_entrego: string | null;
@@ -546,7 +509,6 @@ export interface MaintenanceOrder {
   /** MNT-09: reincidencia del equipo (listado y detalle). */
   ingresos_taller_12m?: number;
   reincidente?: boolean;
-  turno_reporte: Turno | null;
   /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
   services_anteriores?: MaintenanceOrder[];
 }
@@ -554,19 +516,13 @@ export interface MaintenanceOrder {
 export interface ReportFailureDTO {
   id_equipo: number;
   falla_declarada: string;
-  falla_codigo?: string | null;
-  criticidad?: MaintenanceCriticality;
   observaciones?: string | null;
 }
 
 export interface DeriveDTO {
-  tipo_taller: WorkshopType;
-  numero_acta_papel: string;
-  libro_servicio_id: number;
-  id_proveedor?: number | null;
-  proveedor_externo?: string | null;
-  numero_remito_externo?: string | null;
-  motivo_excepcion_remito?: string | null;
+  taller_nombre: string;
+  taller_contacto?: string | null;
+  observaciones?: string | null;
 }
 
 export interface ReceiveDTO {
@@ -585,9 +541,8 @@ export interface ReceiveDTO {
 export interface PatchMaintenanceDTO {
   estado_orden?: 'EN_REPARACION';
   motivo_demora?: string | null;
-  numero_remito_externo?: string | null;
-  id_proveedor?: number | null;
-  proveedor_externo?: string | null;
+  taller_nombre?: string | null;
+  taller_contacto?: string | null;
   reclamo?: boolean;
   recordatorio?: boolean;
   observaciones?: string | null;

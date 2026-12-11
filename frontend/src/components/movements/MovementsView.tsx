@@ -14,7 +14,7 @@ import {
   Activity,
   Calendar
 } from 'lucide-react';
-import { Movement, Equipment, Turno, TURNO_LABELS } from '../../types';
+import { Movement, Equipment } from '../../types';
 import { api } from '../../services/api';
 import { ErrorState, DEFAULT_CONNECTION_ERROR } from '../common/ErrorState';
 
@@ -41,11 +41,8 @@ const lt8TitleFor = (observaciones: string | null | undefined): string => {
   return match ? `Protocolo LT8 conforme (${match[1]} min)` : 'Protocolo LT8 conforme';
 };
 
-// MNT-03: "Registró: <usuario> (<turno>)". El turno lo calcula el servidor.
-const formatRegistro = (nombre: string | null | undefined, turno: Turno | null | undefined): string => {
-  if (!nombre) return '—';
-  return turno ? `${nombre} (${TURNO_LABELS[turno]})` : nombre;
-};
+// MNT-03: "Registró: <usuario>".
+const formatRegistro = (nombre: string | null | undefined): string => nombre || '—';
 
 const formatDateTime = (value: string | null | undefined): string => {
   if (!value) return '—';
@@ -380,7 +377,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                         <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
                           <div className="flex items-center gap-1 text-[11px]">
                             <User className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span title="Registró la salida">{formatRegistro(mov.nombre_usuario_envia, mov.turno_salida)}</span>
+                            <span title="Registró la salida">{formatRegistro(mov.nombre_usuario_envia)}</span>
                           </div>
                         </td>
 
@@ -499,7 +496,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                       </p>
                       <p className="text-[11px] text-slate-400 font-mono">
                         Devuelto: {formatDateTime(mov.fecha_retorno_real)} · Registró:{' '}
-                        {formatRegistro(mov.nombre_usuario_recibe, mov.turno_retorno)}
+                        {formatRegistro(mov.nombre_usuario_recibe)}
                       </p>
                     </div>
                   </div>
@@ -571,7 +568,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                       </td>
 
                       <td className="py-3 px-3 text-slate-600 break-words leading-snug">
-                        <span className="text-slate-400">Registró:</span> {formatRegistro(mov.nombre_usuario_recibe, mov.turno_retorno)}
+                        <span className="text-slate-400">Registró:</span> {formatRegistro(mov.nombre_usuario_recibe)}
                       </td>
                     </tr>
                   ))}

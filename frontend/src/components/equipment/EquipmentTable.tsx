@@ -547,9 +547,9 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       {item.nombre_articulo}
                     </h4>
                     {getStatusBadge(item.estado_operativo)}
-                    {item.orden_activa_estado === 'REPORTADA' && item.orden_activa_criticidad === 'CRITICA' && (
+                    {item.orden_activa_estado === 'REPORTADA' && (
                       <span
-                        title={item.orden_activa_falla || 'Falla crítica reportada'}
+                        title={item.orden_activa_falla || 'Falla reportada'}
                         className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
                       >
                         <AlertTriangle className="w-3 h-3" />
@@ -755,9 +755,9 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 
                   <td className="py-3 px-4 text-center whitespace-nowrap">
                     {getStatusBadge(item.estado_operativo)}
-                    {item.orden_activa_estado === 'REPORTADA' && item.orden_activa_criticidad === 'CRITICA' && (
+                    {item.orden_activa_estado === 'REPORTADA' && (
                       <span
-                        title={item.orden_activa_falla || 'Falla crítica reportada'}
+                        title={item.orden_activa_falla || 'Falla reportada'}
                         className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
                       >
                         <AlertTriangle className="w-3 h-3" />

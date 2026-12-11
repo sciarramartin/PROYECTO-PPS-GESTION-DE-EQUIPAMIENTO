@@ -182,7 +182,7 @@ export const PlanillaMinisterialModal: React.FC<PlanillaMinisterialModalProps> =
             <h3 className="text-sm font-bold flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4" /> Planilla para Regulación Sanitaria
             </h3>
-            <p className="text-[11px] text-blue-100">Vista previa antes de descargar. Los equipos en service externo muestran su remito.</p>
+            <p className="text-[11px] text-blue-100">Vista previa antes de descargar. Los equipos en service muestran el taller y su contacto.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
             <X className="w-4 h-4" />
