@@ -35,8 +35,8 @@ Prueba en un celular Android con la aplicación instalada como PWA, sobre el amb
 | # | Paso | Resultado esperado | Resultado | Observaciones |
 | :-: | :--- | :--- | :-: | :--- |
 | 3.1 | Tocar "Derivar" en el equipo | Se abre la derivación con historial de services anteriores | | |
-| 3.2 | Elegir externo, cargar proveedor, folio y un remito mal escrito (ej. 12-34) | Pide corregirlo o indicar el motivo de excepción | | |
-| 3.3 | Corregir el remito (0001-00000001) y confirmar | Orden ABIERTA; el equipo aparece en la pantalla Taller en verde | | |
+| 3.2 | Entregar al taller cargando solo nombre y contacto | Orden ABIERTA; el equipo aparece en la pantalla Taller en verde | | |
+| 3.3 | Intentar entregar sin nombre de taller | Pide indicar el nombre del taller | | |
 
 ## 4. Pantalla Taller y reclamos
 

@@ -219,7 +219,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 ---
 
 ### 3.4. Tabla `mantenimientos_equipos` (Órdenes de mantenimiento, MNT-01)
-* **Propósito:** Registra el ciclo completo de una reparación: reporte de falla (bloquea el equipo), derivación al taller interno o externo con remito y folio del libro de actas, demora, reingreso con validación estricta de número de serie y resultado.
+* **Propósito:** Registra el ciclo completo de una reparación: reporte de falla (bloquea el equipo), entrega al taller (nombre y contacto), demora, reingreso con validación estricta de número de serie y resultado.
 * **Flujo en dos pasos:** `REPORTADA` (falla informada, equipo bloqueado, aún no entregado) → `ABIERTA` (entregado al taller) → `EN_REPARACION` → `CERRADA`; también `ANULADA`. La orden no lleva campos de desinfección LT8.
 * **Migración:** SQLite se migra sola al iniciar el backend (`ensureMaintenanceSchema()` en `backend/src/config/database.ts`), reconstruyendo la tabla en una transacción e idempotente. SQL Server: `database/03_migration_mantenimiento.sql`. Las órdenes existentes se conservan: `usuario_entrego_id` → `usuario_reporta_id` y `fecha_envio` → `fecha_reporte`.
 
@@ -228,24 +228,17 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `id_mantenimiento` | `INT IDENTITY(1,1)` (`INTEGER PK AUTOINCREMENT`) | No | **PK** | Identificador de la orden. |
 | `id_equipo` | `INT` | No | **FK** → `equipos_biomedicos` | Equipo con falla. |
 | `estado_orden` | `VARCHAR(20)` | No | `CHECK IN ('REPORTADA','ABIERTA','EN_REPARACION','CERRADA','ANULADA')`, default `REPORTADA` | Ciclo de la orden. |
-| `criticidad` | `VARCHAR(10)` | Sí | `CHECK IN ('CRITICA','NORMAL')` | Gravedad informada al reportar. |
 | `tipo_mantenimiento` | `VARCHAR(12)` | No | `DEFAULT 'CORRECTIVO'`, `CHECK IN ('PREVENTIVO','CORRECTIVO')` | CORRECTIVO desde una falla; PREVENTIVO para un service programado (MNT-11). |
-| `falla_codigo` | `VARCHAR(30)` | Sí | — | Código del catálogo corto de fallas. |
-| `falla_declarada` | `VARCHAR(255)` | No | — | Síntoma reportado. |
+| `falla_declarada` | `VARCHAR(255)` | No | — | Observación de la falla, en texto libre (sin catálogo de fallas ni criticidad). |
 | `fecha_reporte` | `DATETIME` | No | — | Momento del reporte de falla. |
 | `usuario_reporta_id` | `NUMERIC(18,0)` (`INTEGER`) | No | **FK** → `usuarios` | Quién reportó la falla. |
 | `ubicacion_origen_id` | `INT` | Sí | **FK** → `ubicaciones` | De dónde salió el equipo. |
-| `tipo_taller` | `VARCHAR(20)` | Sí | `CHECK IN ('INTERNO','EXTERNO')` | Nulo hasta la derivación. |
-| `id_proveedor` | `INT` | Sí | FK al catálogo de MNT-25 | Proveedor de service externo. |
-| `proveedor_externo` | `VARCHAR(100)` | Sí | — | Texto libre (histórico). |
-| `numero_remito_externo` | `VARCHAR(50)` | Sí | — | Remito oficial para inspecciones. Formato `0000-00000000`; obligatorio si el taller es externo (MNT-05). |
-| `motivo_excepcion_remito` | `VARCHAR(255)` | Sí | — | Motivo cuando el remito no sigue el formato oficial (MNT-05). |
+| `proveedor_externo` | `VARCHAR(100)` | Sí | — | Nombre del taller al que se entregó el equipo. |
+| `taller_contacto` | `VARCHAR(150)` | Sí | — | Contacto del taller (persona, teléfono o mail). Script `database/15_quitar_supuestos.sql`. |
 | `inconsistencia_serie` | `BIT` | No | `DEFAULT 0` | Hubo un intento de reingreso con otra serie (MNT-06). Queda marcada aunque luego se cierre bien. |
 | `serie_intento_fallido` | `VARCHAR(50)` | Sí | — | Serie ingresada en el intento bloqueado. |
 | `fecha_inconsistencia` | `DATETIME` | Sí | — | Fecha del intento bloqueado. |
 | `motivo_excepcion_serie` | `VARCHAR(255)` | Sí | — | Excepción ADMIN por serie ilegible o inexistente (MNT-06). |
-| `libro_servicio_id` | `INT` | Sí | **FK** → `ubicaciones` | Servicio cuyo libro de actas se usó. |
-| `numero_acta_papel` | `VARCHAR(50)` | Sí | — | Folio del libro de entrega y recibo. |
 | `fecha_envio` | `DATETIME` | Sí | — | Entrega física al taller (nula mientras está `REPORTADA`). |
 | `usuario_entrego_id` | `NUMERIC(18,0)` | Sí | **FK** → `usuarios` | Quién entregó el equipo (nulo hasta la derivación). |
 | `motivo_demora` | `VARCHAR(255)` | Sí | — | Repuesto, falta de calibración, etc. |
@@ -269,7 +262,6 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `tipo_taller` | `VARCHAR(20)` | No | `CHECK IN ('INTERNO', 'EXTERNO')` | Ámbito de reparación (Taller de la clínica o service oficial del fabricante). |
 | `proveedor_externo` | `VARCHAR(100)` | Sí | — | Nombre del taller/fabricante externo (ej. *Tecme*, *Leistung*). |
 | `numero_remito_externo`| `VARCHAR(50)` | Sí | — | Número de remito en papel oficial para inspecciones del Ministerio de Salud. |
-| `numero_acta_papel` | `VARCHAR(50)` | Sí | — | Folio o asiento en el **Libro de Entrega y Recibo** del servicio clínico emisor. |
 | `fecha_devolucion` | `DATETIME` | Sí | — | Fecha y hora en que el equipo reingresa reparado al servicio. |
 | `numero_serie_devuelto`| `VARCHAR(50)` | Sí | — | **Control Anti-Fuga:** Serial físico que ingresa. Debe coincidir con `numero_serie`. |
 | `usuario_entrego_id` | `NUMERIC(18,0)` | No | **FK** $\rightarrow$ `usuarios` | Supervisor que entrega la máquina averiada. |
@@ -288,10 +280,9 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `nombre` | `VARCHAR(100)` | No | Nombre y apellido del profesional. |
 | `rol` | `VARCHAR(30)` | No | `CHECK IN ('ADMIN', 'SUPERVISOR_AREA', 'SUPERVISOR_GENERAL', 'TECNICO')`<br>• `ADMIN`: Alejandra (Control total, auditoría y reportes).<br>• `SUPERVISOR_AREA`: Turno L-V en servicios cerrados.<br>• `SUPERVISOR_GENERAL`: Cobertura 24/7 con móvil corporativo.<br>• `TECNICO`: Personal de mantenimiento y bioingeniería. |
 | `activo` | `CHAR(1)` / `BIT` | No | Estado de habilitación del usuario. |
-| `turno_asignado` | `VARCHAR(15)` | Sí | `CHECK IN ('DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA', 'ROTATIVO')`. Turno habitual del operador, para organizar a los supervisores en el Backoffice (MNT-03). Script SQL Server: `database/05_roles_turnos.sql`. |
 
 * **Identidad obligatoria (MNT-03):** préstamos y retornos exigen sesión (`401` sin sesión, `403` si el rol no está habilitado). El usuario del movimiento sale siempre del token; se ignora cualquier `usuario_id` enviado en el cuerpo y no existen usuarios por defecto.
-* **Turno del movimiento:** no se persiste. El servidor lo calcula a partir de `fecha_salida` y `fecha_retorno_real` en hora de Córdoba: `DIURNO` (lunes a viernes 07:00–18:59), `NOCTURNO` (resto de lunes a viernes) y `FIN_DE_SEMANA` (sábado y domingo). Límites horarios pendientes de validar con la usuaria.
+* **Turnos:** el sistema no define turnos ni horarios de guardia (decisión de la usuaria: los horarios se definen con la clínica antes de modelarlos). Cada movimiento queda a nombre de quien lo registró.
 * **Matriz de permisos:** definida en `backend/src/config/permissions.ts`.
 
 | Acción | ADMIN | SUPERVISOR_GENERAL | SUPERVISOR_AREA | TECNICO |
@@ -301,7 +292,6 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | Derivar a taller | ✓ | ✓ | | |
 | Recibir del taller y cerrar orden | ✓ | ✓ | | ✓ |
 | Consultar órdenes | ✓ | ✓ | ✓ | ✓ |
-| Reporte de movimientos por turno | ✓ | ✓ | | |
 | Backoffice | ✓ | | | |
 
 ### 3.6. Tabla `configuracion_sistema` (Parámetros editables)
@@ -317,7 +307,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `actualizado_por` | `NUMERIC(18,0)` | Sí | **FK** → `usuarios`. Quién hizo el último cambio. |
 | `actualizado_el` | `DATETIME` | Sí | Última modificación. |
 
-* **Valores iniciales:** `LT8_MINUTOS = 15` (tiempo de contacto del LT8 en el reingreso de traslados, validado con la usuaria el 04/12/2026), `TALLER_RECORDATORIO_DIAS = 7`, `TALLER_LIMITE_DIAS = 15`, `TALLER_REINCIDENCIA_INGRESOS = 3` (ingresos a taller en 12 meses que marcan un equipo reincidente, MNT-09; script `database/10_historial_reincidencia.sql`), `RETENCION_AVISO_HORAS = 48`, `RETENCION_CRITICA_HORAS = 72`, `SERVICE_AVISO_DIAS = 30`, `TURNO_DIURNO_DESDE = 07:00`, `TURNO_DIURNO_HASTA = 19:00`. Los reingresos guardan en sus observaciones el texto con el que se certificaron (p. ej. `Retorno con LT8 (15 min)`), por lo que un cambio posterior del parámetro no reescribe el historial.
+* **Valores iniciales:** `LT8_MINUTOS = 15` (tiempo de contacto del LT8 en el reingreso de traslados, validado con la usuaria el 04/12/2026), `TALLER_RECORDATORIO_DIAS = 7`, `TALLER_LIMITE_DIAS = 15`, `TALLER_REINCIDENCIA_INGRESOS = 3` (ingresos a taller en 12 meses que marcan un equipo reincidente, MNT-09; script `database/10_historial_reincidencia.sql`), `RETENCION_AVISO_HORAS = 48`, `RETENCION_CRITICA_HORAS = 72`. `SERVICE_AVISO_DIAS` no tiene valor por defecto: vacío = sin aviso de próximo service; solo avisa si se configura un intervalo. Los reingresos guardan en sus observaciones el texto con el que se certificaron (p. ej. `Retorno con LT8 (15 min)`), por lo que un cambio posterior del parámetro no reescribe el historial.
 * **Edición (MNT-27):** pestaña "Configuración" del Backoffice (`GET /api/configuracion` y `PUT /api/configuracion/:clave`, solo ADMIN). El servidor valida tipo, rango y coherencia entre parámetros (aviso < crítica, recordatorio ≤ límite, inicio del turno < fin), cachea los valores y los invalida al cambiar, y registra cada cambio en `auditoria_cambios` con el valor anterior y el nuevo.
 
 ---
@@ -346,18 +336,8 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 
 ---
 
-### 3.9. Tabla `proveedores_service` (Catálogo de proveedores, MNT-25)
-* **Propósito:** Proveedores de service externo para elegir en la derivación en lugar de escribirlos a mano. Script SQL Server: `database/14_proveedores_service.sql`.
-
-| Campo | Tipo SQL | Nulo | Clave / Restricción | Descripción y Regla de Negocio |
-| :--- | :--- | :---: | :---: | :--- |
-| `id_proveedor` | `INT IDENTITY(1,1)` | No | **PK** | Identificador del proveedor. |
-| `nombre` | `VARCHAR(100)` | No | **UK** | Único; el servicio además compara sin mayúsculas ni espacios repetidos. |
-| `cuit` / `telefono` / `email` / `contacto` | `VARCHAR` | Sí | — | Datos de contacto; el CUIT se valida (11 dígitos). |
-| `activo` | `BIT` | No | `DEFAULT 1` | Baja lógica: un proveedor con órdenes no se elimina. |
-| `creado_el` | `DATETIME` | No | — | Fecha generada en el servicio. |
-
-`mantenimientos_equipos.id_proveedor` referencia al catálogo (FK en SQL Server); `proveedor_externo` se conserva como texto histórico. El texto libre de las órdenes externas existentes se migra al catálogo agrupando por nombre normalizado.
+### 3.9. Catálogo de proveedores (retirado)
+* El catálogo `proveedores_service` (MNT-25) se quitó: por ahora la entrega al taller pide solo nombre y contacto. `database/15_quitar_supuestos.sql` elimina la tabla y la FK `id_proveedor`.
 
 ---
 

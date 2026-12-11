@@ -90,7 +90,7 @@ flowchart TD
 **Flujo implementado en el sistema (módulo de Mantenimiento, épica MNT-00 / #26):** el circuito se registra en dos pasos para no perder el momento de la falla.
 
 1. **Reporte de falla** (Administración, Supervisor General o Supervisor de Área): la orden nace `REPORTADA`, el equipo queda bloqueado (`EN_MANTENIMIENTO`) y, si estaba con un paciente, el traslado se cierra sin exigir LT8.
-2. **Derivación** (Administración o Supervisor General): la orden pasa a `ABIERTA` con taller interno o externo, proveedor, folio del libro de actas y remito oficial (`0000-00000000`) si es externo. Desde la entrega corren los días en taller: semáforo verde (< 7), ámbar (7 a 14) y rojo (15 o más), recordatorio cada 7 días y reclamos con nota.
+2. **Entrega al taller** (Administración o Supervisor General): la orden pasa a `ABIERTA` con el nombre del taller y su contacto (por ahora no se pide remito, folio ni tipo de taller hasta definirlo con la usuaria). Desde la entrega corren los días en taller: semáforo verde (< 7), ámbar (7 a 14) y rojo (15 o más), recordatorio cada 7 días y reclamos con nota.
 3. **Recepción** (Técnico, Supervisor General o Administración): se ingresa la serie de la placa física; si no coincide, se bloquea el cierre y queda la marca de inconsistencia con su alerta. Reparado vuelve `DISPONIBLE` a su servicio; irreparable queda fuera de servicio hasta la baja patrimonial.
 
 El estado "En Taller" solo cambia por este circuito: la ficha del equipo no lo permite editar.

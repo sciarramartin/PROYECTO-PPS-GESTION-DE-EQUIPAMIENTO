@@ -203,7 +203,7 @@ FASE 2: MVP 2 - BLINDAJE DE TALLER Y MANTENIMIENTO (SEMANAS 4 A 6)
   * **Quiero:** Registrar la entrega de un equipo averiado a reparación especificando si es taller interno o derivación externa, vinculando el número de remito en papel y el folio del Libro de Entrega y Recibo del servicio,
   * **Para:** Eliminar el "agujero negro" de reparaciones y unificar digitalmente los cuadernos dispersos de UTI, Materno-Infantil y Trasplante.
 * **Criterios de Aceptación:**
-  1. El formulario solicita: Equipo, Falla declarada, Tipo de Taller (`INTERNO` / `EXTERNO`), Proveedor oficial (ej. Tecme, Leistung) y Número de Folio / Remito físico.
+  1. El formulario solicita: Equipo, Falla declarada, nombre del taller y contacto (la falla viaja como observación libre). *El tipo de taller, el proveedor del catálogo, el folio y el remito se retiraron hasta validarlos con la usuaria.*
   2. Genera una orden de mantenimiento abierta en la tabla `mantenimientos_equipos`.
   3. Descuenta la unidad del stock operativo del servicio propietario sin darlo de baja patrimonial.
 

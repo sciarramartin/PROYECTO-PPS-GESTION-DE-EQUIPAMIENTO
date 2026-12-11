@@ -41,9 +41,7 @@ USING (VALUES
     ('TALLER_LIMITE_DIAS', '15', 'ENTERO', 'Días en taller a partir de los cuales la orden se marca como demorada.'),
     ('RETENCION_AVISO_HORAS', '48', 'ENTERO', 'Horas de un equipo en sala a partir de las cuales se avisa la retención.'),
     ('RETENCION_CRITICA_HORAS', '72', 'ENTERO', 'Horas de un equipo en sala a partir de las cuales la retención es crítica.'),
-    ('SERVICE_AVISO_DIAS', '30', 'ENTERO', 'Días de anticipación para avisar el próximo service programado.'),
-    ('TURNO_DIURNO_DESDE', '07:00', 'TEXTO', 'Hora de inicio del turno diurno (lunes a viernes, formato HH:MM).'),
-    ('TURNO_DIURNO_HASTA', '19:00', 'TEXTO', 'Hora de fin del turno diurno, sin incluir (formato HH:MM).')
+    ('SERVICE_AVISO_DIAS', '', 'ENTERO', 'Días de anticipación para avisar el próximo service programado. Vacío = sin aviso.')
 ) AS origen ([clave], [valor], [tipo], [descripcion])
 ON destino.[clave] = origen.[clave]
 WHEN NOT MATCHED THEN
