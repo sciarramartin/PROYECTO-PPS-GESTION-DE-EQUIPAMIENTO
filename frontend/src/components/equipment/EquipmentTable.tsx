@@ -192,6 +192,13 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
             En Paciente
           </span>
         );
+      case 'PENDIENTE_TALLER':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200/80 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
+            Esperando taller
+          </span>
+        );
       case 'EN_MANTENIMIENTO':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 whitespace-nowrap">
@@ -340,6 +347,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   <option value="ALL">Estados (Todos)</option>
                   <option value="DISPONIBLE">● Disponibles</option>
                   <option value="EN_USO">● En Paciente</option>
+                  <option value="PENDIENTE_TALLER">● Esperando taller</option>
                   <option value="EN_MANTENIMIENTO">● En Taller</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-2 pointer-events-none" />
@@ -405,6 +413,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   <option value="ALL">Todos los Estados</option>
                   <option value="DISPONIBLE">● Disponibles</option>
                   <option value="EN_USO">● En Paciente</option>
+                  <option value="PENDIENTE_TALLER">● Esperando taller</option>
                   <option value="EN_MANTENIMIENTO">● En Taller</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" />
@@ -480,7 +489,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
 
             {selectedStatus !== 'ALL' && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
-                Estado: {selectedStatus === 'DISPONIBLE' ? 'Libre' : selectedStatus === 'EN_USO' ? 'En Paciente' : 'En Taller'}
+                Estado: {selectedStatus === 'DISPONIBLE' ? 'Libre' : selectedStatus === 'EN_USO' ? 'En Paciente' : selectedStatus === 'PENDIENTE_TALLER' ? 'Esperando taller' : 'En Taller'}
                 <button onClick={() => setSelectedStatus('ALL')} className="hover:text-slate-900 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
@@ -547,15 +556,6 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       {item.nombre_articulo}
                     </h4>
                     {getStatusBadge(item.estado_operativo)}
-                    {item.orden_activa_estado === 'REPORTADA' && (
-                      <span
-                        title={item.orden_activa_falla || 'Falla reportada'}
-                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
-                      >
-                        <AlertTriangle className="w-3 h-3" />
-                        Con falla
-                      </span>
-                    )}
                     {!!item.orden_activa_inconsistencia && (
                       <span
                         title="Hubo un intento de recepción del taller con otro número de serie"
@@ -760,15 +760,6 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   <td className="py-3 px-3">
                     <div className="flex flex-col items-center gap-1">
                       {getStatusBadge(item.estado_operativo)}
-                      {item.orden_activa_estado === 'REPORTADA' && (
-                        <span
-                          title={item.orden_activa_falla || 'Falla reportada'}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
-                        >
-                          <AlertTriangle className="w-3 h-3" />
-                          Con falla
-                        </span>
-                      )}
                       {!!item.orden_activa_inconsistencia && (
                         <span
                           title="Hubo un intento de recepción del taller con otro número de serie"

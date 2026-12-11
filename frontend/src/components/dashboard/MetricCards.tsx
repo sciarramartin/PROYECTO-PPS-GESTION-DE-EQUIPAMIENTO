@@ -114,7 +114,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
           </div>
 
           {/* Cuatro Métricas Globales Integradas */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
+          <div className={`grid grid-cols-2 gap-3 text-left ${(totales_globales.pendiente_taller ?? 0) > 0 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
             <div className="bg-slate-50/80 border border-slate-200/60 rounded-xl p-3">
               <span className="text-[11px] font-medium text-slate-500 block">Total de Equipos</span>
               <span className="text-2xl font-black text-slate-900 font-mono tracking-tight">
@@ -154,15 +154,6 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                 {totales_globales.en_mantenimiento}
               </span>
               <span className="text-[11px] text-amber-600 block mt-0.5">En reparación</span>
-              {(summary.fallas_reportadas ?? 0) > 0 && (
-                <span
-                  className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-[10px] font-black text-rose-700"
-                  title="Equipos con falla reportada que todavía no se entregaron al taller"
-                >
-                  <AlertTriangle className="w-3 h-3" />
-                  {summary.fallas_reportadas} con falla reportada
-                </span>
-              )}
               {(summary.taller_en_rojo ?? 0) > 0 && (
                 <button
                   type="button"
@@ -175,6 +166,22 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
                 </button>
               )}
             </div>
+
+            {(totales_globales.pendiente_taller ?? 0) > 0 && (
+              <div
+                className="col-span-2 sm:col-span-1 bg-orange-50/50 border border-orange-100 rounded-xl p-3"
+                title="Equipos con la falla reportada, ubicados en algún lugar, que todavía no se entregaron al taller"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500"></span>
+                  <span className="text-[11px] font-semibold text-orange-800">Esperando taller</span>
+                </div>
+                <span className="text-2xl font-black text-orange-700 font-mono tracking-tight">
+                  {totales_globales.pendiente_taller}
+                </span>
+                <span className="text-[11px] text-orange-600 block mt-0.5">Con falla, sin entregar</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

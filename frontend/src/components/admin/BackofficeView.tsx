@@ -33,6 +33,7 @@ import { InfoTip } from '../common/InfoTip';
 const STATUS_LABELS: Record<string, string> = {
   DISPONIBLE: 'Disponible',
   EN_USO: 'En Paciente',
+  PENDIENTE_TALLER: 'Esperando taller',
   EN_MANTENIMIENTO: 'En Taller',
   DE_BAJA: 'De Baja',
 };

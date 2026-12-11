@@ -1,4 +1,5 @@
-export type EstadoOperativo = 'DISPONIBLE' | 'EN_USO' | 'EN_MANTENIMIENTO' | 'DE_BAJA';
+/** PENDIENTE_TALLER ("Esperando taller"): con falla reportada y ubicado en algún lugar, todavía sin entregar al taller. */
+export type EstadoOperativo = 'DISPONIBLE' | 'EN_USO' | 'PENDIENTE_TALLER' | 'EN_MANTENIMIENTO' | 'DE_BAJA';
 export type TipoUbicacion = 'HABITACION' | 'DEPOSITO' | 'SERVICIO' | 'TALLER';
 
 export interface Equipment {
@@ -156,6 +157,7 @@ export interface CategorySummary {
   total: number;
   disponibles: number;
   en_uso: number;
+  pendiente_taller?: number;
   en_mantenimiento: number;
 }
 
@@ -166,6 +168,7 @@ export interface ServiceStockBreakdown {
   total_equipos: number;
   disponibles: number;
   en_uso: number;
+  pendiente_taller?: number;
   en_mantenimiento: number;
   bombas_totales: number;
   bombas_disponibles: number;
@@ -190,18 +193,21 @@ export interface DashboardSummary {
     total: number;
     disponibles: number;
     en_uso: number;
+    pendiente_taller?: number;
     en_mantenimiento: number;
   };
   respiradores: {
     total: number;
     disponibles: number;
     en_uso: number;
+    pendiente_taller?: number;
     en_mantenimiento: number;
   };
   totales_globales: {
     total_equipos: number;
     disponibles: number;
     en_uso: number;
+    pendiente_taller?: number;
     en_mantenimiento: number;
   };
   desglose_por_servicio: ServiceStockBreakdown[];

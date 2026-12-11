@@ -449,14 +449,14 @@ export const MobileScannerModal: React.FC<MobileScannerModalProps> = ({
                   </button>
                 )}
 
-              {detectedEquipment.estado_operativo === 'EN_MANTENIMIENTO' && (
+              {(detectedEquipment.estado_operativo === 'EN_MANTENIMIENTO' || detectedEquipment.estado_operativo === 'PENDIENTE_TALLER') && (
                 <button
                   type="button"
                   onClick={confirmAction}
                   className="w-full py-3.5 px-4 bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
                 >
                   <AlertTriangle className="w-4 h-4" />
-                  <span>Ver en Inventario (En Taller)</span>
+                  <span>Ver en Inventario ({detectedEquipment.estado_operativo === 'PENDIENTE_TALLER' ? 'Esperando taller' : 'En Taller'})</span>
                 </button>
               )}
 

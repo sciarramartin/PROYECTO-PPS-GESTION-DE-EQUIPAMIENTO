@@ -137,7 +137,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Taller',
         question: '¿Puedo poner un equipo "En Taller" o "En Paciente" editando la ficha?',
         answer:
-          'No. Esos estados cambian solo por sus circuitos (reporte de falla, préstamo, devolución, recepción del taller) para que siempre haya una orden o un traslado que los respalde. La ficha muestra el estado y un enlace a la orden o al traslado vigente.',
+          'No. Los estados "Esperando taller", "En Taller" y "En Paciente" cambian solo por sus circuitos (reporte de falla, entrega al taller, préstamo, devolución, recepción del taller) para que siempre haya una orden o un traslado que los respalde. La ficha muestra el estado y un enlace a la orden o al traslado vigente.',
       },
       {
         id: 'faq-1',
@@ -180,7 +180,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Estados y Limpieza',
         question: '¿Qué significan los colores Disponible, En Uso / En Paciente y En Service?',
         answer:
-          'Verde (Disponible): listo en depósito para entregar. Azul/Celeste (En Paciente): está asignado a una sala o cama activa. Naranja (En Taller): tiene una orden de mantenimiento abierta y no puede asignarse a pacientes hasta que se reciba reparado del taller.'
+          'Verde (Disponible): listo en depósito para entregar. Azul/Celeste (En Paciente): está asignado a una sala o cama activa. Naranja (Esperando taller): tiene la falla reportada, está bloqueado en el lugar que se eligió y todavía no se entregó al taller. Ámbar (En Taller): ya se entregó al taller y no puede asignarse a pacientes hasta que se reciba reparado.'
       },
       {
         id: 'faq-6',

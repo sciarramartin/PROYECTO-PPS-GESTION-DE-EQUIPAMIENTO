@@ -32,6 +32,7 @@ export type EquipmentFlow = 'DERIVAR' | 'RECIBIR' | 'TRASLADOS';
 const ESTADO_ETIQUETA: Record<EstadoOperativo, { texto: string; clase: string }> = {
   DISPONIBLE: { texto: 'Disponible', clase: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   EN_USO: { texto: 'En Paciente', clase: 'bg-blue-50 text-blue-700 border-blue-200' },
+  PENDIENTE_TALLER: { texto: 'Esperando taller', clase: 'bg-orange-50 text-orange-800 border-orange-200' },
   EN_MANTENIMIENTO: { texto: 'En Taller', clase: 'bg-amber-50 text-amber-800 border-amber-200' },
   DE_BAJA: { texto: 'De Baja', clase: 'bg-slate-100 text-slate-600 border-slate-300' },
 };
@@ -386,8 +387,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
               let accion: { flow: EquipmentFlow; label: string } | null = null;
               if (!equipment) {
                 texto = 'Todo equipo nuevo se da de alta Disponible. Después cambia de estado con un traslado o un reporte de falla.';
-              } else if (estado === 'EN_MANTENIMIENTO' && orden) {
-                texto = `En taller por la orden de mantenimiento #${orden} (${ordenEstado ?? 'activa'}).`;
+              } else if ((estado === 'EN_MANTENIMIENTO' || estado === 'PENDIENTE_TALLER') && orden) {
+                texto =
+                  estado === 'PENDIENTE_TALLER'
+                    ? `Esperando taller: falla reportada en la orden #${orden}${equipment.nombre_ubicacion_actual ? `, el equipo está en ${equipment.nombre_ubicacion_actual}` : ''}. Todavía no se entregó al taller.`
+                    : `En taller por la orden de mantenimiento #${orden} (${ordenEstado ?? 'activa'}).`;
                 if (ordenEstado === 'REPORTADA') accion = { flow: 'DERIVAR', label: `Ver orden #${orden} y derivar al taller` };
                 else if (ordenEstado === 'ABIERTA' || ordenEstado === 'EN_REPARACION') {
                   accion = { flow: 'RECIBIR', label: `Ver orden #${orden} y recibir del taller` };
