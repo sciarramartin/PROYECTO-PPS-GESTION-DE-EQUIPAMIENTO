@@ -233,6 +233,7 @@ A continuación se detalla la estructura física de cada tabla con sus tipos de 
 | `fecha_reporte` | `DATETIME` | No | — | Momento del reporte de falla. |
 | `usuario_reporta_id` | `NUMERIC(18,0)` (`INTEGER`) | No | **FK** → `usuarios` | Quién reportó la falla. |
 | `ubicacion_origen_id` | `INT` | Sí | **FK** → `ubicaciones` | De dónde salió el equipo. |
+| `ubicacion_espera_id` | `INT` | Sí | **FK** → `ubicaciones` | Dónde espera el equipo hasta entregarlo al taller (se elige al reportar la falla). Script `database/16_ubicacion_espera.sql`. |
 | `proveedor_externo` | `VARCHAR(100)` | Sí | — | Nombre del taller al que se entregó el equipo. |
 | `taller_contacto` | `VARCHAR(150)` | Sí | — | Contacto del taller (persona, teléfono o mail). Script `database/15_quitar_supuestos.sql`. |
 | `inconsistencia_serie` | `BIT` | No | `DEFAULT 0` | Hubo un intento de reingreso con otra serie (MNT-06). Queda marcada aunque luego se cierre bien. |

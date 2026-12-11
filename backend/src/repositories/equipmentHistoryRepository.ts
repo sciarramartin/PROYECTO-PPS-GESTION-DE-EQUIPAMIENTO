@@ -30,6 +30,7 @@ export interface HistoryMaintenanceRow {
   motivo_excepcion_serie: string | null;
   observaciones: string | null;
   nombre_ubicacion_origen: string | null;
+  nombre_ubicacion_espera: string | null;
   nombre_usuario_reporta: string | null;
   nombre_usuario_entrego: string | null;
   nombre_usuario_recibio: string | null;
@@ -76,11 +77,12 @@ export class EquipmentHistoryRepository {
               m.fecha_envio, m.fecha_reclamo, m.nota_reclamo, m.fecha_cierre,
               m.proveedor_externo, m.taller_contacto, m.resultado,
               m.inconsistencia_serie, m.motivo_excepcion_serie, m.observaciones,
-              uo.nombre AS nombre_ubicacion_origen,
+              uo.nombre AS nombre_ubicacion_origen, uesp.nombre AS nombre_ubicacion_espera,
               ur.nombre AS nombre_usuario_reporta, ue.nombre AS nombre_usuario_entrego,
               urc.nombre AS nombre_usuario_recibio
        FROM mantenimientos_equipos m
        LEFT JOIN ubicaciones uo ON uo.id_ubicacion = m.ubicacion_origen_id
+       LEFT JOIN ubicaciones uesp ON uesp.id_ubicacion = m.ubicacion_espera_id
        LEFT JOIN usuarios ur ON ur.id_usuarios = m.usuario_reporta_id
        LEFT JOIN usuarios ue ON ue.id_usuarios = m.usuario_entrego_id
        LEFT JOIN usuarios urc ON urc.id_usuarios = m.usuario_recibio_id

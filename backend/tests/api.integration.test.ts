@@ -625,8 +625,21 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(falla.status).toBe(201);
     expect(falla.body.equipo.ubicacion_actual_id).toBe(2);
     const id = falla.body.data.id_mantenimiento;
+    expect(falla.body.data.ubicacion_espera_id).toBe(2);
+    // La pantalla Taller ve dónde espera el equipo (y dónde está ahora)
+    const enLista = (await request(app).get('/api/mantenimientos?estado=activas').set(auth(guardiaToken))).body.data
+      .find((o: any) => o.id_mantenimiento === id);
+    expect(enLista.nombre_ubicacion_espera).toBeTruthy();
+    expect(enLista.nombre_ubicacion_actual).toBe(enLista.nombre_ubicacion_espera);
 
     await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken)).send({ taller_nombre: 'Taller de prueba' });
+    // El historial conserva dónde esperó: falla (→ espera) y entrega al taller (espera →)
+    const hist = (await request(app).get(`/api/equipos/${eq.id_equipo}/historial`).set(auth(adminToken))).body.data;
+    const evFalla = hist.find((e: any) => e.tipo === 'FALLA' && e.id_mantenimiento === id);
+    const evEntrega = hist.find((e: any) => e.tipo === 'DERIVACION' && e.id_mantenimiento === id);
+    expect(evFalla.destino).toBeTruthy();
+    expect(evFalla.detalle).toContain('hasta entregarlo al taller');
+    expect(evEntrega.origen).toBe(evFalla.destino);
     const malaDestino = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO', ubicacion_destino_id: 99999 });
     expect(malaDestino.status).toBe(400);

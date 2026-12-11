@@ -152,6 +152,7 @@ export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
     fecha_reporte TEXT NOT NULL,
     usuario_reporta_id INTEGER NOT NULL REFERENCES usuarios(id_usuarios),
     ubicacion_origen_id INTEGER REFERENCES ubicaciones(id_ubicacion),
+    ubicacion_espera_id INTEGER REFERENCES ubicaciones(id_ubicacion),
     tipo_taller TEXT CONSTRAINT ck_mantenimientos_tipo CHECK (tipo_taller IS NULL OR tipo_taller IN ('INTERNO', 'EXTERNO')),
     id_proveedor INTEGER,
     proveedor_externo TEXT,
@@ -248,6 +249,19 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
     if (!names.has('taller_contacto')) {
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN taller_contacto TEXT;');
     }
+    // Ubicación donde espera el equipo hasta que se lo entrega al taller (queda en el historial).
+    if (!names.has('ubicacion_espera_id')) {
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN ubicacion_espera_id INTEGER REFERENCES ubicaciones(id_ubicacion);');
+    }
+    // Órdenes reportadas antes de existir la columna y todavía sin entregar: el equipo espera donde está ahora
+    // (solo si ya se movió del lugar donde estaba al reportar la falla). Idempotente.
+    const colsEquipos = database.prepare("PRAGMA table_info('equipos_biomedicos')").all() as Array<{ name: string }>;
+    if (colsEquipos.some((c) => c.name === 'ubicacion_actual_id')) database.exec(`
+      UPDATE mantenimientos_equipos
+         SET ubicacion_espera_id = (SELECT e.ubicacion_actual_id FROM equipos_biomedicos e WHERE e.id_equipo = mantenimientos_equipos.id_equipo)
+       WHERE estado_orden = 'REPORTADA' AND ubicacion_espera_id IS NULL AND ubicacion_origen_id IS NOT NULL
+         AND (SELECT e.ubicacion_actual_id FROM equipos_biomedicos e WHERE e.id_equipo = mantenimientos_equipos.id_equipo) <> ubicacion_origen_id;
+    `);
     ensureMaintenanceIndexes(database);
     return;
   }

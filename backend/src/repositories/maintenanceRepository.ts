@@ -13,6 +13,10 @@ export interface MaintenanceOrderView extends MaintenanceOrder {
   nombre_usuario_entrego: string | null;
   nombre_usuario_recibio: string | null;
   nombre_ubicacion_origen: string | null;
+  /** Dónde esperó el equipo hasta entregarlo al taller. */
+  nombre_ubicacion_espera: string | null;
+  /** Dónde está el equipo ahora. */
+  nombre_ubicacion_actual: string | null;
 }
 
 export interface MaintenanceFilters {
@@ -33,7 +37,7 @@ export type MaintenanceWritable = Partial<Omit<MaintenanceOrder, 'id_mantenimien
 
 const WRITABLE: Array<keyof MaintenanceWritable> = [
   'estado_orden', 'tipo_mantenimiento', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
-  'ubicacion_origen_id', 'proveedor_externo', 'taller_contacto', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
+  'ubicacion_origen_id', 'ubicacion_espera_id', 'proveedor_externo', 'taller_contacto', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
   'fecha_ultimo_recordatorio', 'fecha_reclamo', 'nota_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
   'inconsistencia_serie', 'serie_intento_fallido', 'fecha_inconsistencia', 'motivo_excepcion_serie',
   'usuario_recibio_id', 'resultado', 'fecha_cierre', 'observaciones',
@@ -56,7 +60,9 @@ export class MaintenanceRepository {
       ur.nombre AS nombre_usuario_reporta,
       ue.nombre AS nombre_usuario_entrego,
       urc.nombre AS nombre_usuario_recibio,
-      uo.nombre AS nombre_ubicacion_origen
+      uo.nombre AS nombre_ubicacion_origen,
+      uesp.nombre AS nombre_ubicacion_espera,
+      uact.nombre AS nombre_ubicacion_actual
     FROM mantenimientos_equipos m
     INNER JOIN equipos_biomedicos e ON e.id_equipo = m.id_equipo
     INNER JOIN articulos a ON a.articulo = e.articulo_id
@@ -65,6 +71,8 @@ export class MaintenanceRepository {
     LEFT JOIN usuarios ue ON ue.id_usuarios = m.usuario_entrego_id
     LEFT JOIN usuarios urc ON urc.id_usuarios = m.usuario_recibio_id
     LEFT JOIN ubicaciones uo ON uo.id_ubicacion = m.ubicacion_origen_id
+    LEFT JOIN ubicaciones uesp ON uesp.id_ubicacion = m.ubicacion_espera_id
+    LEFT JOIN ubicaciones uact ON uact.id_ubicacion = e.ubicacion_actual_id
   `;
 
   findById(id: number): MaintenanceOrderView | null {
@@ -119,16 +127,17 @@ export class MaintenanceRepository {
     fecha_reporte: string;
     usuario_reporta_id: number;
     ubicacion_origen_id: number | null;
+    ubicacion_espera_id?: number | null;
     observaciones: string | null;
   }): number {
     const res = db.execute(
       `INSERT INTO mantenimientos_equipos (
         id_equipo, estado_orden, tipo_mantenimiento, falla_declarada,
-        fecha_reporte, usuario_reporta_id, ubicacion_origen_id, observaciones
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        fecha_reporte, usuario_reporta_id, ubicacion_origen_id, ubicacion_espera_id, observaciones
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.id_equipo, data.estado_orden, data.tipo_mantenimiento ?? 'CORRECTIVO', data.falla_declarada,
-        data.fecha_reporte, data.usuario_reporta_id, data.ubicacion_origen_id, data.observaciones,
+        data.fecha_reporte, data.usuario_reporta_id, data.ubicacion_origen_id, data.ubicacion_espera_id ?? null, data.observaciones,
       ]
     );
     return Number(res.lastInsertRowid);

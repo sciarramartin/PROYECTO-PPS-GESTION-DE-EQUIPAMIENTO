@@ -343,6 +343,7 @@ export class MaintenanceService {
         fecha_reporte: ahora,
         usuario_reporta_id: actor.id_usuarios,
         ubicacion_origen_id: eq.ubicacion_actual_id,
+        ubicacion_espera_id: esperaId,
         observaciones: cleanText(dto.observaciones, 500),
       });
 

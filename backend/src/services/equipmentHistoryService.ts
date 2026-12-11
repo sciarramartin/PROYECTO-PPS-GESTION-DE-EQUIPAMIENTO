@@ -186,8 +186,10 @@ export class EquipmentHistoryService {
         fecha: o.fecha_reporte,
         usuario: o.nombre_usuario_reporta,
         origen: o.nombre_ubicacion_origen,
-        destino: null,
-        detalle: `Orden #${id}: ${o.falla_declarada}`,
+        destino: o.nombre_ubicacion_espera,
+        detalle: `Orden #${id}: ${o.falla_declarada}${
+          o.nombre_ubicacion_espera ? ` — el equipo quedó en ${o.nombre_ubicacion_espera} hasta entregarlo al taller` : ''
+        }`,
         id_mantenimiento: id,
       });
       if (o.fecha_envio) {
@@ -197,7 +199,7 @@ export class EquipmentHistoryService {
           tipo: 'DERIVACION',
           fecha: o.fecha_envio,
           usuario: o.nombre_usuario_entrego,
-          origen: o.nombre_ubicacion_origen,
+          origen: o.nombre_ubicacion_espera ?? o.nombre_ubicacion_origen,
           destino: taller,
           detalle: `Orden #${id}: entregado a ${taller}${contacto}`,
           id_mantenimiento: id,
