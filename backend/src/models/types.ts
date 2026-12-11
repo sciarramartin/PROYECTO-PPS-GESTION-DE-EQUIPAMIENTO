@@ -306,6 +306,8 @@ export interface MaintenanceOrder {
 
 /** Paso 1: reporte rápido de falla (bloquea el equipo). */
 export interface CreateFailureReportDTO {
+  /** Ubicación donde queda el equipo hasta entregarlo al taller. */
+  ubicacion_espera_id?: number | null;
   id_equipo: number;
   falla_declarada: string;
   /** MNT-11: PREVENTIVO para un service programado (por defecto CORRECTIVO). */

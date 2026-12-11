@@ -260,6 +260,16 @@ export class MaintenanceService {
     return row?.id_ubicacion ?? null;
   }
 
+  /** Valida que la ubicación elegida exista y esté activa. */
+  private requireLocation(id: unknown, que: string): number {
+    const n = Number(id);
+    const row = n
+      ? db.queryOne<{ id_ubicacion: number }>('SELECT id_ubicacion FROM ubicaciones WHERE id_ubicacion = ? AND activo = 1', [n])
+      : undefined;
+    if (!row) throw BadRequestError(`${que} no existe o está inactiva.`);
+    return row.id_ubicacion;
+  }
+
   private workshopLocation(): number | null {
     const row = db.queryOne<{ id_ubicacion: number }>(
       `SELECT id_ubicacion FROM ubicaciones WHERE tipo_ubicacion = 'TALLER' AND activo = 1 ORDER BY id_ubicacion`
@@ -305,8 +315,10 @@ export class MaintenanceService {
       throw BadRequestError('Escribí la observación de la falla del equipo.');
     }
     const falla = texto || FALLA_PREVENTIVO;
+    const hayEspera = dto.ubicacion_espera_id !== undefined && dto.ubicacion_espera_id !== null;
 
     return db.transaction(() => {
+      const esperaId = hayEspera ? this.requireLocation(dto.ubicacion_espera_id, 'La ubicación de espera') : null;
       const eq = this.getEquipment(idEquipo);
       if (eq.estado_operativo === 'DE_BAJA') {
         throw ConflictError('El equipo está dado de baja patrimonial: no se puede reportar una falla.', { id_equipo: idEquipo });
@@ -349,7 +361,8 @@ export class MaintenanceService {
         );
       }
 
-      this.setEquipment(idEquipo, 'EN_MANTENIMIENTO', null, ahora);
+      // El equipo queda en la ubicación de espera elegida hasta que se lo entregue al taller.
+      this.setEquipment(idEquipo, 'EN_MANTENIMIENTO', esperaId, ahora);
       const creada = this.getOrder(id);
       this.log('INSERT', id, actor, { estado_operativo: eq.estado_operativo, movimiento_cerrado: mov?.id_movimiento ?? null }, creada, `Reporte de falla del equipo ${eq.numero_serie}`, correlationId);
       return this.toDTO(creada);
@@ -397,6 +410,8 @@ export class MaintenanceService {
       /** MNT-06: excepción por serie ilegible o inexistente (solo ADMIN, con motivo). */
       serie_ilegible?: boolean;
       motivo_excepcion_serie?: string | null;
+      /** Ubicación donde queda el equipo reparado (por defecto, su servicio base). */
+      ubicacion_destino_id?: number | null;
       /** MNT-11: tipo de mantenimiento realizado (por defecto, el de la orden). */
       tipo_mantenimiento?: string;
       /** MNT-11: fecha del service (YYYY-MM-DD); por defecto, hoy. */
@@ -462,7 +477,8 @@ export class MaintenanceService {
         ...(dto.observaciones ? { observaciones: cleanText(dto.observaciones, 500) } : {}),
       });
       if (resultado === 'REPARADO') {
-        this.setEquipment(o.id_equipo, 'DISPONIBLE', this.ownerLocation(eq), ahora);
+        const destino = dto.ubicacion_destino_id ? this.requireLocation(dto.ubicacion_destino_id, 'La ubicación de destino') : this.ownerLocation(eq);
+        this.setEquipment(o.id_equipo, 'DISPONIBLE', destino, ahora);
         this.registrarService(o.id_equipo, fechaService, (tipoIn ?? o.tipo_mantenimiento ?? 'CORRECTIVO') as string, ahora);
       }
       // IRREPARABLE: el equipo queda EN_MANTENIMIENTO hasta la baja patrimonial (MNT-24).

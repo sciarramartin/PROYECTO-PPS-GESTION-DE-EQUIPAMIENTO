@@ -612,6 +612,32 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     }
   });
 
+  it('MNT-04/06: la falla pide dónde espera el equipo y la recepción dónde queda', async () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[3];
+
+    const mala = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'No enciende', ubicacion_espera_id: 99999 });
+    expect(mala.status).toBe(400);
+
+    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'No enciende', ubicacion_espera_id: 2 });
+    expect(falla.status).toBe(201);
+    expect(falla.body.equipo.ubicacion_actual_id).toBe(2);
+    const id = falla.body.data.id_mantenimiento;
+
+    await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken)).send({ taller_nombre: 'Taller de prueba' });
+    const malaDestino = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO', ubicacion_destino_id: 99999 });
+    expect(malaDestino.status).toBe(400);
+    const ok = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
+      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO', ubicacion_destino_id: 3 });
+    expect(ok.status).toBe(200);
+    const ficha = (await request(app).get(`/api/equipos/${eq.id_equipo}`)).body.data;
+    expect(ficha.estado_operativo).toBe('DISPONIBLE');
+    expect(ficha.ubicacion_actual_id).toBe(3);
+  });
+
   it('MNT-06: reingreso con validación estricta de serie, inconsistencia auditada y excepción ADMIN', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const tecnico = await request(app).post('/api/auth/login').send({ login_name: 'pbassi', password: '1234' });
