@@ -25,6 +25,7 @@ import {
   History as HistoryIcon,
 } from 'lucide-react';
 import { Equipment, EstadoOperativo } from '../../types';
+import { CodigoEquipo } from './CodigoEquipo';
 
 export const formatEquipmentCode = (sticker: string | null | undefined): string => {
   if (!sticker) return '—';
@@ -538,9 +539,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
             >
               {/* Arriba: Código / Sticker + Nombre + Ubicación (ancho completo: el nombre se lee entero) */}
               <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                <span className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-mono font-bold text-xs bg-slate-900 text-white shrink-0 shadow-2xs">
-                  {formatEquipmentCode(item.numero_sticker)}
-                </span>
+                <CodigoEquipo className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-mono font-bold text-xs bg-slate-900 text-white shrink-0 shadow-2xs" texto={formatEquipmentCode(item.numero_sticker)} onClick={onOpenHistory ? () => onOpenHistory(item) : undefined} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h4 className="text-xs font-bold text-slate-900 leading-snug break-words">
@@ -704,9 +703,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                   {/* Código + nombre + serie en una sola celda */}
                   <td className="py-3 px-3">
                     <div className="flex items-start gap-2">
-                      <span className="shrink-0 inline-block px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 group-hover:bg-cpvs-blue group-hover:text-white transition-colors text-slate-700">
-                        {formatEquipmentCode(item.numero_sticker)}
-                      </span>
+                      <CodigoEquipo className="shrink-0 inline-block px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 group-hover:bg-cpvs-blue group-hover:text-white transition-colors text-slate-700" texto={formatEquipmentCode(item.numero_sticker)} onClick={onOpenHistory ? () => onOpenHistory(item) : undefined} />
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900 group-hover:text-cpvs-blue transition-colors break-words leading-snug">
                           {item.nombre_articulo}

@@ -17,6 +17,7 @@ import {
 import { Movement, Equipment } from '../../types';
 import { api } from '../../services/api';
 import { ErrorState, DEFAULT_CONNECTION_ERROR } from '../common/ErrorState';
+import { CodigoEquipo } from '../equipment/CodigoEquipo';
 
 type UsageTone = 'ok' | 'warn' | 'critical';
 
@@ -64,14 +65,23 @@ interface MovementsViewProps {
   /** MNT-04: reportar falla desde "Equipos en Sala". */
   onOpenFaultModal?: (eq: Equipment) => void;
   equipmentList: Equipment[];
+  /** Abre la trazabilidad del equipo al tocar su código. */
+  onOpenHistory?: (eq: Equipment) => void;
 }
 
 export const MovementsView: React.FC<MovementsViewProps> = ({
   onOpenLoanModal,
   onOpenReturnModal,
   onOpenFaultModal,
-  equipmentList
+  equipmentList,
+  onOpenHistory,
 }) => {
+  const abrirHistorial = onOpenHistory
+    ? (idEquipo: number) => {
+        const eq = equipmentList.find((e) => e.id_equipo === idEquipo);
+        if (eq) onOpenHistory(eq);
+      }
+    : undefined;
   const [subTab, setSubTab] = useState<'activos' | 'historial'>('activos');
   const [activeMovements, setActiveMovements] = useState<Movement[]>([]);
   const [historyMovements, setHistoryMovements] = useState<Movement[]>([]);
@@ -349,9 +359,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                       <tr key={mov.id_movimiento} className="hover:bg-slate-50/70 transition-colors align-top">
                         <td className="py-3 px-3">
                           <div className="flex items-start gap-2">
-                            <span className="shrink-0 inline-block px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-900 text-white shadow-2xs">
-                              {formatEquipmentCode(mov.numero_sticker)}
-                            </span>
+                            <CodigoEquipo className="shrink-0 inline-block px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-900 text-white shadow-2xs" texto={formatEquipmentCode(mov.numero_sticker)} onClick={abrirHistorial ? () => abrirHistorial(mov.id_equipo) : undefined} />
                             <div className="min-w-0">
                               <span className="font-bold text-slate-900 block break-words leading-snug">{mov.nombre_articulo}</span>
                               <span className="font-mono text-[11px] text-slate-500 break-all">SN: {mov.numero_serie}</span>
@@ -410,9 +418,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                   >
                     {/* Izquierda: Código + Nombre + Ubicación */}
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <span className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-mono font-bold text-xs bg-slate-900 text-white shadow-2xs shrink-0">
-                        {formatEquipmentCode(mov.numero_sticker)}
-                      </span>
+                      <CodigoEquipo className="inline-flex items-center justify-center px-2 py-1 rounded-lg font-mono font-bold text-xs bg-slate-900 text-white shadow-2xs shrink-0" texto={formatEquipmentCode(mov.numero_sticker)} onClick={abrirHistorial ? () => abrirHistorial(mov.id_equipo) : undefined} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <h4 className="text-xs font-bold text-slate-900 leading-snug break-words">
@@ -472,9 +478,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                   <div key={mov.id_movimiento} className="p-3.5 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 text-slate-800 shrink-0">
-                          {formatEquipmentCode(mov.numero_sticker)}
-                        </span>
+                        <CodigoEquipo className="px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 text-slate-800 shrink-0" texto={formatEquipmentCode(mov.numero_sticker)} onClick={abrirHistorial ? () => abrirHistorial(mov.id_equipo) : undefined} />
                         <div className="min-w-0">
                           <h4 className="text-xs font-bold text-slate-900 truncate">{mov.nombre_articulo}</h4>
                           <p className="font-mono text-[11px] text-slate-400">SN: {mov.numero_serie}</p>
@@ -531,9 +535,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                   {filteredHistory.map((mov) => (
                     <tr key={mov.id_movimiento} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-3 text-center">
-                        <span className="inline-block px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] bg-slate-100 text-slate-800 whitespace-nowrap">
-                          {formatEquipmentCode(mov.numero_sticker)}
-                        </span>
+                        <CodigoEquipo className="inline-block px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] bg-slate-100 text-slate-800 whitespace-nowrap" texto={formatEquipmentCode(mov.numero_sticker)} onClick={abrirHistorial ? () => abrirHistorial(mov.id_equipo) : undefined} />
                       </td>
 
                       <td className="py-3 px-3 min-w-0 break-words">
