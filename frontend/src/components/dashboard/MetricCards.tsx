@@ -8,10 +8,9 @@ interface MetricCardsProps {
   /** MNT-08: abre la pantalla Taller desde el contador de órdenes en rojo. */
   onOpenWorkshop?: () => void;
   /** MNT-12: abre el reporte de habilitación por servicio. */
-  onOpenHabilitacion?: () => void;
 }
 
-export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCategory, onOpenWorkshop, onOpenHabilitacion }) => {
+export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCategory, onOpenWorkshop }) => {
   if (!summary) {
     return (
       <div className="space-y-4 animate-pulse">
@@ -180,30 +179,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ summary, onFilterCateg
         </div>
       </div>
 
-      {/* MNT-12: habilitación ministerial */}
-      {summary.habilitacion && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-slate-800">Habilitación ministerial</p>
-              <p className="text-[11px] text-slate-500">
-                <strong className="text-emerald-700">{summary.habilitacion.habilitados}</strong> habilitados ·{' '}
-                <strong className="text-amber-700">{summary.habilitacion.en_tramite}</strong> en trámite / fuera de planilla
-              </p>
-            </div>
-          </div>
-          {onOpenHabilitacion && (
-            <button
-              type="button"
-              onClick={onOpenHabilitacion}
-              className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200 cursor-pointer"
-            >
-              Ver reporte por servicio
-            </button>
-          )}
-        </div>
-      )}
+      {/* La tarjeta de habilitación ministerial se retiró del tablero hasta confirmar con la usuaria si la quiere (ver preguntas). */}
 
       {/* ======================================================== */}
       {/* 2. TIPOS DE EQUIPOS CON INDICADORES CIRCULARES            */}
