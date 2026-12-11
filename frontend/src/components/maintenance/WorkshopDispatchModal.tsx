@@ -169,6 +169,11 @@ export const WorkshopDispatchModal: React.FC<WorkshopDispatchModalProps> = ({
               </div>
               <span className="text-xs font-mono text-slate-500 shrink-0">SN: {equipment.numero_serie}</span>
             </div>
+            {equipment.nombre_ubicacion_actual && (
+              <p className="text-xs text-slate-600">
+                Está en: <strong>{equipment.nombre_ubicacion_actual}</strong>
+              </p>
+            )}
             {(orden?.falla_declarada || equipment.orden_activa_falla) && (
               <p className="text-xs text-rose-700 font-semibold">Falla: {orden?.falla_declarada || equipment.orden_activa_falla}</p>
             )}

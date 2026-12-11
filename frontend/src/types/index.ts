@@ -485,6 +485,10 @@ export interface MaintenanceOrder {
   nombre_usuario_reporta: string | null;
   ubicacion_origen_id: number | null;
   nombre_ubicacion_origen: string | null;
+  /** Dónde esperó el equipo hasta entregarlo al taller. */
+  nombre_ubicacion_espera?: string | null;
+  /** Dónde está el equipo ahora. */
+  nombre_ubicacion_actual?: string | null;
   /** Nombre del taller al que se entregó el equipo. */
   proveedor_externo: string | null;
   taller_contacto: string | null;

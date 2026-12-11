@@ -337,6 +337,14 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
               <dt className="text-slate-500">Servicio</dt>
               <dd className="text-slate-800 font-semibold truncate">{o.nombre_servicio_propietario || '—'}</dd>
+              <dt className="text-slate-500">Ubicación</dt>
+              <dd className="text-slate-800 font-semibold truncate">
+                {o.nombre_ubicacion_actual || '—'}
+                {o.estado_orden === 'REPORTADA' && <span className="block text-[11px] font-normal text-amber-700">Esperando la entrega al taller</span>}
+                {o.estado_orden !== 'REPORTADA' && o.nombre_ubicacion_espera && (
+                  <span className="block text-[11px] font-normal text-slate-500">Esperó en: {o.nombre_ubicacion_espera}</span>
+                )}
+              </dd>
               <dt className="text-slate-500">Estado</dt>
               <dd className="text-slate-800">{ESTADO_ORDEN[o.estado_orden] || o.estado_orden}</dd>
               <dt className="text-slate-500">Taller</dt>
@@ -370,18 +378,20 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
         <div className="hidden md:block bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <table className="w-full table-fixed text-xs">
             <colgroup>
-              <col className="w-[21%]" />
+              <col className="w-[19%]" />
+              <col className="w-[9%]" />
+              <col className="w-[11%]" />
               <col className="w-[10%]" />
-              <col className="w-[10%]" />
-              <col className="w-[8%]" />
-              <col className="w-[27%]" />
-              <col className="w-[8%]" />
-              <col className="w-[16%]" />
+              <col className="w-[7%]" />
+              <col className="w-[22%]" />
+              <col className="w-[7%]" />
+              <col className="w-[15%]" />
             </colgroup>
             <thead className="bg-slate-50 text-slate-600 text-left">
               <tr>
                 <th className="px-3 py-2 font-bold">Equipo</th>
                 <th className="px-3 py-2 font-bold">Servicio</th>
+                <th className="px-3 py-2 font-bold">Ubicación</th>
                 <th className="px-3 py-2 font-bold">Taller</th>
                 <th className="px-3 py-2 font-bold">Contacto</th>
                 <th className="px-3 py-2 font-bold">Días</th>
@@ -403,6 +413,14 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                     <Reincidente o={o} />
                   </td>
                   <td className="px-3 py-2 text-slate-700 break-words">{o.nombre_servicio_propietario || '—'}</td>
+                  <td className="px-3 py-2 text-slate-700 break-words">
+                    <span className="font-semibold">{o.nombre_ubicacion_actual || '—'}</span>
+                    {o.estado_orden === 'REPORTADA' ? (
+                      <span className="block text-[11px] text-amber-700">Esperando la entrega al taller</span>
+                    ) : (
+                      o.nombre_ubicacion_espera && <span className="block text-[11px] text-slate-500">Esperó en: {o.nombre_ubicacion_espera}</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-slate-700 break-words">{o.proveedor_externo || '—'}</td>
                   <td className="px-3 py-2 text-slate-700 break-words">{o.taller_contacto || '—'}</td>
                   <td className="px-3 py-2">
