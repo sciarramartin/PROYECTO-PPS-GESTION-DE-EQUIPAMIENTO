@@ -7,6 +7,7 @@ const controller = new UserController();
 
 router.use(authenticate, requireRole(['ADMIN']));
 
+router.get('/roles', controller.getRoles);
 router.get('/', controller.getAll);
 router.post('/', controller.create);
 router.put('/:id', controller.update);

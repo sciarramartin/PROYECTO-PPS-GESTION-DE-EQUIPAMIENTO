@@ -1237,6 +1237,17 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await request(app).delete(`/api/equipos/${idFicticio}`).set(auth(adminToken))).status).toBe(200);
   });
 
+  it('El Backoffice muestra qué puede hacer cada rol (solo ADMIN)', async () => {
+    expect((await request(app).get('/api/usuarios/roles').set('Authorization', `Bearer ${guardiaToken}`)).status).toBe(403);
+    const res = await request(app).get('/api/usuarios/roles').set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    const porRol = Object.fromEntries(res.body.data.map((r: any) => [r.rol, r.permisos]));
+    expect(Object.keys(porRol).sort()).toEqual(['ADMIN', 'SUPERVISOR_AREA', 'SUPERVISOR_GENERAL', 'TECNICO']);
+    expect(porRol.ADMIN.length).toBeGreaterThan(porRol.SUPERVISOR_GENERAL.length);
+    expect(porRol.TECNICO).toContain('Recibir equipos del taller y cerrar órdenes');
+    expect(porRol.TECNICO).not.toContain('Entregar equipos al taller');
+  });
+
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {
     // Crear artículo nuevo con categoría MONITOR
     const art = await request(app)

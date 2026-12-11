@@ -1,8 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
+import { permisosPorRol } from '../config/permissions';
 import { UserService } from '../services/userService';
 
 export class UserController {
   private service = new UserService();
+
+  getRoles = (_req: Request, res: Response): void => {
+    res.json({ success: true, data: permisosPorRol() });
+  };
 
   getAll = (_req: Request, res: Response, next: NextFunction): void => {
     try {
