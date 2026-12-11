@@ -14,7 +14,10 @@ interface WorkshopReturnModalProps {
   locationList?: Location[];
   /** Para reconocer si lo escaneado es la etiqueta de otro equipo. */
   equipmentList?: Equipment[];
-  onSuccess: (message: string, resultado: MaintenanceResult) => void;
+  /** El usuario puede registrar traslados (ofrece llevar el equipo recibido a una sala). */
+  puedeTrasladar?: boolean;
+  /** irATraslado: abrir el formulario de traslado con este equipo ya elegido. */
+  onSuccess: (message: string, resultado: MaintenanceResult, opciones?: { irATraslado: boolean }) => void;
   isAuthenticated: boolean;
   /** Solo ADMIN puede usar la excepción por serie ilegible. */
   isAdmin: boolean;
@@ -39,6 +42,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   equipment,
   locationList = [],
   equipmentList = [],
+  puedeTrasladar = false,
   onSuccess,
   isAuthenticated,
   isAdmin,
@@ -50,6 +54,9 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   // Qué se leyó con la cámara (para avisar al instante si corresponde al equipo de la orden)
   const [lectura, setLectura] = useState<{ tipo: 'serie' | 'etiqueta_propia' | 'etiqueta_otra' | 'desconocido'; texto: string; otro?: string } | null>(null);
   const [destinoId, setDestinoId] = useState<number | ''>('');
+  // Equipo confirmado con la etiqueta QR (alcanza, no hace falta la serie)
+  const [verificadoEtiqueta, setVerificadoEtiqueta] = useState<string | null>(null);
+  const [despues, setDespues] = useState<'traslado' | 'dejar'>('dejar');
   const [resultado, setResultado] = useState<MaintenanceResult>('REPARADO');
   const [observaciones, setObservaciones] = useState('');
   // MNT-11: tipo de mantenimiento realizado y fecha del service
@@ -68,6 +75,8 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
       setSerie('');
       setEscaneando(false);
       setLectura(null);
+      setVerificadoEtiqueta(null);
+      setDespues(puedeTrasladar ? 'traslado' : 'dejar');
       setDestinoId('');
       setResultado('REPARADO');
       setObservaciones('');
@@ -104,16 +113,20 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
         });
       if (n === normalizarSerie(equipment.numero_serie)) {
         setSerie(texto);
+        setVerificadoEtiqueta(null);
         setLectura({ tipo: 'serie', texto });
       } else if (coincideCon(equipment, false)) {
-        setLectura({ tipo: 'etiqueta_propia', texto });
+        setVerificadoEtiqueta(texto);
+        setLectura(null);
       } else {
         const otro = equipmentList.find((e) => e.id_equipo !== equipment.id_equipo && coincideCon(e, true));
         if (otro) {
+          setVerificadoEtiqueta(null);
           setLectura({ tipo: 'etiqueta_otra', texto, otro: `${formatEquipmentCode(otro.numero_sticker)} · ${otro.nombre_articulo}` });
         } else {
           // No se reconoce: se completa el campo para que se vea y el servidor haga la verificación final.
           setSerie(texto);
+          setVerificadoEtiqueta(null);
           setLectura({ tipo: 'desconocido', texto });
         }
       }
@@ -134,30 +147,36 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
     if (!equipment.orden_activa_id) return setError('El equipo no tiene una orden de taller abierta.');
     if (ilegible) {
       if (!motivoIlegible.trim()) return setError('Indicá por qué no se puede verificar la serie.');
-    } else if (!serie.trim()) {
-      return setError('Ingresá o escaneá el número de serie de la placa del equipo.');
+    } else if (!serie.trim() && !verificadoEtiqueta) {
+      return setError('Escaneá la etiqueta QR del equipo o ingresá su número de serie.');
     }
 
     try {
       setLoading(true);
       setError(null);
       await api.receiveMaintenance(equipment.orden_activa_id, {
-        numero_serie_verificado: ilegible ? undefined : serie.trim(),
+        // La serie escrita manda; si no hay, alcanza con la etiqueta QR (el servidor la valida).
+        numero_serie_verificado: ilegible ? undefined : serie.trim() || undefined,
+        ...(!ilegible && !serie.trim() && verificadoEtiqueta ? { codigo_etiqueta: verificadoEtiqueta } : {}),
         resultado,
         ...(tipoMant ? { tipo_mantenimiento: tipoMant } : {}),
         fecha_service: fechaService || undefined,
-        ...(resultado === 'REPARADO' && destinoId ? { ubicacion_destino_id: Number(destinoId) } : {}),
+        ...(resultado === 'REPARADO' && despues === 'traslado' ? { mantener_ubicacion: true } : {}),
+        ...(resultado === 'REPARADO' && despues === 'dejar' && destinoId ? { ubicacion_destino_id: Number(destinoId) } : {}),
         observaciones: observaciones.trim() || null,
         ...(ilegible ? { serie_ilegible: true, motivo_excepcion_serie: motivoIlegible.trim() } : {}),
       });
       const code = formatEquipmentCode(equipment.numero_sticker);
       onSuccess(
         resultado === 'REPARADO'
-          ? `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE${
-              destinoId ? ` en ${locationList.find((l) => l.id_ubicacion === destinoId)?.nombre ?? 'la ubicación elegida'}` : ' en su servicio'
-            }.`
+          ? despues === 'traslado'
+            ? `${equipment.nombre_articulo} (${code}) recibido del taller. Elegí a dónde se lo lleva.`
+            : `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE${
+                destinoId ? ` en ${locationList.find((l) => l.id_ubicacion === destinoId)?.nombre ?? 'la ubicación elegida'}` : ' en su servicio'
+              }.`
           : `${equipment.nombre_articulo} (${code}) recibido como IRREPARABLE: queda fuera de servicio hasta la baja patrimonial.`,
-        resultado
+        resultado,
+        { irATraslado: resultado === 'REPARADO' && despues === 'traslado' }
       );
       onClose();
     } catch (err: any) {
@@ -275,68 +294,84 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
           ) : null}
 
           {!ilegible && (
-            <div className="space-y-1.5">
-              <label htmlFor="recibir-serie" className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                <ScanLine className="w-3.5 h-3.5" /> Número de serie de la placa
-              </label>
-              <div className="relative">
-                <input
-                  id="recibir-serie"
-                  value={serie}
-                  onChange={(e) => {
-                    setSerie(e.target.value);
-                    setLectura(null);
-                  }}
-                  autoComplete="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoFocus
-                  maxLength={50}
-                  placeholder="Escribí o escaneá la serie"
-                  className={`${inputCls} font-mono pr-14`}
-                />
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <ScanLine className="w-3.5 h-3.5" /> Verificá que es el equipo
+              </span>
+
+              {verificadoEtiqueta ? (
+                <div role="status" className="p-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-start gap-2">
+                  <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+                  <div className="text-xs flex-1">
+                    <p className="font-black">Equipo verificado con la etiqueta QR</p>
+                    <p>Es el equipo que se envió al taller. Ya podés confirmar la recepción; no hace falta la serie.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEscaneando(true)}
+                    className="text-[11px] font-bold text-emerald-800 underline cursor-pointer shrink-0"
+                  >
+                    Escanear de nuevo
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
                   onClick={() => setEscaneando(true)}
-                  title="Escanear la placa con la cámara"
-                  aria-label="Escanear el número de serie con la cámara"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg bg-teal-600 text-white hover:bg-teal-700 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 min-h-[52px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold cursor-pointer"
                 >
-                  <Camera className="w-5 h-5" />
+                  <Camera className="w-5 h-5" /> Escanear la etiqueta QR del equipo
                 </button>
-              </div>
+              )}
+
               {lectura && (
                 <div
-                  role={lectura.tipo === 'serie' || lectura.tipo === 'etiqueta_propia' ? 'status' : 'alert'}
+                  role={lectura.tipo === 'serie' ? 'status' : 'alert'}
                   className={`text-[11px] font-bold flex items-start gap-1.5 rounded-lg p-2 border ${
-                    lectura.tipo === 'serie'
-                      ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                      : lectura.tipo === 'etiqueta_propia'
-                        ? 'text-sky-800 bg-sky-50 border-sky-200'
-                        : 'text-rose-800 bg-rose-50 border-rose-200'
+                    lectura.tipo === 'serie' ? 'text-emerald-800 bg-emerald-50 border-emerald-200' : 'text-rose-800 bg-rose-50 border-rose-200'
                   }`}
                 >
-                  {lectura.tipo === 'serie' ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  ) : lectura.tipo === 'etiqueta_propia' ? (
-                    <ScanLine className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  ) : (
-                    <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  )}
+                  {lectura.tipo === 'serie' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" /> : <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />}
                   <span>
                     {lectura.tipo === 'serie' && 'Leída con la cámara: coincide con la serie del equipo de la orden.'}
-                    {lectura.tipo === 'etiqueta_propia' &&
-                      'Leíste la etiqueta de este equipo: es el equipo correcto. Para cerrar la recepción falta la serie de la placa del fabricante (escribila o escaneala).'}
                     {lectura.tipo === 'etiqueta_otra' &&
                       `Esa es la etiqueta de OTRO equipo (${lectura.otro}). Revisá que sea el equipo que volvió del taller.`}
                     {lectura.tipo === 'desconocido' &&
-                      `Leído: «${lectura.texto}». No coincide con la serie registrada de este equipo ni es una etiqueta conocida. Revisá la placa.`}
+                      `Leído: «${lectura.texto}». No es la etiqueta ni la serie de este equipo. Revisá que sea el correcto.`}
                   </span>
                 </div>
               )}
-              <p className="text-[11px] text-slate-400">
-                Copiá la serie de la placa física del equipo, no de la orden. Mayúsculas y espacios no importan.
-              </p>
+
+              <div className="space-y-1">
+                <label htmlFor="recibir-serie" className="text-[11px] font-semibold text-slate-500 block">
+                  O escribí la serie de la placa {verificadoEtiqueta && <span className="font-normal">(opcional)</span>}
+                </label>
+                <div className="relative">
+                  <input
+                    id="recibir-serie"
+                    value={serie}
+                    onChange={(e) => {
+                      setSerie(e.target.value);
+                      setLectura(null);
+                    }}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    maxLength={50}
+                    placeholder="Número de serie"
+                    className={`${inputCls} font-mono pr-14`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setEscaneando(true)}
+                    title="Escanear con la cámara"
+                    aria-label="Escanear con la cámara"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
+                  >
+                    <Camera className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -368,27 +403,59 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
           )}
 
           {resultado === 'REPARADO' && (
-            <div className="space-y-1.5">
-              <label htmlFor="recibir-destino" className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" /> ¿Dónde queda hasta su próximo traslado?
-              </label>
-              <select
-                id="recibir-destino"
-                value={destinoId}
-                onChange={(e) => setDestinoId(e.target.value ? Number(e.target.value) : '')}
-                className={`${inputCls} cursor-pointer`}
-              >
-                <option value="">En su servicio base ({equipment.nombre_servicio_propietario})</option>
-                {locationList
-                  .filter((l) => l.activo)
-                  .sort((a, b) => a.nombre.localeCompare(b.nombre))
-                  .map((l) => (
-                    <option key={l.id_ubicacion} value={l.id_ubicacion}>
-                      {l.nombre}
-                    </option>
-                  ))}
-              </select>
-              <p className="text-[11px] text-slate-400">Queda disponible ahí hasta que lo asignes a una sala o paciente.</p>
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" /> ¿Qué hacés con el equipo ahora?
+              </span>
+              <div className="space-y-1.5" role="radiogroup" aria-label="Qué hacer con el equipo recibido">
+                {puedeTrasladar && (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={despues === 'traslado'}
+                    onClick={() => setDespues('traslado')}
+                    className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
+                      despues === 'traslado' ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/20' : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <span className="block text-xs font-bold text-slate-800">Llevarlo ahora a una sala o cama</span>
+                    <span className="block text-[11px] text-slate-500">
+                      Se abre el formulario de traslado: sale del taller y queda en el historial de traslados.
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={despues === 'dejar'}
+                  onClick={() => setDespues('dejar')}
+                  className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
+                    despues === 'dejar' ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/20' : 'border-slate-200 bg-white'
+                  }`}
+                >
+                  <span className="block text-xs font-bold text-slate-800">Dejarlo en un lugar por ahora</span>
+                  <span className="block text-[11px] text-slate-500">Queda disponible ahí hasta que lo asignes a una sala o paciente.</span>
+                </button>
+              </div>
+              {despues === 'dejar' && (
+                <select
+                  id="recibir-destino"
+                  aria-label="Lugar donde queda el equipo"
+                  value={destinoId}
+                  onChange={(e) => setDestinoId(e.target.value ? Number(e.target.value) : '')}
+                  className={`${inputCls} cursor-pointer`}
+                >
+                  <option value="">En su servicio base ({equipment.nombre_servicio_propietario})</option>
+                  {locationList
+                    .filter((l) => l.activo)
+                    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+                    .map((l) => (
+                      <option key={l.id_ubicacion} value={l.id_ubicacion}>
+                        {l.nombre}
+                      </option>
+                    ))}
+                </select>
+              )}
             </div>
           )}
 

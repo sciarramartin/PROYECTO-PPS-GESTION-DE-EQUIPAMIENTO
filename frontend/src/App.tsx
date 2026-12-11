@@ -510,9 +510,12 @@ export const App: React.FC = () => {
     setIsWorkshopReturnOpen(true);
   };
 
-  const handleWorkshopReturnSuccess = (message: string, resultado: string) => {
+  const handleWorkshopReturnSuccess = async (message: string, resultado: string, opciones?: { irATraslado: boolean }) => {
     showToast(resultado === 'REPARADO' ? 'success' : 'warning', 'Recepción desde taller', message);
-    loadData();
+    const recibido = workshopReturnEquipment;
+    await loadData();
+    // Con el equipo ya disponible y todavía en el taller, se abre el traslado para elegir a dónde se lo lleva.
+    if (opciones?.irATraslado && recibido) handleOpenLoan(recibido);
   };
 
   const handleOpenLabel = (eq?: Equipment, batch?: Equipment[]) => {
@@ -900,6 +903,7 @@ export const App: React.FC = () => {
         equipment={workshopReturnEquipment}
         locationList={locations}
         equipmentList={equipment}
+        puedeTrasladar={!!currentUser && canRegisterMovements}
         onSuccess={handleWorkshopReturnSuccess}
         isAuthenticated={!!currentUser}
         isAdmin={currentUser?.rol === 'ADMIN'}

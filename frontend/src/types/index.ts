@@ -536,6 +536,10 @@ export interface DeriveDTO {
 }
 
 export interface ReceiveDTO {
+  /** Código leído de la etiqueta QR del equipo: alcanza para verificar que es el mismo equipo. */
+  codigo_etiqueta?: string;
+  /** Deja al equipo reparado en el taller, para llevarlo enseguida con un traslado. */
+  mantener_ubicacion?: boolean;
   /** Ubicación donde queda el equipo reparado (por defecto, su servicio base). */
   ubicacion_destino_id?: number | null;
   numero_serie_verificado?: string;

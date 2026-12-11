@@ -236,7 +236,7 @@ export const LoanModal: React.FC<LoanModalProps> = ({
                     <p className="text-[11px] font-mono text-slate-500">SN: {currentEquipment.numero_serie}</p>
                     <div className="flex items-center gap-1 text-[11px] text-slate-600 mt-0.5">
                       <Building className="w-3 h-3 text-cpvs-blue" />
-                      <span>Sale de: <strong>{currentEquipment.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}</strong></span>
+                      <span>Sale de: <strong>{(currentEquipment.nombre_ubicacion_actual || currentEquipment.nombre_servicio_propietario).replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}</strong></span>
                     </div>
                   </div>
                 </div>
