@@ -87,7 +87,34 @@ export const InfoTip: React.FC<InfoTipProps> = ({ texto, variante = 'esquina' })
     };
   }, [variante]);
 
-  const seguirCursor = (e: React.MouseEvent) => setPunto({ x: e.clientX, y: e.clientY, tactil: false });
+  // El círculo vive dentro de un botón que suele tener su propio "title": el navegador mostraría ese
+  // cuadradito además de esta burbuja. Se quita mientras el mouse está sobre el círculo y se restituye al salir.
+  const tituloNativo = useRef<{ el: Element; valor: string } | null>(null);
+  const ocultarTituloNativo = () => {
+    if (tituloNativo.current) return;
+    const el = ref.current?.closest('[title]');
+    const valor = el?.getAttribute('title');
+    if (el && valor !== null && valor !== undefined) {
+      tituloNativo.current = { el, valor };
+      el.removeAttribute('title');
+    }
+  };
+  const restituirTituloNativo = () => {
+    if (tituloNativo.current) {
+      tituloNativo.current.el.setAttribute('title', tituloNativo.current.valor);
+      tituloNativo.current = null;
+    }
+  };
+  useEffect(() => restituirTituloNativo, []);
+
+  const seguirCursor = (e: React.MouseEvent) => {
+    ocultarTituloNativo();
+    setPunto({ x: e.clientX, y: e.clientY, tactil: false });
+  };
+  const salirDelCirculo = () => {
+    restituirTituloNativo();
+    setPunto(null);
+  };
 
   const alTocar = (e: React.MouseEvent<HTMLSpanElement>) => {
     e.preventDefault();
@@ -108,7 +135,7 @@ export const InfoTip: React.FC<InfoTipProps> = ({ texto, variante = 'esquina' })
         aria-label={`Ayuda: ${texto}`}
         onMouseEnter={seguirCursor}
         onMouseMove={seguirCursor}
-        onMouseLeave={() => setPunto(null)}
+        onMouseLeave={salirDelCirculo}
         onClick={alTocar}
         className={`${
           variante === 'esquina'

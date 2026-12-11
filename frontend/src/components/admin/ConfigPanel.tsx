@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Save, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { api } from '../../services/api';
 import { ConfigItem } from '../../types';
+import { InfoTip } from '../common/InfoTip';
 
 interface ConfigPanelProps {
   onNotify: (type: 'success' | 'error' | 'info', title: string, message: string) => void;
@@ -123,10 +124,11 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
                       type="button"
                       disabled={!changed || savingKey === item.clave}
                       onClick={() => save(item)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      className="relative inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-cpvs-blue hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{savingKey === item.clave ? 'Guardando...' : 'Guardar'}</span>
+                      <InfoTip texto="Guarda el nuevo valor. Se aplica al instante, sin reiniciar, y queda registrado en Auditoría con el valor anterior." />
                     </button>
                     {changed && (
                       <button
@@ -136,9 +138,10 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({ onNotify }) => {
                           setDraft((d) => ({ ...d, [item.clave]: valorTexto(item) }));
                           setErrors((e) => ({ ...e, [item.clave]: '' }));
                         }}
-                        className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 bg-slate-100 cursor-pointer"
+                        className="relative p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 bg-slate-100 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
+                        <InfoTip texto="Descarta el cambio que escribiste y vuelve al valor guardado." />
                       </button>
                     )}
                   </div>
