@@ -1,12 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { X, PackageCheck, AlertCircle, ShieldAlert, ScanLine, CheckCircle2, XCircle } from 'lucide-react';
-import { Equipment, MaintenanceResult, MaintenanceType } from '../../types';
+import React, { useState, useEffect, useCallback } from 'react';
+import { X, PackageCheck, AlertCircle, ShieldAlert, ScanLine, CheckCircle2, XCircle, Camera, MapPin } from 'lucide-react';
+import { Equipment, Location, MaintenanceResult, MaintenanceType } from '../../types';
 import { api, ApiError } from '../../services/api';
+import { SerialScannerOverlay } from '../scanner/SerialScannerOverlay';
+
+const normalizarSerie = (s: string): string => s.replace(/\s+/g, '').toUpperCase();
 
 interface WorkshopReturnModalProps {
   isOpen: boolean;
   onClose: () => void;
   equipment: Equipment | null;
+  /** Ubicaciones donde puede quedar el equipo reparado. */
+  locationList?: Location[];
   onSuccess: (message: string, resultado: MaintenanceResult) => void;
   isAuthenticated: boolean;
   /** Solo ADMIN puede usar la excepción por serie ilegible. */
@@ -30,6 +35,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   isOpen,
   onClose,
   equipment,
+  locationList = [],
   onSuccess,
   isAuthenticated,
   isAdmin,
@@ -37,6 +43,10 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   suspendEscape = false,
 }) => {
   const [serie, setSerie] = useState('');
+  const [escaneando, setEscaneando] = useState(false);
+  // Serie leída con la cámara (para avisar al instante si coincide con el equipo de la orden)
+  const [leidaConCamara, setLeidaConCamara] = useState(false);
+  const [destinoId, setDestinoId] = useState<number | ''>('');
   const [resultado, setResultado] = useState<MaintenanceResult>('REPARADO');
   const [observaciones, setObservaciones] = useState('');
   // MNT-11: tipo de mantenimiento realizado y fecha del service
@@ -53,6 +63,9 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSerie('');
+      setEscaneando(false);
+      setLeidaConCamara(false);
+      setDestinoId('');
       setResultado('REPARADO');
       setObservaciones('');
       setTipoMant('');
@@ -74,7 +87,15 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, suspendEscape, discrepancia]);
 
+  const alLeerSerie = useCallback((texto: string) => {
+    setSerie(texto);
+    setLeidaConCamara(true);
+    setEscaneando(false);
+  }, []);
+
   if (!isOpen || !equipment) return null;
+
+  const coincide = serie.trim() !== '' && normalizarSerie(serie) === normalizarSerie(equipment.numero_serie);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,13 +120,16 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
         resultado,
         ...(tipoMant ? { tipo_mantenimiento: tipoMant } : {}),
         fecha_service: fechaService || undefined,
+        ...(resultado === 'REPARADO' && destinoId ? { ubicacion_destino_id: Number(destinoId) } : {}),
         observaciones: observaciones.trim() || null,
         ...(ilegible ? { serie_ilegible: true, motivo_excepcion_serie: motivoIlegible.trim() } : {}),
       });
       const code = formatEquipmentCode(equipment.numero_sticker);
       onSuccess(
         resultado === 'REPARADO'
-          ? `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE en su servicio.`
+          ? `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE${
+              destinoId ? ` en ${locationList.find((l) => l.id_ubicacion === destinoId)?.nombre ?? 'la ubicación elegida'}` : ' en su servicio'
+            }.`
           : `${equipment.nombre_articulo} (${code}) recibido como IRREPARABLE: queda fuera de servicio hasta la baja patrimonial.`,
         resultado
       );
@@ -229,18 +253,43 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
               <label htmlFor="recibir-serie" className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
                 <ScanLine className="w-3.5 h-3.5" /> Número de serie de la placa
               </label>
-              <input
-                id="recibir-serie"
-                value={serie}
-                onChange={(e) => setSerie(e.target.value)}
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                autoFocus
-                maxLength={50}
-                placeholder="Escribilo o escanealo con el lector"
-                className={`${inputCls} font-mono`}
-              />
+              <div className="relative">
+                <input
+                  id="recibir-serie"
+                  value={serie}
+                  onChange={(e) => {
+                    setSerie(e.target.value);
+                    setLeidaConCamara(false);
+                  }}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoFocus
+                  maxLength={50}
+                  placeholder="Escribí o escaneá la serie"
+                  className={`${inputCls} font-mono pr-14`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setEscaneando(true)}
+                  title="Escanear la placa con la cámara"
+                  aria-label="Escanear el número de serie con la cámara"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg bg-teal-600 text-white hover:bg-teal-700 cursor-pointer"
+                >
+                  <Camera className="w-5 h-5" />
+                </button>
+              </div>
+              {leidaConCamara && serie.trim() !== '' && (
+                coincide ? (
+                  <p role="status" className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Leída con la cámara: coincide con el equipo de la orden.
+                  </p>
+                ) : (
+                  <p role="alert" className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
+                    <ShieldAlert className="w-3.5 h-3.5" /> Leída con la cámara: NO coincide con el equipo de la orden. Revisá que sea el equipo correcto.
+                  </p>
+                )
+              )}
               <p className="text-[11px] text-slate-400">
                 Copiá la serie de la placa física del equipo, no de la orden. Mayúsculas y espacios no importan.
               </p>
@@ -272,6 +321,31 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
             <p className="text-[11px] text-rose-700">
               El equipo no vuelve a disponible. Queda fuera de servicio para tramitar la baja patrimonial.
             </p>
+          )}
+
+          {resultado === 'REPARADO' && (
+            <div className="space-y-1.5">
+              <label htmlFor="recibir-destino" className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" /> ¿Dónde queda hasta su próximo traslado?
+              </label>
+              <select
+                id="recibir-destino"
+                value={destinoId}
+                onChange={(e) => setDestinoId(e.target.value ? Number(e.target.value) : '')}
+                className={`${inputCls} cursor-pointer`}
+              >
+                <option value="">En su servicio base ({equipment.nombre_servicio_propietario})</option>
+                {locationList
+                  .filter((l) => l.activo)
+                  .sort((a, b) => a.nombre.localeCompare(b.nombre))
+                  .map((l) => (
+                    <option key={l.id_ubicacion} value={l.id_ubicacion}>
+                      {l.nombre}
+                    </option>
+                  ))}
+              </select>
+              <p className="text-[11px] text-slate-400">Queda disponible ahí hasta que lo asignes a una sala o paciente.</p>
+            </div>
           )}
 
           {resultado === 'REPARADO' && (
@@ -361,6 +435,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
           </div>
         </form>
       </div>
+      <SerialScannerOverlay isOpen={escaneando} onClose={() => setEscaneando(false)} onDetected={alLeerSerie} />
     </div>
   );
 };

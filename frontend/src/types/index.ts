@@ -514,6 +514,8 @@ export interface MaintenanceOrder {
 }
 
 export interface ReportFailureDTO {
+  /** Ubicación donde queda el equipo hasta entregarlo al taller. */
+  ubicacion_espera_id?: number | null;
   id_equipo: number;
   falla_declarada: string;
   observaciones?: string | null;
@@ -526,6 +528,8 @@ export interface DeriveDTO {
 }
 
 export interface ReceiveDTO {
+  /** Ubicación donde queda el equipo reparado (por defecto, su servicio base). */
+  ubicacion_destino_id?: number | null;
   numero_serie_verificado?: string;
   resultado: MaintenanceResult;
   /** MNT-11: tipo de mantenimiento realizado y fecha del service (AAAA-MM-DD). */

@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertTriangle, AlertCircle, Lock } from 'lucide-react';
-import { Equipment } from '../../types';
+import { Equipment, Location } from '../../types';
 import { api, ApiError } from '../../services/api';
 
 interface FaultReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   equipment: Equipment | null;
+  /** Ubicaciones donde puede esperar el equipo hasta entregarlo al taller. */
+  locationList?: Location[];
   onSuccess: (message: string) => void;
   /** Hay sesión iniciada con un rol que puede reportar fallas. */
   isAuthenticated: boolean;
@@ -24,18 +26,21 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
   isOpen,
   onClose,
   equipment,
+  locationList = [],
   onSuccess,
   isAuthenticated,
   onRequireLogin,
   suspendEscape = false,
 }) => {
   const [detalle, setDetalle] = useState('');
+  const [esperaId, setEsperaId] = useState<number | ''>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setDetalle('');
+      setEsperaId('');
       setError(null);
     }
   }, [isOpen, equipment]);
@@ -65,6 +70,10 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
       setError('Escribí la observación de la falla del equipo.');
       return;
     }
+    if (!esperaId) {
+      setError('Elegí a dónde se traslada el equipo hasta que se entregue al taller.');
+      return;
+    }
 
     try {
       setLoading(true);
@@ -72,6 +81,7 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
       const res = await api.reportFailure({
         id_equipo: equipment.id_equipo,
         falla_declarada: texto,
+        ubicacion_espera_id: Number(esperaId),
       });
       const orden = res.data;
       onSuccess(
@@ -160,6 +170,29 @@ export const FaultReportModal: React.FC<FaultReportModalProps> = ({
                   placeholder="Contá qué le pasa al equipo…"
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-600"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="falla-espera" className="text-[11px] font-bold text-slate-700 block">
+                  ¿A dónde se traslada hasta que se entregue al taller?
+                </label>
+                <select
+                  id="falla-espera"
+                  value={esperaId}
+                  onChange={(e) => setEsperaId(e.target.value ? Number(e.target.value) : '')}
+                  required
+                  className="w-full px-3 py-2.5 min-h-[44px] text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/30 focus:border-rose-600 cursor-pointer"
+                >
+                  <option value="">Elegí la ubicación…</option>
+                  {locationList
+                    .filter((l) => l.activo)
+                    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+                    .map((l) => (
+                      <option key={l.id_ubicacion} value={l.id_ubicacion}>
+                        {l.nombre}
+                      </option>
+                    ))}
+                </select>
               </div>
 
               <p className="text-[11px] text-slate-500 leading-snug">

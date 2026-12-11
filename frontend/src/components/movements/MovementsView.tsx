@@ -324,48 +324,56 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
           ) : (
             <>
               {/* VISTA DESKTOP: TABLA CON ENCABEZADOS CLAROS (No repite etiquetas) */}
-              <div className="hidden lg:block overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="hidden lg:block">
+                <table className="w-full table-fixed text-left border-collapse text-xs">
+                  <colgroup>
+                    <col className="w-[24%]" />
+                    <col className="w-[17%]" />
+                    <col className="w-[15%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[20%]" />
+                  </colgroup>
                   <thead>
-                    <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
-                      <th className="py-3 px-4 text-center w-28">N° / Código</th>
-                      <th className="py-3 px-4">Equipo Biomédico</th>
-                      <th className="py-3 px-4">Cama / Habitación Asignada</th>
-                      <th className="py-3 px-4">Servicio Base (Origen)</th>
-                      <th className="py-3 px-4">Horas de Uso en Sala</th>
-                      <th className="py-3 px-4">Enviado Por</th>
-                      <th className="py-3 px-4 text-center w-36">Acción</th>
+                    <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px]">
+                      <th className="py-3 px-3">Equipo</th>
+                      <th className="py-3 px-3">Cama / Habitación asignada</th>
+                      <th className="py-3 px-3">Servicio base (origen)</th>
+                      <th className="py-3 px-3">Horas de uso en sala</th>
+                      <th className="py-3 px-3">Enviado por</th>
+                      <th className="py-3 px-3 text-center">Acción</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredActive.map((mov) => (
-                      <tr key={mov.id_movimiento} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
-                          <span className="inline-block px-2.5 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-900 text-white shadow-2xs">
-                            {formatEquipmentCode(mov.numero_sticker)}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-4">
-                          <span className="font-bold text-slate-900 block">{mov.nombre_articulo}</span>
-                          <span className="font-mono text-[11px] text-slate-500">SN: {mov.numero_serie}</span>
-                        </td>
-
-                        <td className="py-3 px-4 font-semibold text-cpvs-blue whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-cpvs-cyan shrink-0" />
-                            <span>{mov.nombre_ubicacion_destino}</span>
+                      <tr key={mov.id_movimiento} className="hover:bg-slate-50/70 transition-colors align-top">
+                        <td className="py-3 px-3">
+                          <div className="flex items-start gap-2">
+                            <span className="shrink-0 inline-block px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-900 text-white shadow-2xs">
+                              {formatEquipmentCode(mov.numero_sticker)}
+                            </span>
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-900 block break-words leading-snug">{mov.nombre_articulo}</span>
+                              <span className="font-mono text-[11px] text-slate-500 break-all">SN: {mov.numero_serie}</span>
+                            </div>
                           </div>
                         </td>
 
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                          <div className="flex items-center gap-1">
-                            <Building className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>{mov.nombre_ubicacion_origen}</span>
+                        <td className="py-3 px-3 font-semibold text-cpvs-blue">
+                          <div className="flex items-start gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-cpvs-cyan shrink-0 mt-0.5" />
+                            <span className="break-words leading-snug">{mov.nombre_ubicacion_destino}</span>
                           </div>
                         </td>
 
-                        <td className="py-3 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 text-slate-600">
+                          <div className="flex items-start gap-1">
+                            <Building className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                            <span className="break-words leading-snug">{mov.nombre_ubicacion_origen}</span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3">
                           {renderUsageChip(mov)}
                           {mov.fecha_retorno_estimada && (
                             <span className="block text-[11px] text-slate-500 mt-1">
@@ -374,16 +382,18 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                           )}
                         </td>
 
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                          <div className="flex items-center gap-1 text-[11px]">
-                            <User className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span title="Registró la salida">{formatRegistro(mov.nombre_usuario_envia)}</span>
+                        <td className="py-3 px-3 text-slate-600">
+                          <div className="flex items-start gap-1 text-[11px]">
+                            <User className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                            <span className="break-words" title="Registró la salida">{formatRegistro(mov.nombre_usuario_envia)}</span>
                           </div>
                         </td>
 
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
-                          {renderReturnButton(mov)}
-                          {renderFaultButton(mov)}
+                        <td className="py-3 px-3">
+                          <div className="grid grid-cols-[96px_60px] justify-center gap-1 [&>button]:w-full [&>button]:justify-center [&>button]:!ml-0 [&>button]:min-h-[40px]">
+                            {renderReturnButton(mov)}
+                            {renderFaultButton(mov)}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -396,7 +406,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                 {filteredActive.map((mov) => (
                   <div 
                     key={mov.id_movimiento}
-                    className="p-3 sm:p-3.5 flex items-center justify-between gap-2.5 hover:bg-slate-50/80 transition-colors"
+                    className="p-3 sm:p-3.5 flex flex-col gap-2.5 hover:bg-slate-50/80 transition-colors"
                   >
                     {/* Izquierda: Código + Nombre + Ubicación */}
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -425,7 +435,7 @@ export const MovementsView: React.FC<MovementsViewProps> = ({
                     </div>
 
                     {/* Derecha: Botón Directo de Reingreso Sanitario */}
-                    <div className="shrink-0">
+                    <div className="grid grid-cols-2 gap-1.5 [&>button]:w-full [&>button]:justify-center [&>button]:!ml-0">
                       {renderReturnButton(mov, true)}
                       {renderFaultButton(mov, true)}
                     </div>

@@ -852,6 +852,7 @@ export const App: React.FC = () => {
         isOpen={isFaultModalOpen}
         onClose={() => setIsFaultModalOpen(false)}
         equipment={faultEquipment}
+        locationList={locations}
         onSuccess={handleFaultSuccess}
         isAuthenticated={!!currentUser}
         onRequireLogin={handleRequireLoginForMovement}
@@ -873,6 +874,7 @@ export const App: React.FC = () => {
         isOpen={isWorkshopReturnOpen}
         onClose={() => setIsWorkshopReturnOpen(false)}
         equipment={workshopReturnEquipment}
+        locationList={locations}
         onSuccess={handleWorkshopReturnSuccess}
         isAuthenticated={!!currentUser}
         isAdmin={currentUser?.rol === 'ADMIN'}

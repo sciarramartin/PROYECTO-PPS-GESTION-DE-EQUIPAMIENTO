@@ -585,11 +585,11 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
               </div>
 
               {/* Abajo: acciones directas */}
-              <div className="flex items-center justify-end gap-1.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px_40px_40px] gap-1 items-center">
                 {item.estado_operativo === 'DISPONIBLE' && (
                   <button
                     onClick={() => onOpenLoanModal?.(item)}
-                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Asignar a Sala"
                   >
                     <Zap className="w-3.5 h-3.5 text-amber-300" />
@@ -599,7 +599,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {item.estado_operativo === 'EN_USO' && (
                   <button
                     onClick={() => onOpenReturnModal?.(item)}
-                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200/60 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-cpvs-blue bg-blue-50 hover:bg-blue-100 border border-blue-200/60 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Reingreso Sanitario LT8"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
@@ -609,7 +609,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
                   <button
                     onClick={() => onOpenFaultModal(item)}
-                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="col-start-2 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title="Reportar falla y bloquear el equipo"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
@@ -619,7 +619,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
                   <button
                     onClick={() => onOpenDispatchModal(item)}
-                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="col-start-2 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title={`Derivar al taller (orden #${item.orden_activa_id})`}
                   >
                     <Truck className="w-3.5 h-3.5" />
@@ -629,7 +629,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
                   <button
                     onClick={() => onOpenWorkshopReturnModal(item)}
-                    className="px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                    className="col-start-1 row-start-1 w-full justify-center px-1.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 active:scale-95 transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                     title={`Recibir del taller (orden #${item.orden_activa_id})`}
                   >
                     <PackageCheck className="w-3.5 h-3.5" />
@@ -639,7 +639,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {onOpenHistory && (
                   <button
                     onClick={() => onOpenHistory(item)}
-                    className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                    className="col-start-3 row-start-1 p-2 w-full min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                     title="Ver historial del equipo"
                     aria-label={`Ver historial del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                   >
@@ -648,7 +648,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 )}
                 <button
                   onClick={() => onOpenLabelModal?.(item)}
-                  className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                  className="col-start-4 row-start-1 p-2 w-full min-h-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
                   title="Ver Etiqueta y QR"
                   aria-label={`Ver etiqueta y QR del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                 >
@@ -657,7 +657,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                 {isAdmin && (
                   <button
                     onClick={() => onOpenEditEquipment?.(item)}
-                    className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-cpvs-blue bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors cursor-pointer"
+                    className="col-start-5 row-start-1 p-2 w-full min-h-[44px] flex items-center justify-center text-cpvs-blue bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors cursor-pointer"
                     title="Editar ficha / Baja patrimonial"
                     aria-label={`Editar ficha del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                   >
@@ -673,193 +673,198 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
       {/* ======================================================== */}
       {/* VISTA DESKTOP (Tabla con Acciones Directas en Fila)       */}
       {/* ======================================================== */}
-      <div className="hidden lg:block overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="hidden lg:block">
+        <table className="w-full table-fixed text-left border-collapse text-xs">
+          <colgroup>
+            <col className="w-[24%]" />
+            <col className="w-[17%]" />
+            <col className="w-[15%]" />
+            <col className="w-[13%]" />
+            <col className="w-[31%]" />
+          </colgroup>
           <thead>
-            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px] whitespace-nowrap">
-              <th className="py-3 px-4 text-center w-28">N° / Código</th>
-              <th className="py-3 px-4">Equipo Biomédico</th>
-              <th className="py-3 px-4">N° Serie</th>
-              <th className="py-3 px-4">Servicio Base</th>
-              <th className="py-3 px-4 hidden xl:table-cell" title="Columna visible en pantallas anchas">Último / próximo service</th>
-              <th className="py-3 px-4">Ubicación Actual</th>
-              <th className="py-3 px-4 text-center">Estado</th>
-              <th className="py-3 px-4 text-center w-36">Acción Directa</th>
-              <th className="py-3 px-4 text-center w-16">Etiqueta</th>
+            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+              <th className="py-3 px-3">Equipo</th>
+              <th className="py-3 px-3">Servicio base / service</th>
+              <th className="py-3 px-3">Ubicación actual</th>
+              <th className="py-3 px-3 text-center">Estado</th>
+              <th className="py-3 px-3 text-center">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {filteredEquipment.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
                   No se encontraron equipos biomédicos para los filtros seleccionados.
                 </td>
               </tr>
             ) : (
               visibleEquipment.map((item) => (
-                <tr
-                  key={item.id_equipo}
-                  className="hover:bg-slate-50/70 transition-colors group"
-                >
-                  <td className="py-3 px-4 text-center">
-                    <span className="inline-block px-2.5 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 group-hover:bg-cpvs-blue group-hover:text-white transition-colors text-slate-700">
-                      {formatEquipmentCode(item.numero_sticker)}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 font-semibold text-slate-900 group-hover:text-cpvs-blue transition-colors">
-                    <span>{item.nombre_articulo}</span>
-                    {!item.es_propio && (
-                      <span
-                        className="ml-2 inline-block px-1.5 py-0.5 text-[11px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200/80"
-                        title={item.propietario_tercero ? `Tercero: ${item.propietario_tercero}` : 'Equipo de Tercero'}
-                      >
-                        Tercero{item.propietario_tercero ? `: ${item.propietario_tercero}` : ''}
+                <tr key={item.id_equipo} className="hover:bg-slate-50/70 transition-colors group align-top">
+                  {/* Código + nombre + serie en una sola celda */}
+                  <td className="py-3 px-3">
+                    <div className="flex items-start gap-2">
+                      <span className="shrink-0 inline-block px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 group-hover:bg-cpvs-blue group-hover:text-white transition-colors text-slate-700">
+                        {formatEquipmentCode(item.numero_sticker)}
                       </span>
-                    )}
-                  </td>
-
-                  <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
-                    {item.numero_serie}
-                  </td>
-
-                  <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                    {item.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}
-                  </td>
-
-                  <td className="py-3 px-4 whitespace-nowrap hidden xl:table-cell text-[11px]">
-                    {/* MNT-11: último y próximo service (columna opcional en escritorio) */}
-                    <span className="block text-slate-700">
-                      {item.ultimo_service_fecha ? formatFechaCorta(item.ultimo_service_fecha) : '—'}
-                      {item.tipo_ultimo_mantenimiento && (
-                        <span className="ml-1 text-slate-400">({item.tipo_ultimo_mantenimiento === 'PREVENTIVO' ? 'prev.' : 'corr.'})</span>
-                      )}
-                    </span>
-                    <span
-                      className={`block ${
-                        item.proximo_service_fecha && item.proximo_service_fecha < new Date().toISOString().slice(0, 10)
-                          ? 'text-rose-700 font-bold'
-                          : 'text-slate-500'
-                      }`}
-                    >
-                      Próx.: {item.proximo_service_fecha ? formatFechaCorta(item.proximo_service_fecha) : '—'}
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <div className="flex items-center gap-1.5 text-slate-800 font-medium">
-                      <MapPin className="w-3.5 h-3.5 text-cpvs-cyan shrink-0" />
-                      <span>{item.nombre_ubicacion_actual}</span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 group-hover:text-cpvs-blue transition-colors break-words leading-snug">
+                          {item.nombre_articulo}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500 break-all">SN: {item.numero_serie}</p>
+                        {!item.es_propio && (
+                          <span
+                            className="mt-0.5 inline-block px-1.5 py-0.5 text-[11px] font-bold rounded bg-amber-50 text-amber-700 border border-amber-200/80"
+                            title={item.propietario_tercero ? `Tercero: ${item.propietario_tercero}` : 'Equipo de Tercero'}
+                          >
+                            Tercero{item.propietario_tercero ? `: ${item.propietario_tercero}` : ''}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </td>
 
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
-                    {getStatusBadge(item.estado_operativo)}
-                    {item.orden_activa_estado === 'REPORTADA' && (
-                      <span
-                        title={item.orden_activa_falla || 'Falla reportada'}
-                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
-                      >
-                        <AlertTriangle className="w-3 h-3" />
-                        Con falla
-                      </span>
-                    )}
-                    {!!item.orden_activa_inconsistencia && (
-                      <span
-                        title="Hubo un intento de recepción del taller con otro número de serie"
-                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300"
-                      >
-                        <AlertTriangle className="w-3 h-3" />
-                        Serie inconsistente
-                      </span>
-                    )}
-                    {item.reincidente && (
-                      <span
-                        title={`${item.ingresos_taller_12m} ingresos a taller en los últimos 12 meses`}
-                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300"
-                      >
-                        <Repeat className="w-3 h-3" />
-                        Reincidente
-                      </span>
+                  {/* Servicio base + MNT-11: último y próximo service */}
+                  <td className="py-3 px-3">
+                    <p className="text-slate-700 break-words leading-snug">
+                      {item.nombre_servicio_propietario.replace('Taller Bioingeniería / Mantenimiento', 'Taller / Mantenimiento')}
+                    </p>
+                    {item.ultimo_service_fecha || item.proximo_service_fecha ? (
+                      <>
+                        <p className="mt-1 text-[11px] text-slate-600">
+                          Último: {item.ultimo_service_fecha ? formatFechaCorta(item.ultimo_service_fecha) : '—'}
+                          {item.tipo_ultimo_mantenimiento && (
+                            <span className="ml-1 text-slate-400">({item.tipo_ultimo_mantenimiento === 'PREVENTIVO' ? 'prev.' : 'corr.'})</span>
+                          )}
+                        </p>
+                        <p
+                          className={`text-[11px] ${
+                            item.proximo_service_fecha && item.proximo_service_fecha < new Date().toISOString().slice(0, 10)
+                              ? 'text-rose-700 font-bold'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          Próx.: {item.proximo_service_fecha ? formatFechaCorta(item.proximo_service_fecha) : '—'}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-slate-400">Service: sin registrar</p>
                     )}
                   </td>
 
-                  {/* Acciones Directas en Fila (Heurística 7: Eficiencia de Uso) */}
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
-                    {item.estado_operativo === 'DISPONIBLE' && (
-                      <button
-                        onClick={() => onOpenLoanModal?.(item)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-white text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 font-bold text-xs border border-slate-300 transition-all cursor-pointer active:scale-95"
-                        title="Asignar y trasladar este equipo a una sala"
-                        aria-label={`Asignar el equipo ${formatEquipmentCode(item.numero_sticker)} a una sala`}
-                      >
-                        <Zap className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Asignar</span>
-                      </button>
-                    )}
-
-                    {item.estado_operativo === 'EN_USO' && (
-                      <button
-                        onClick={() => onOpenReturnModal?.(item)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-blue-50 text-cpvs-blue hover:bg-cpvs-blue hover:text-white font-bold text-xs border border-blue-200/80 transition-all cursor-pointer active:scale-95"
-                        title="Reingreso del equipo al servicio base"
-                        aria-label={`Reingreso del equipo ${formatEquipmentCode(item.numero_sticker)}`}
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Reingreso</span>
-                      </button>
-                    )}
-
-                    {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
-                      <button
-                        onClick={() => onOpenFaultModal(item)}
-                        className="ml-1.5 inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white font-bold text-xs border border-rose-200 transition-all cursor-pointer active:scale-95"
-                        title="Reportar falla y bloquear el equipo"
-                        aria-label={`Reportar falla del equipo ${formatEquipmentCode(item.numero_sticker)}`}
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        <span>Falla</span>
-                      </button>
-                    )}
-
-                    {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
-                      <button
-                        onClick={() => onOpenDispatchModal(item)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-xs border border-amber-300 transition-all cursor-pointer active:scale-95"
-                        title={`Derivar al taller (orden #${item.orden_activa_id})`}
-                        aria-label={`Derivar al taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
-                      >
-                        <Truck className="w-3.5 h-3.5" />
-                        <span>Derivar</span>
-                      </button>
-                    )}
-
-                    {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
-                      <button
-                        onClick={() => onOpenWorkshopReturnModal(item)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[32px] rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white font-bold text-xs border border-teal-300 transition-all cursor-pointer active:scale-95"
-                        title={`Recibir del taller (orden #${item.orden_activa_id})`}
-                        aria-label={`Recibir del taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
-                      >
-                        <PackageCheck className="w-3.5 h-3.5" />
-                        <span>Recibir</span>
-                      </button>
-                    )}
-
-                    {item.estado_operativo === 'EN_MANTENIMIENTO' && !item.orden_activa_estado && (
-                      <span className="text-[11px] text-slate-500" title="Equipo en taller: no se puede asignar hasta recibir el alta técnica">
-                        No asignable
-                      </span>
-                    )}
+                  <td className="py-3 px-3">
+                    <div className="flex items-start gap-1.5 text-slate-800 font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-cpvs-cyan shrink-0 mt-0.5" />
+                      <span className="break-words leading-snug">{item.nombre_ubicacion_actual}</span>
+                    </div>
                   </td>
 
-                  {/* Icono de Etiqueta y QR + Edición Admin */}
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
+                  <td className="py-3 px-3">
+                    <div className="flex flex-col items-center gap-1">
+                      {getStatusBadge(item.estado_operativo)}
+                      {item.orden_activa_estado === 'REPORTADA' && (
+                        <span
+                          title={item.orden_activa_falla || 'Falla reportada'}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          Con falla
+                        </span>
+                      )}
+                      {!!item.orden_activa_inconsistencia && (
+                        <span
+                          title="Hubo un intento de recepción del taller con otro número de serie"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                          Serie inconsistente
+                        </span>
+                      )}
+                      {item.reincidente && (
+                        <span
+                          title={`${item.ingresos_taller_12m} ingresos a taller en los últimos 12 meses`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 text-purple-800 border border-purple-300"
+                        >
+                          <Repeat className="w-3 h-3" />
+                          Reincidente
+                        </span>
+                      )}
+                    </div>
+                  </td>
+
+                  {/* Acciones directas + historial, etiqueta y edición */}
+                  <td className="py-3 px-3">
+                    <div className="grid grid-cols-[100px_74px_40px_40px_40px] items-center justify-center gap-1">
+                      {item.estado_operativo === 'DISPONIBLE' && (
+                        <button
+                          onClick={() => onOpenLoanModal?.(item)}
+                          className="col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-white text-slate-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 font-bold text-xs border border-slate-300 transition-all cursor-pointer active:scale-95"
+                          title="Asignar y trasladar este equipo a una sala"
+                          aria-label={`Asignar el equipo ${formatEquipmentCode(item.numero_sticker)} a una sala`}
+                        >
+                          <Zap className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Asignar</span>
+                        </button>
+                      )}
+
+                      {item.estado_operativo === 'EN_USO' && (
+                        <button
+                          onClick={() => onOpenReturnModal?.(item)}
+                          className="col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-blue-50 text-cpvs-blue hover:bg-cpvs-blue hover:text-white font-bold text-xs border border-blue-200/80 transition-all cursor-pointer active:scale-95"
+                          title="Reingreso del equipo al servicio base"
+                          aria-label={`Reingreso del equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Reingreso</span>
+                        </button>
+                      )}
+
+                      {(item.estado_operativo === 'DISPONIBLE' || item.estado_operativo === 'EN_USO') && onOpenFaultModal && (
+                        <button
+                          onClick={() => onOpenFaultModal(item)}
+                          className="col-start-2 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white font-bold text-xs border border-rose-200 transition-all cursor-pointer active:scale-95"
+                          title="Reportar falla y bloquear el equipo"
+                          aria-label={`Reportar falla del equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>Falla</span>
+                        </button>
+                      )}
+
+                      {item.orden_activa_estado === 'REPORTADA' && onOpenDispatchModal && (
+                        <button
+                          onClick={() => onOpenDispatchModal(item)}
+                          className="col-start-2 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-600 hover:text-white font-bold text-xs border border-amber-300 transition-all cursor-pointer active:scale-95"
+                          title={`Derivar al taller (orden #${item.orden_activa_id})`}
+                          aria-label={`Derivar al taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Derivar</span>
+                        </button>
+                      )}
+
+                      {(item.orden_activa_estado === 'ABIERTA' || item.orden_activa_estado === 'EN_REPARACION') && onOpenWorkshopReturnModal && (
+                        <button
+                          onClick={() => onOpenWorkshopReturnModal(item)}
+                          className="col-start-1 row-start-1 flex w-full items-center justify-center gap-1 px-1.5 py-1.5 min-h-[40px] rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white font-bold text-xs border border-teal-300 transition-all cursor-pointer active:scale-95"
+                          title={`Recibir del taller (orden #${item.orden_activa_id})`}
+                          aria-label={`Recibir del taller el equipo ${formatEquipmentCode(item.numero_sticker)}`}
+                        >
+                          <PackageCheck className="w-3.5 h-3.5" />
+                          <span>Recibir</span>
+                        </button>
+                      )}
+
+                      {item.estado_operativo === 'EN_MANTENIMIENTO' && !item.orden_activa_estado && (
+                        <span className="col-start-1 col-span-2 row-start-1 text-center text-[11px] text-slate-500" title="Equipo en taller: no se puede asignar hasta recibir el alta técnica">
+                          No asignable
+                        </span>
+                      )}
+
                       {onOpenHistory && (
                         <button
                           onClick={() => onOpenHistory(item)}
-                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                          className="col-start-3 row-start-1 p-1.5 w-full min-h-[40px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                           title="Ver historial del equipo"
                           aria-label={`Ver historial del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
@@ -868,7 +873,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       )}
                       <button
                         onClick={() => onOpenLabelModal?.(item)}
-                        className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="col-start-4 row-start-1 p-1.5 w-full min-h-[40px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Ver / Imprimir etiqueta física autoadhesiva"
                         aria-label={`Ver o imprimir etiqueta del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                       >
@@ -877,7 +882,7 @@ export const EquipmentTable: React.FC<EquipmentTableProps> = ({
                       {isAdmin && (
                         <button
                           onClick={() => onOpenEditEquipment?.(item)}
-                          className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:text-cpvs-blue hover:bg-blue-50 transition-colors cursor-pointer"
+                          className="col-start-5 row-start-1 p-1.5 w-full min-h-[40px] flex items-center justify-center rounded-lg text-slate-500 hover:text-cpvs-blue hover:bg-blue-50 transition-colors cursor-pointer"
                           title="Editar ficha técnica / Baja patrimonial"
                           aria-label={`Editar ficha del equipo ${formatEquipmentCode(item.numero_sticker)}`}
                         >
