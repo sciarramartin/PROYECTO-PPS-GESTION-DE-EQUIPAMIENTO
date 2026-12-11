@@ -12,7 +12,7 @@ import {
 import { diasEntre, fechaClinica } from '../utils/fechas';
 import { AuthUser, UserRole } from '../models/types';
 import { NotFoundError, UnauthorizedError } from '../errors/AppError';
-import { nowDbTimestamp, parseDbTimestamp } from '../utils/turno';
+import { nowDbTimestamp, parseDbTimestamp } from '../utils/tiempo';
 import { ConfigService } from './configService';
 
 /** Tipos que el evaluador calcula hoy (el resto queda reservado para otras issues). */
@@ -186,11 +186,13 @@ export class AlertService {
   evaluar(ahora = new Date()): { creadas: number; resueltas: number } {
     const movs = this.repo.openMovements();
     const ordenes = this.repo.activeOrders();
+    const avisoService = this.config.getOptionalNumber('SERVICE_AVISO_DIAS');
     const deseadas = [
       ...evaluarRetencion(movs, ahora, this.config.getNumber('RETENCION_AVISO_HORAS'), this.config.getNumber('RETENCION_CRITICA_HORAS')),
       ...evaluarTaller(ordenes, ahora, this.config.getNumber('TALLER_RECORDATORIO_DIAS'), this.config.getNumber('TALLER_LIMITE_DIAS')),
       ...evaluarSerie(ordenes),
-      ...evaluarServiceProximo(this.repo.servicesDue(), fechaClinica(ahora), this.config.getNumber('SERVICE_AVISO_DIAS')),
+      // Sin intervalo configurado no hay aviso de service (no existe un valor por defecto).
+      ...(avisoService !== null ? evaluarServiceProximo(this.repo.servicesDue(), fechaClinica(ahora), avisoService) : []),
     ];
     const claves = new Set(deseadas.map((d) => d.clave_unica));
     const marca = nowDbTimestamp(ahora);

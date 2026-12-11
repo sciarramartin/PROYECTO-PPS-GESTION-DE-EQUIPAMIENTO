@@ -17,17 +17,14 @@ export interface HistoryMovementRow {
 export interface HistoryMaintenanceRow {
   id_mantenimiento: number;
   estado_orden: string;
-  criticidad: string | null;
   falla_declarada: string;
   fecha_reporte: string;
   fecha_envio: string | null;
   fecha_reclamo: string | null;
   nota_reclamo: string | null;
   fecha_cierre: string | null;
-  tipo_taller: string | null;
   proveedor_externo: string | null;
-  numero_remito_externo: string | null;
-  numero_acta_papel: string | null;
+  taller_contacto: string | null;
   resultado: string | null;
   inconsistencia_serie: number | string | null;
   motivo_excepcion_serie: string | null;
@@ -75,9 +72,9 @@ export class EquipmentHistoryRepository {
 
   maintenance(idEquipo: number): HistoryMaintenanceRow[] {
     return db.query<HistoryMaintenanceRow>(
-      `SELECT m.id_mantenimiento, m.estado_orden, m.criticidad, m.falla_declarada, m.fecha_reporte,
-              m.fecha_envio, m.fecha_reclamo, m.nota_reclamo, m.fecha_cierre, m.tipo_taller,
-              m.proveedor_externo, m.numero_remito_externo, m.numero_acta_papel, m.resultado,
+      `SELECT m.id_mantenimiento, m.estado_orden, m.falla_declarada, m.fecha_reporte,
+              m.fecha_envio, m.fecha_reclamo, m.nota_reclamo, m.fecha_cierre,
+              m.proveedor_externo, m.taller_contacto, m.resultado,
               m.inconsistencia_serie, m.motivo_excepcion_serie, m.observaciones,
               uo.nombre AS nombre_ubicacion_origen,
               ur.nombre AS nombre_usuario_reporta, ue.nombre AS nombre_usuario_entrego,

@@ -2,7 +2,7 @@ import { db } from '../config/database';
 import { Movement, CreateLoanDTO, CreateReturnDTO } from '../models/types';
 import { BadRequestError, ConflictError, NotFoundError, UnauthorizedError } from '../errors/AppError';
 import { ConfigService } from '../services/configService';
-import { addHoursDbTimestamp, nowDbTimestamp } from '../utils/turno';
+import { addHoursDbTimestamp, nowDbTimestamp } from '../utils/tiempo';
 
 export class MovementRepository {
   private config = new ConfigService();

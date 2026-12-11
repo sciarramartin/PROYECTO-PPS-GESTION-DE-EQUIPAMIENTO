@@ -3,7 +3,7 @@ import { AuditRepository } from '../repositories/auditRepository';
 import { db } from '../config/database';
 import { AuthUser } from '../models/types';
 import { BadRequestError, NotFoundError } from '../errors/AppError';
-import { nowDbTimestamp } from '../utils/turno';
+import { nowDbTimestamp } from '../utils/tiempo';
 
 /**
  * MNT-27 (#53): parámetros del sistema editables desde el Backoffice.
@@ -11,9 +11,17 @@ import { nowDbTimestamp } from '../utils/turno';
  * `configuracion_sistema` y se cachean en memoria; un cambio invalida la caché,
  * así que se refleja sin reiniciar el backend.
  */
-type ConfigDef =
-  | { tipo: 'ENTERO'; defecto: number; min: number; max: number; grupo: string; etiqueta: string; unidad: string }
-  | { tipo: 'HORA'; defecto: string; grupo: string; etiqueta: string };
+type ConfigDef = {
+  tipo: 'ENTERO';
+  /** null = sin configurar: el parámetro es opcional y su función queda desactivada. */
+  defecto: number | null;
+  min: number;
+  max: number;
+  grupo: string;
+  etiqueta: string;
+  unidad: string;
+  opcional?: boolean;
+};
 
 export const CONFIG_DEFS = {
   LT8_MINUTOS: { tipo: 'ENTERO', defecto: 15, min: 1, max: 120, grupo: 'Bioseguridad', etiqueta: 'Tiempo de contacto del LT8', unidad: 'minutos' },
@@ -22,9 +30,8 @@ export const CONFIG_DEFS = {
   TALLER_REINCIDENCIA_INGRESOS: { tipo: 'ENTERO', defecto: 3, min: 2, max: 20, grupo: 'Taller', etiqueta: 'Reincidencia: ingresos a taller en 12 meses', unidad: 'ingresos' },
   RETENCION_AVISO_HORAS: { tipo: 'ENTERO', defecto: 48, min: 1, max: 720, grupo: 'Retención en sala', etiqueta: 'Aviso de retención', unidad: 'horas' },
   RETENCION_CRITICA_HORAS: { tipo: 'ENTERO', defecto: 72, min: 1, max: 720, grupo: 'Retención en sala', etiqueta: 'Retención crítica', unidad: 'horas' },
-  SERVICE_AVISO_DIAS: { tipo: 'ENTERO', defecto: 30, min: 1, max: 365, grupo: 'Service', etiqueta: 'Aviso de próximo service', unidad: 'días' },
-  TURNO_DIURNO_DESDE: { tipo: 'HORA', defecto: '07:00', grupo: 'Turnos', etiqueta: 'Inicio del turno diurno (L-V)' },
-  TURNO_DIURNO_HASTA: { tipo: 'HORA', defecto: '19:00', grupo: 'Turnos', etiqueta: 'Fin del turno diurno (L-V)' },
+  // Sin valor por defecto: solo se avisa del próximo service si alguien configura el intervalo.
+  SERVICE_AVISO_DIAS: { tipo: 'ENTERO', defecto: null, opcional: true, min: 1, max: 365, grupo: 'Service', etiqueta: 'Aviso de próximo service (vacío = sin aviso)', unidad: 'días' },
 } satisfies Record<string, ConfigDef>;
 
 export type ConfigKey = keyof typeof CONFIG_DEFS;
@@ -33,14 +40,16 @@ type IntKey = { [K in ConfigKey]: (typeof CONFIG_DEFS)[K]['tipo'] extends 'ENTER
 /** Compatibilidad con MNT-22: valores por defecto expuestos al frontend. */
 export const CONFIG_DEFAULTS = Object.fromEntries(
   Object.entries(CONFIG_DEFS).map(([k, d]) => [k, d.defecto])
-) as Record<ConfigKey, string | number>;
+) as Record<ConfigKey, number | null>;
 
-export type PublicConfig = Record<string, string | number>;
+export type PublicConfig = Record<string, number | null>;
 
 export interface ConfigItem {
   clave: ConfigKey;
-  valor: string | number;
-  tipo: 'ENTERO' | 'HORA';
+  /** null = sin configurar (solo en parámetros opcionales). */
+  valor: number | null;
+  tipo: 'ENTERO';
+  opcional: boolean;
   grupo: string;
   etiqueta: string;
   unidad?: string;
@@ -52,8 +61,6 @@ export interface ConfigItem {
   actualizado_el: string | null;
 }
 
-const HORA_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
 let cache: Map<string, ConfigRow> | null = null;
 
 export function invalidateConfigCache(): void {
@@ -64,14 +71,11 @@ function isKey(clave: string): clave is ConfigKey {
   return Object.prototype.hasOwnProperty.call(CONFIG_DEFS, clave);
 }
 
-function parseStored(clave: ConfigKey, raw: string | undefined): string | number {
+function parseStored(clave: ConfigKey, raw: string | undefined): number | null {
   const def = CONFIG_DEFS[clave] as ConfigDef;
-  if (raw === undefined) return def.defecto;
-  if (def.tipo === 'ENTERO') {
-    const n = Number(raw);
-    return Number.isInteger(n) && n >= def.min && n <= def.max ? n : def.defecto;
-  }
-  return HORA_RE.test(raw) ? raw : def.defecto;
+  if (raw === undefined || raw.trim() === '') return def.defecto;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= def.min && n <= def.max ? n : def.defecto;
 }
 
 export class ConfigService {
@@ -85,12 +89,18 @@ export class ConfigService {
     return cache;
   }
 
-  get(clave: ConfigKey): string | number {
+  get(clave: ConfigKey): number | null {
     return parseStored(clave, this.rows().get(clave)?.valor);
   }
 
-  getNumber(clave: IntKey): number {
+  /** Parámetros obligatorios: siempre tienen un valor. */
+  getNumber(clave: Exclude<IntKey, 'SERVICE_AVISO_DIAS'>): number {
     return Number(this.get(clave));
+  }
+
+  /** Parámetros opcionales: null cuando no están configurados. */
+  getOptionalNumber(clave: 'SERVICE_AVISO_DIAS'): number | null {
+    return this.get(clave);
   }
 
   /** Minutos de contacto del producto LT8 (MNT-22). */
@@ -101,15 +111,6 @@ export class ConfigService {
   /** Texto corto del protocolo, p. ej. "LT8 (15 min)". */
   getLt8Label(): string {
     return `LT8 (${this.getLt8Minutes()} min)`;
-  }
-
-  /** Límites del turno diurno en minutos desde las 00:00 (MNT-03). */
-  getDayShiftMinutes(): { desde: number; hasta: number } {
-    const toMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
-    return {
-      desde: toMin(String(this.get('TURNO_DIURNO_DESDE'))),
-      hasta: toMin(String(this.get('TURNO_DIURNO_HASTA'))),
-    };
   }
 
   /** Parámetros que el frontend puede leer sin iniciar sesión. */
@@ -137,7 +138,10 @@ export class ConfigService {
         tipo: def.tipo,
         grupo: def.grupo,
         etiqueta: def.etiqueta,
-        ...(def.tipo === 'ENTERO' ? { unidad: def.unidad, min: def.min, max: def.max } : {}),
+        opcional: def.opcional === true,
+        unidad: def.unidad,
+        min: def.min,
+        max: def.max,
         descripcion: row?.descripcion ?? null,
         actualizado_por: row?.actualizado_por ?? null,
         nombre_actualizado_por: row?.nombre_actualizado_por ?? null,
@@ -151,39 +155,37 @@ export class ConfigService {
       throw NotFoundError(`El parámetro "${clave}" no existe.`);
     }
     const def = CONFIG_DEFS[clave] as ConfigDef;
+    // Un parámetro opcional se puede dejar vacío para desactivar su función.
+    const vacio = rawValue === null || rawValue === undefined || String(rawValue).trim() === '';
     let valor: string;
-    if (def.tipo === 'ENTERO') {
-      const n = typeof rawValue === 'number' ? rawValue : Number(String(rawValue ?? '').trim());
-      if (!Number.isInteger(n) || String(rawValue ?? '').trim() === '') {
+    if (vacio) {
+      if (!def.opcional) {
+        throw BadRequestError(`${def.etiqueta}: el valor debe ser un número entero.`);
+      }
+      valor = '';
+    } else {
+      const n = typeof rawValue === 'number' ? rawValue : Number(String(rawValue).trim());
+      if (!Number.isInteger(n)) {
         throw BadRequestError(`${def.etiqueta}: el valor debe ser un número entero.`);
       }
       if (n < def.min || n > def.max) {
         throw BadRequestError(`${def.etiqueta}: el valor debe estar entre ${def.min} y ${def.max} ${def.unidad}.`);
       }
       valor = String(n);
-    } else {
-      const h = String(rawValue ?? '').trim();
-      if (!HORA_RE.test(h)) {
-        throw BadRequestError(`${def.etiqueta}: usá el formato HH:MM (por ejemplo 07:00).`);
-      }
-      valor = h;
     }
 
     // Reglas entre parámetros relacionados
-    const next = (k: ConfigKey) => (k === clave ? (def.tipo === 'ENTERO' ? Number(valor) : valor) : this.get(k));
+    const next = (k: ConfigKey) => (k === clave ? (vacio ? null : Number(valor)) : this.get(k));
     if (Number(next('RETENCION_AVISO_HORAS')) >= Number(next('RETENCION_CRITICA_HORAS'))) {
       throw BadRequestError('El aviso de retención debe ser menor que la retención crítica.');
     }
     if (Number(next('TALLER_RECORDATORIO_DIAS')) > Number(next('TALLER_LIMITE_DIAS'))) {
       throw BadRequestError('El recordatorio de taller no puede ser mayor que el límite de permanencia.');
     }
-    if (String(next('TURNO_DIURNO_DESDE')) >= String(next('TURNO_DIURNO_HASTA'))) {
-      throw BadRequestError('El inicio del turno diurno debe ser anterior a su fin.');
-    }
 
     const anterior = this.get(clave);
     db.transaction(() => {
-      this.repository.upsert(clave, valor, def.tipo === 'ENTERO' ? 'ENTERO' : 'TEXTO', actor?.id_usuarios ?? null, nowDbTimestamp());
+      this.repository.upsert(clave, valor, 'ENTERO', actor?.id_usuarios ?? null, nowDbTimestamp());
       this.auditRepo.log({
         entidad: 'configuracion_sistema',
         entidad_id: null,
@@ -191,7 +193,7 @@ export class ConfigService {
         usuario_id: actor?.id_usuarios,
         usuario_nombre: actor?.nombre,
         datos_anteriores: { clave, valor: anterior },
-        datos_nuevos: { clave, valor: def.tipo === 'ENTERO' ? Number(valor) : valor },
+        datos_nuevos: { clave, valor: vacio ? null : Number(valor) },
         motivo: `Cambio de parámetro ${clave}`,
         correlation_id: correlationId,
       });

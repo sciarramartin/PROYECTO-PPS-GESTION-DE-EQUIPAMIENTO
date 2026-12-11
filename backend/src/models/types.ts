@@ -1,6 +1,3 @@
-import type { Turno } from '../utils/turno';
-
-export type { Turno };
 export type EstadoOperativo = 'DISPONIBLE' | 'EN_USO' | 'EN_MANTENIMIENTO' | 'DE_BAJA';
 export type TipoUbicacion = 'HABITACION' | 'DEPOSITO' | 'SERVICIO' | 'TALLER';
 
@@ -29,7 +26,6 @@ export interface Equipment {
   /** MNT-04: orden de mantenimiento activa (si la hay). */
   orden_activa_id?: number | null;
   orden_activa_estado?: string | null;
-  orden_activa_criticidad?: string | null;
   orden_activa_falla?: string | null;
   orden_activa_inconsistencia?: boolean | null;
   /** MNT-11 (#37): último y próximo service. */
@@ -178,8 +174,8 @@ export interface ServiceStockBreakdown {
 }
 
 export interface DashboardSummary {
-  /** MNT-04: órdenes REPORTADA con criticidad CRITICA. */
-  fallas_criticas: number;
+  /** MNT-04: equipos con falla reportada que todavía no se entregaron al taller. */
+  fallas_reportadas: number;
   /** MNT-08: órdenes activas que superan el límite de días en taller. */
   taller_en_rojo?: number;
   taller_en_ambar?: number;
@@ -233,10 +229,6 @@ export interface Movement {
   nombre_usuario_recibe?: string | null;
   estado_movimiento: EstadoMovimiento;
   observaciones?: string | null;
-  /** MNT-03: turno de la salida, calculado en el servidor (no editable). */
-  turno_salida?: Turno | null;
-  /** MNT-03: turno del retorno, calculado en el servidor (no editable). */
-  turno_retorno?: Turno | null;
 }
 
 export interface CreateLoanDTO {
@@ -256,11 +248,7 @@ export interface AuthUser {
   email: string | null;
   rol: UserRole;
   activo: 'S' | 'N';
-  /** MNT-03: turno habitual del operador (para organizar supervisores por turno). */
-  turno_asignado?: TurnoAsignado | null;
 }
-
-export type TurnoAsignado = Turno | 'ROTATIVO';
 
 export interface CreateReturnDTO {
   id_equipo: number;
@@ -274,8 +262,6 @@ export interface CreateReturnDTO {
 // MNT-01 (#27): órdenes de mantenimiento
 // ---------------------------------------------------------------------------
 export type MaintenanceStatus = 'REPORTADA' | 'ABIERTA' | 'EN_REPARACION' | 'CERRADA' | 'ANULADA';
-export type MaintenanceCriticality = 'CRITICA' | 'NORMAL';
-export type WorkshopType = 'INTERNO' | 'EXTERNO';
 export type MaintenanceResult = 'REPARADO' | 'IRREPARABLE';
 
 /** Estados en los que la orden está activa (una sola por equipo). */
@@ -285,25 +271,17 @@ export interface MaintenanceOrder {
   id_mantenimiento: number;
   id_equipo: number;
   estado_orden: MaintenanceStatus;
-  criticidad: MaintenanceCriticality | null;
   /** MNT-11 (#37): CORRECTIVO desde una falla, PREVENTIVO para services programados. */
   tipo_mantenimiento: MaintenanceType;
-  falla_codigo: string | null;
+  /** Observación de la falla (texto libre). */
   falla_declarada: string;
   fecha_reporte: string;
   usuario_reporta_id: number;
   ubicacion_origen_id: number | null;
-  /** Nulo hasta la derivación. */
-  tipo_taller: WorkshopType | null;
-  /** FK al catálogo de proveedores (MNT-25). */
-  id_proveedor: number | null;
+  /** Nombre del taller al que se entregó (columna histórica proveedor_externo). Nulo hasta la derivación. */
   proveedor_externo: string | null;
-  numero_remito_externo: string | null;
-  /** MNT-05: motivo cuando el remito no sigue el formato oficial 0000-00000000. */
-  motivo_excepcion_remito: string | null;
-  /** Servicio cuyo libro de actas se usó. */
-  libro_servicio_id: number | null;
-  numero_acta_papel: string | null;
+  /** Contacto del taller (persona, teléfono o mail). */
+  taller_contacto: string | null;
   /** Fecha de entrega física al taller; nula mientras está REPORTADA. */
   fecha_envio: string | null;
   usuario_entrego_id: number | null;
@@ -332,20 +310,17 @@ export interface CreateFailureReportDTO {
   falla_declarada: string;
   /** MNT-11: PREVENTIVO para un service programado (por defecto CORRECTIVO). */
   tipo_mantenimiento?: MaintenanceType;
-  falla_codigo?: string | null;
-  criticidad?: MaintenanceCriticality;
   observaciones?: string | null;
 }
 
 /** Paso 2: derivación (entrega física al taller). */
 export interface DeriveToWorkshopDTO {
-  tipo_taller: WorkshopType;
-  id_proveedor?: number | null;
-  proveedor_externo?: string | null;
-  numero_remito_externo?: string | null;
-  motivo_excepcion_remito?: string | null;
-  libro_servicio_id?: number | null;
-  numero_acta_papel?: string | null;
+  /** Nombre del taller (obligatorio). */
+  taller_nombre: string;
+  /** Contacto del taller (opcional). */
+  taller_contacto?: string | null;
+  /** Observación adicional de la entrega (opcional). */
+  observaciones?: string | null;
 }
 
 /** Reingreso desde el taller y cierre. */

@@ -6,31 +6,16 @@ import {
   AuthUser,
   CreateFailureReportDTO,
   DeriveToWorkshopDTO,
-  MaintenanceCriticality,
   MaintenanceResult,
   MaintenanceStatus,
-  WorkshopType,
 } from '../models/types';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../errors/AppError';
-import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
+import { nowDbTimestamp, parseDbTimestamp } from '../utils/tiempo';
 import { ConfigService } from './configService';
 import { EquipmentHistoryService } from './equipmentHistoryService';
-import { ProviderService } from './providerService';
 import { calcularProximoService, esFechaValida, fechaClinica } from '../utils/fechas';
 
-/** MNT-04: catálogo corto de fallas frecuentes. */
-export const FALLAS_CATALOGO: Record<string, { etiqueta: string; criticidad: MaintenanceCriticality }> = {
-  ALARMA_PRESION: { etiqueta: 'No alarma de presión', criticidad: 'CRITICA' },
-  VOLUMEN_MINIMO: { etiqueta: 'Falla de volumen mínimo', criticidad: 'CRITICA' },
-  DISPLAY: { etiqueta: 'Falla de pantalla / display', criticidad: 'NORMAL' },
-  NO_ENCIENDE: { etiqueta: 'No enciende', criticidad: 'NORMAL' },
-  BATERIA: { etiqueta: 'Batería / no mantiene carga', criticidad: 'NORMAL' },
-  OTRA: { etiqueta: 'Otra falla', criticidad: 'NORMAL' },
-};
-
 const STATUSES: MaintenanceStatus[] = ['REPORTADA', 'ABIERTA', 'EN_REPARACION', 'CERRADA', 'ANULADA'];
-const CRITICIDADES: MaintenanceCriticality[] = ['CRITICA', 'NORMAL'];
-const TALLERES: WorkshopType[] = ['INTERNO', 'EXTERNO'];
 const RESULTADOS: MaintenanceResult[] = ['REPARADO', 'IRREPARABLE'];
 const TIPOS_MANTENIMIENTO = ['PREVENTIVO', 'CORRECTIVO'];
 export const FALLA_PREVENTIVO = 'Service preventivo programado';
@@ -81,25 +66,21 @@ export interface MaintenanceOrderDTO extends MaintenanceOrderView {
   /** MNT-09: ingresos a taller del equipo en 12 meses y marca de reincidencia (listado y detalle). */
   ingresos_taller_12m?: number;
   reincidente?: boolean;
-  turno_reporte: Turno | null;
   /** MNT-05: services anteriores del mismo equipo (solo en el detalle). */
   services_anteriores?: MaintenanceOrderDTO[];
 }
 
 export interface MaintenanceListFilters {
   estado?: string;
-  tipo_taller?: string;
   id_equipo?: number;
-  remito?: string;
-  folio?: string;
   serie?: string;
+  /** Búsqueda por nombre del taller. */
+  taller?: string;
   antiguedad_min?: number;
   /** MNT-08: VERDE, AMBAR o ROJO (separados por coma). */
   semaforo?: string;
   /** MNT-08: servicio dueño del equipo. */
   deposito_id?: number;
-  /** MNT-25: historial de services por proveedor. */
-  id_proveedor?: number;
   /** MNT-08: solo "antiguedad" (más antiguas primero, por defecto). */
   orden?: string;
   limit?: number;
@@ -119,33 +100,6 @@ function cleanText(value: unknown, max = 255): string | null {
   const t = String(value).trim();
   if (!t) return null;
   return t.slice(0, max);
-}
-
-/** MNT-05 (#31): formato oficial del remito: 4 dígitos, guion, 8 dígitos. */
-export const REMITO_REGEX = /^\d{4}-\d{8}$/;
-
-/**
- * Valida el remito: si no sigue el formato oficial se admite solo con un motivo
- * de excepción. Devuelve los valores normalizados para guardar.
- */
-export function validarRemito(
-  remitoIn: unknown,
-  motivoIn: unknown,
-  obligatorio: boolean
-): { numero_remito_externo: string | null; motivo_excepcion_remito: string | null } {
-  const remito = cleanText(remitoIn, 50);
-  const motivo = cleanText(motivoIn, 255);
-  if (!remito) {
-    if (obligatorio) throw BadRequestError('Para un taller externo indicá el número de remito (formato 0000-00000000).');
-    return { numero_remito_externo: null, motivo_excepcion_remito: null };
-  }
-  if (REMITO_REGEX.test(remito)) return { numero_remito_externo: remito, motivo_excepcion_remito: null };
-  if (!motivo) {
-    throw BadRequestError(
-      `El remito "${remito}" no tiene el formato oficial 0000-00000000. Corregilo o indicá el motivo de la excepción.`
-    );
-  }
-  return { numero_remito_externo: remito, motivo_excepcion_remito: motivo };
 }
 
 function normalizeSerial(value: string): string {
@@ -178,7 +132,6 @@ export class MaintenanceService {
       semaforo: activa ? calcularSemaforo(dias, recordatorio, limite) : null,
       recordatorios_generados: activa ? generados : 0,
       proximo_recordatorio_en_dias: activa ? (generados + 1) * recordatorio - dias : null,
-      turno_reporte: calcularTurno(o.fecha_reporte, undefined, this.config.getDayShiftMinutes()),
     };
   }
 
@@ -220,20 +173,13 @@ export class MaintenanceService {
     if (estados?.some((e) => !STATUSES.includes(e as MaintenanceStatus))) {
       throw BadRequestError(`Estado inválido. Permitidos: ${STATUSES.join(', ')}`);
     }
-    const tipo = filters.tipo_taller ? filters.tipo_taller.toUpperCase() : undefined;
-    if (tipo && !TALLERES.includes(tipo as WorkshopType)) {
-      throw BadRequestError(`Tipo de taller inválido. Permitidos: ${TALLERES.join(', ')}`);
-    }
     const rows = this.repo
       .findMany({
         estados: estados as MaintenanceStatus[] | undefined,
-        tipo_taller: tipo as WorkshopType | undefined,
         id_equipo: filters.id_equipo,
-        remito: cleanText(filters.remito, 50) ?? undefined,
-        folio: cleanText(filters.folio, 50) ?? undefined,
         serie: cleanText(filters.serie, 50) ?? undefined,
+        taller: cleanText(filters.taller, 100) ?? undefined,
         deposito_id: filters.deposito_id && Number.isFinite(filters.deposito_id) ? filters.deposito_id : undefined,
-        id_proveedor: filters.id_proveedor && Number.isFinite(filters.id_proveedor) ? filters.id_proveedor : undefined,
         limit: filters.limit,
         offset: filters.offset,
       })
@@ -348,28 +294,17 @@ export class MaintenanceService {
     const actor = this.requireActor(actorIn);
     const idEquipo = Number(dto.id_equipo);
     if (!idEquipo) throw BadRequestError('Debe indicar el equipo con falla.');
-    const codigo = dto.falla_codigo ? String(dto.falla_codigo).trim().toUpperCase() : null;
-    if (codigo && !FALLAS_CATALOGO[codigo]) {
-      throw BadRequestError(`Tipo de falla inválido. Permitidos: ${Object.keys(FALLAS_CATALOGO).join(', ')}`);
-    }
     // MNT-11: una falla es CORRECTIVO; un service programado se carga como PREVENTIVO.
     const tipoMant = dto.tipo_mantenimiento ? String(dto.tipo_mantenimiento).toUpperCase() : 'CORRECTIVO';
     if (!TIPOS_MANTENIMIENTO.includes(tipoMant)) {
       throw BadRequestError(`Tipo de mantenimiento inválido. Permitidos: ${TIPOS_MANTENIMIENTO.join(', ')}`);
     }
-    const texto = cleanText(dto.falla_declarada);
-    if ((!codigo || codigo === 'OTRA') && !texto && tipoMant !== 'PREVENTIVO') {
-      throw BadRequestError('Describí brevemente la falla del equipo.');
+    // La falla es solo una observación de texto libre (sin catálogo ni criticidad).
+    const texto = cleanText(dto.falla_declarada, 500);
+    if (!texto && tipoMant !== 'PREVENTIVO') {
+      throw BadRequestError('Escribí la observación de la falla del equipo.');
     }
-    const falla = texto || (codigo ? FALLAS_CATALOGO[codigo].etiqueta : FALLA_PREVENTIVO);
-    const criticidad = dto.criticidad
-      ? (String(dto.criticidad).toUpperCase() as MaintenanceCriticality)
-      : codigo
-        ? FALLAS_CATALOGO[codigo].criticidad
-        : 'NORMAL';
-    if (!CRITICIDADES.includes(criticidad)) {
-      throw BadRequestError(`Criticidad inválida. Permitidas: ${CRITICIDADES.join(', ')}`);
-    }
+    const falla = texto || FALLA_PREVENTIVO;
 
     return db.transaction(() => {
       const eq = this.getEquipment(idEquipo);
@@ -389,9 +324,7 @@ export class MaintenanceService {
       const id = this.repo.insert({
         id_equipo: idEquipo,
         estado_orden: 'REPORTADA',
-        criticidad,
         tipo_mantenimiento: tipoMant,
-        falla_codigo: codigo,
         falla_declarada: falla,
         fecha_reporte: ahora,
         usuario_reporta_id: actor.id_usuarios,
@@ -426,45 +359,29 @@ export class MaintenanceService {
   // ------------------------------------------------------- 2. derivación
   derive(id: number, dto: DeriveToWorkshopDTO, actorIn?: AuthUser, correlationId?: string): MaintenanceOrderDTO {
     const actor = this.requireActor(actorIn);
-    const tipo = dto.tipo_taller ? (String(dto.tipo_taller).toUpperCase() as WorkshopType) : undefined;
-    if (!tipo || !TALLERES.includes(tipo)) {
-      throw BadRequestError(`Indicá el tipo de taller: ${TALLERES.join(' o ')}.`);
-    }
-    const acta = cleanText(dto.numero_acta_papel, 50);
-    if (!acta) throw BadRequestError('Indicá el folio del libro de actas en el que se registró la entrega.');
-    const libro = Number(dto.libro_servicio_id);
-    if (!libro) throw BadRequestError('Indicá el servicio cuyo libro de actas se usó.');
-    const idProveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
-    // MNT-25: con proveedor del catálogo se guarda también su nombre como texto (histórico).
-    const delCatalogo = idProveedor ? new ProviderService().requireActive(idProveedor) : null;
-    const proveedor = delCatalogo ? delCatalogo.nombre : cleanText(dto.proveedor_externo, 100);
-    if (tipo === 'EXTERNO' && !proveedor && !idProveedor) {
-      throw BadRequestError('Para un taller externo elegí el proveedor de service del catálogo.');
-    }
-    const remito = validarRemito(dto.numero_remito_externo, dto.motivo_excepcion_remito, tipo === 'EXTERNO');
+    // La derivación pide solo el nombre del taller y su contacto; el equipo y la falla ya están en la orden.
+    const nombre = cleanText(dto.taller_nombre, 100);
+    if (!nombre) throw BadRequestError('Indicá el nombre del taller.');
+    const contacto = cleanText(dto.taller_contacto, 150);
+    const nota = cleanText(dto.observaciones, 500);
 
     return db.transaction(() => {
       const o = this.getOrder(id);
       this.assertTransition(o, 'ABIERTA');
-      const ub = db.queryOne<{ id_ubicacion: number }>('SELECT id_ubicacion FROM ubicaciones WHERE id_ubicacion = ?', [libro]);
-      if (!ub) throw NotFoundError(`El servicio ${libro} del libro de actas no existe.`);
 
       const ahora = nowDbTimestamp();
       const cambios: MaintenanceWritable = {
         estado_orden: 'ABIERTA',
-        tipo_taller: tipo,
-        id_proveedor: idProveedor,
-        proveedor_externo: proveedor ?? (tipo === 'INTERNO' ? 'Taller Bioingeniería CPVS' : null),
-        ...remito,
-        numero_acta_papel: acta,
-        libro_servicio_id: libro,
+        proveedor_externo: nombre,
+        taller_contacto: contacto,
+        ...(nota ? { observaciones: o.observaciones ? `${o.observaciones} | ${nota}` : nota } : {}),
         fecha_envio: ahora,
         usuario_entrego_id: actor.id_usuarios,
       };
       this.repo.update(id, cambios);
       this.setEquipment(o.id_equipo, 'EN_MANTENIMIENTO', this.workshopLocation(), ahora);
       const despues = this.getOrder(id);
-      this.log('STATUS_CHANGE', id, actor, o, despues, `Derivación a taller ${tipo}`, correlationId);
+      this.log('STATUS_CHANGE', id, actor, o, despues, `Derivación al taller ${nombre}`, correlationId);
       return this.toDTO(despues);
     });
   }
@@ -662,10 +579,8 @@ export class MaintenanceService {
     dto: {
       estado_orden?: string;
       motivo_demora?: string | null;
-      numero_remito_externo?: string | null;
-      motivo_excepcion_remito?: string | null;
-      id_proveedor?: number | null;
-      proveedor_externo?: string | null;
+      taller_nombre?: string | null;
+      taller_contacto?: string | null;
       reclamo?: boolean;
       recordatorio?: boolean;
       observaciones?: string | null;
@@ -690,17 +605,8 @@ export class MaintenanceService {
         cambios.estado_orden = to;
       }
       if (dto.motivo_demora !== undefined) cambios.motivo_demora = cleanText(dto.motivo_demora);
-      if (dto.numero_remito_externo !== undefined) {
-        Object.assign(
-          cambios,
-          validarRemito(dto.numero_remito_externo, dto.motivo_excepcion_remito, o.tipo_taller === 'EXTERNO')
-        );
-      }
-      if (dto.id_proveedor !== undefined) {
-        cambios.id_proveedor = dto.id_proveedor ? Number(dto.id_proveedor) : null;
-        if (cambios.id_proveedor) cambios.proveedor_externo = new ProviderService().requireActive(cambios.id_proveedor).nombre;
-      }
-      if (dto.proveedor_externo !== undefined) cambios.proveedor_externo = cleanText(dto.proveedor_externo, 100);
+      if (dto.taller_nombre !== undefined) cambios.proveedor_externo = cleanText(dto.taller_nombre, 100);
+      if (dto.taller_contacto !== undefined) cambios.taller_contacto = cleanText(dto.taller_contacto, 150);
       if (dto.observaciones !== undefined) cambios.observaciones = cleanText(dto.observaciones, 500);
       if (dto.reclamo) cambios.fecha_reclamo = ahora;
       if (dto.recordatorio) cambios.fecha_ultimo_recordatorio = ahora;

@@ -52,12 +52,12 @@ describe('MNT-15: circuito falla → taller → reingreso', () => {
     expect(prestamo.status).toBe(201);
     expect((await ficha()).estado_operativo).toBe('EN_USO');
 
-    // 2. Falla crítica desde la cama: bloquea y cierra el traslado sin LT8
+    // 2. Falla desde la cama: bloquea y cierra el traslado sin LT8
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardia))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA_PRESION' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'No alarma de presión' });
     expect(falla.status).toBe(201);
     const id = falla.body.data.id_mantenimiento;
-    expect(falla.body.data).toMatchObject({ estado_orden: 'REPORTADA', criticidad: 'CRITICA', tipo_mantenimiento: 'CORRECTIVO' });
+    expect(falla.body.data).toMatchObject({ estado_orden: 'REPORTADA', falla_declarada: 'No alarma de presión', tipo_mantenimiento: 'CORRECTIVO' });
     expect((await ficha()).estado_operativo).toBe('EN_MANTENIMIENTO');
     const otroPrestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardia))
       .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
@@ -65,9 +65,9 @@ describe('MNT-15: circuito falla → taller → reingreso', () => {
     // El estado no se puede cambiar a mano
     expect((await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(admin)).send({ estado_operativo: 'DISPONIBLE' })).status).toBe(409);
 
-    // 3. Derivación a service externo con remito y folio
+    // 3. Entrega al taller: solo nombre y contacto
     const derivada = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardia))
-      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: '0001-00004141', numero_acta_papel: 'Folio 41', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Service Oficial', taller_contacto: '351 444-5555' });
     expect(derivada.status).toBe(200);
     expect(derivada.body.data.estado_orden).toBe('ABIERTA');
     const enTaller = (await request(app).get('/api/mantenimientos?estado=activas').set(auth(guardia))).body.data
@@ -107,10 +107,10 @@ describe('MNT-15: circuito falla → taller → reingreso', () => {
   it('irreparable por taller interno: queda fuera de servicio hasta la baja patrimonial', async () => {
     const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[1];
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardia))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'OTRA', falla_declarada: 'Golpe en la carcasa' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Golpe en la carcasa' });
     const id = falla.body.data.id_mantenimiento;
     expect((await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardia))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 42', libro_servicio_id: 1 })).status).toBe(200);
+      .send({ taller_nombre: 'Taller de Bioingeniería' })).status).toBe(200);
     const enRep = await request(app).patch(`/api/mantenimientos/${id}`).set(auth(tecnico)).send({ estado_orden: 'EN_REPARACION' });
     expect(enRep.status).toBe(200);
     const irr = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(tecnico))

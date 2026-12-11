@@ -29,10 +29,8 @@ export interface PlanillaRow {
   motivo_baja: string | null;
   orden_estado: string | null;
   orden_id: number | null;
-  tipo_taller: string | null;
   proveedor_externo: string | null;
-  numero_remito_externo: string | null;
-  numero_acta_papel: string | null;
+  taller_contacto: string | null;
 }
 
 export interface QualityEquipmentRow {
@@ -86,7 +84,7 @@ export class ReportRepository {
 
   /**
    * MNT-13 (#39): datos de la planilla ministerial. La sede es la de la
-   * ubicación base del servicio dueño; la orden activa aporta el remito.
+   * ubicación base del servicio dueño; la orden activa aporta el taller y su contacto.
    */
   planilla(filtros: { deposito_id?: number; id_sucursal?: number; incluir_bajas?: boolean }): PlanillaRow[] {
     const where: string[] = [];
@@ -107,8 +105,8 @@ export class ReportRepository {
                 a.nombre AS articulo, ${CATEGORIA_SQL} AS categoria, te.nombre AS familia,
                 e.numero_serie, e.numero_sticker, e.estado_operativo, e.habilitado_ministerio, e.es_propio,
                 e.propietario_tercero, e.cuit_tercero, e.tipo_ultimo_mantenimiento, e.ultimo_service_fecha, e.motivo_baja,
-                mo.estado_orden AS orden_estado, mo.id_mantenimiento AS orden_id, mo.tipo_taller, mo.proveedor_externo,
-                mo.numero_remito_externo, mo.numero_acta_papel
+                mo.estado_orden AS orden_estado, mo.id_mantenimiento AS orden_id, mo.proveedor_externo,
+                mo.taller_contacto
          FROM equipos_biomedicos e
          INNER JOIN articulos a ON a.articulo = e.articulo_id
          INNER JOIN depositos d ON d.id_depositos = e.deposito_propietario_id

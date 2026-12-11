@@ -1,4 +1,4 @@
-import { clinicTimeZone } from './turno';
+import { clinicTimeZone } from './tiempo';
 
 const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
 

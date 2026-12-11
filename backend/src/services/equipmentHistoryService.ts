@@ -1,7 +1,7 @@
 import { db } from '../config/database';
 import { EquipmentHistoryRepository } from '../repositories/equipmentHistoryRepository';
 import { BadRequestError, NotFoundError } from '../errors/AppError';
-import { calcularTurno, nowDbTimestamp, parseDbTimestamp, Turno } from '../utils/turno';
+import { nowDbTimestamp, parseDbTimestamp } from '../utils/tiempo';
 import { ConfigService } from './configService';
 
 export type HistoryCategory = 'TRASLADO' | 'MANTENIMIENTO' | 'FICHA';
@@ -40,7 +40,6 @@ export interface HistoryEvent {
   categoria: HistoryCategory;
   fecha: string;
   usuario: string | null;
-  turno: Turno | null;
   origen: string | null;
   destino: string | null;
   detalle: string;
@@ -143,10 +142,9 @@ export class EquipmentHistoryService {
     const limit = Math.min(Math.max(Number(opts.limit) || 50, 1), 200);
     const offset = Math.max(Number(opts.offset) || 0, 0);
 
-    const turnoDe = (fecha: string) => calcularTurno(fecha, undefined, this.config.getDayShiftMinutes());
     const eventos: HistoryEvent[] = [];
-    const push = (e: Omit<HistoryEvent, 'categoria' | 'turno'>) => {
-      eventos.push({ ...e, categoria: CATEGORIA[e.tipo], turno: turnoDe(e.fecha) });
+    const push = (e: Omit<HistoryEvent, 'categoria'>) => {
+      eventos.push({ ...e, categoria: CATEGORIA[e.tipo] });
     };
 
     for (const m of this.repo.movements(idEquipo)) {
@@ -189,21 +187,19 @@ export class EquipmentHistoryService {
         usuario: o.nombre_usuario_reporta,
         origen: o.nombre_ubicacion_origen,
         destino: null,
-        detalle: `Orden #${id}: ${o.falla_declarada}${o.criticidad === 'CRITICA' ? ' (falla crítica)' : ''}`,
+        detalle: `Orden #${id}: ${o.falla_declarada}`,
         id_mantenimiento: id,
       });
       if (o.fecha_envio) {
-        const taller = o.tipo_taller === 'EXTERNO' ? `service externo ${o.proveedor_externo ?? ''}`.trim() : 'taller interno';
-        const datos = [o.numero_remito_externo ? `remito ${o.numero_remito_externo}` : null, o.numero_acta_papel ? `folio ${o.numero_acta_papel}` : null]
-          .filter(Boolean)
-          .join(', ');
+        const taller = o.proveedor_externo ? `taller ${o.proveedor_externo}` : 'taller';
+        const contacto = o.taller_contacto ? ` (contacto: ${o.taller_contacto})` : '';
         push({
           tipo: 'DERIVACION',
           fecha: o.fecha_envio,
           usuario: o.nombre_usuario_entrego,
           origen: o.nombre_ubicacion_origen,
-          destino: o.tipo_taller ? taller : 'taller',
-          detalle: `Orden #${id}: entregado a ${o.tipo_taller ? taller : 'taller'}${datos ? ` (${datos})` : ''}`,
+          destino: taller,
+          detalle: `Orden #${id}: entregado a ${taller}${contacto}`,
           id_mantenimiento: id,
         });
       }
@@ -223,7 +219,7 @@ export class EquipmentHistoryService {
           tipo: 'RECEPCION',
           fecha: o.fecha_cierre,
           usuario: o.nombre_usuario_recibio,
-          origen: o.tipo_taller === 'EXTERNO' ? o.proveedor_externo : 'taller',
+          origen: o.proveedor_externo ?? 'taller',
           destino: null,
           detalle: `Orden #${id}: recibido del taller, ${RESULTADO_TEXTO[o.resultado ?? ''] ?? 'cerrada'}${
             Number(o.inconsistencia_serie) === 1 ? ' (hubo un intento con otra serie)' : ''

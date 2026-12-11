@@ -5,7 +5,7 @@ import { AuthUser, CreateEquipmentDTO, Equipment, UpdateEquipmentDTO } from '../
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 import { EquipmentHistoryService } from './equipmentHistoryService';
 import { calcularProximoService, esFechaValida } from '../utils/fechas';
-import { nowDbTimestamp } from '../utils/turno';
+import { nowDbTimestamp } from '../utils/tiempo';
 
 const TIPOS_MANT = ['PREVENTIVO', 'CORRECTIVO'];
 const CAMPOS_SERVICE = ['ultimo_service_fecha', 'proximo_service_fecha', 'tipo_ultimo_mantenimiento', 'frecuencia_service_dias'] as const;

@@ -109,27 +109,22 @@ export function ensureConfigSchema(database: DatabaseSync): void {
       ('TALLER_REINCIDENCIA_INGRESOS', '3', 'ENTERO', 'Ingresos a taller en los últimos 12 meses a partir de los cuales el equipo se marca reincidente.', 1),
       ('RETENCION_AVISO_HORAS', '48', 'ENTERO', 'Horas de un equipo en sala a partir de las cuales se avisa la retención.', 1),
       ('RETENCION_CRITICA_HORAS', '72', 'ENTERO', 'Horas de un equipo en sala a partir de las cuales la retención es crítica.', 1),
-      ('SERVICE_AVISO_DIAS', '30', 'ENTERO', 'Días de anticipación para avisar el próximo service programado.', 1),
-      ('TURNO_DIURNO_DESDE', '07:00', 'TEXTO', 'Hora de inicio del turno diurno (lunes a viernes, formato HH:MM).', 1),
-      ('TURNO_DIURNO_HASTA', '19:00', 'TEXTO', 'Hora de fin del turno diurno, sin incluir (formato HH:MM).', 1);
+      ('SERVICE_AVISO_DIAS', '', 'ENTERO', 'Días de anticipación para avisar el próximo service. Vacío = sin aviso: solo avisa si se configura.', 1);
   `);
   const cols = database.prepare("PRAGMA table_info('configuracion_sistema')").all() as Array<{ name: string }>;
   if (!cols.some((c) => c.name === 'actualizado_por')) {
     database.exec('ALTER TABLE configuracion_sistema ADD COLUMN actualizado_por INTEGER REFERENCES usuarios(id_usuarios);');
   }
-}
-
-/**
- * MNT-03 (#29): turno habitual de cada operador, para organizar en el
- * Backoffice a los supervisores de día, de noche y de fin de semana.
- * Es informativo: el turno real de cada movimiento se calcula por su hora.
- */
-export function ensureRolesSchema(database: DatabaseSync): void {
-  const cols = database.prepare("PRAGMA table_info('usuarios')").all() as Array<{ name: string }>;
-  if (cols.length > 0 && !cols.some((c) => c.name === 'turno_asignado')) {
-    database.exec(
-      "ALTER TABLE usuarios ADD COLUMN turno_asignado TEXT CHECK (turno_asignado IN ('DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA', 'ROTATIVO'));"
-    );
+  // Valores que eran supuestos sin validar: se quitan de forma idempotente. Un valor que alguien
+  // cambió a mano (actualizado_por informado) se respeta.
+  // (Con la columna actualizado_por referenciando usuarios, solo se limpia si esa tabla ya existe.)
+  const hayUsuarios = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'usuarios'").get();
+  if (hayUsuarios) {
+    database.exec(`
+      DELETE FROM configuracion_sistema WHERE clave IN ('TURNO_DIURNO_DESDE', 'TURNO_DIURNO_HASTA');
+      UPDATE configuracion_sistema SET valor = ''
+       WHERE clave = 'SERVICE_AVISO_DIAS' AND valor = '30' AND actualizado_por IS NULL;
+    `);
   }
 }
 
@@ -160,6 +155,7 @@ export const MAINTENANCE_TABLE_DDL = (tableName: string) => `
     tipo_taller TEXT CONSTRAINT ck_mantenimientos_tipo CHECK (tipo_taller IS NULL OR tipo_taller IN ('INTERNO', 'EXTERNO')),
     id_proveedor INTEGER,
     proveedor_externo TEXT,
+    taller_contacto TEXT,
     numero_remito_externo TEXT,
     motivo_excepcion_remito TEXT,
     libro_servicio_id INTEGER REFERENCES ubicaciones(id_ubicacion),
@@ -248,6 +244,10 @@ export function ensureMaintenanceSchema(database: DatabaseSync): void {
     if (!names.has('nota_reclamo')) {
       database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN nota_reclamo TEXT;');
     }
+    // Contacto del taller (la derivación pide solo nombre y contacto).
+    if (!names.has('taller_contacto')) {
+      database.exec('ALTER TABLE mantenimientos_equipos ADD COLUMN taller_contacto TEXT;');
+    }
     ensureMaintenanceIndexes(database);
     return;
   }
@@ -322,72 +322,6 @@ export function ensureServiceDatesSchema(database: DatabaseSync): void {
       'ALTER TABLE equipos_biomedicos ADD COLUMN frecuencia_service_dias INTEGER CONSTRAINT ck_equipos_frecuencia_service CHECK (frecuencia_service_dias IS NULL OR frecuencia_service_dias > 0);'
     );
   }
-}
-
-/** MNT-25 (#51): nombre normalizado de un proveedor (sin espacios repetidos, sin mayúsculas). */
-export function normalizarProveedor(nombre: string): string {
-  return nombre.trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
-/**
- * MNT-25 (#51): catálogo de proveedores de service externo. Crea la tabla y
- * migra el texto libre de las órdenes externas (agrupado por nombre
- * normalizado) al catálogo, completando `id_proveedor`. Las órdenes
- * conservan `proveedor_externo` como texto histórico. Idempotente.
- */
-export function ensureProvidersSchema(database: DatabaseSync, ahora = new Date()): void {
-  const hasMant = database
-    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mantenimientos_equipos'")
-    .get();
-  if (!hasMant) return;
-  database.exec(`
-    CREATE TABLE IF NOT EXISTS proveedores_service (
-      id_proveedor INTEGER PRIMARY KEY AUTOINCREMENT,
-      nombre TEXT NOT NULL CONSTRAINT uq_proveedores_nombre UNIQUE,
-      cuit TEXT,
-      telefono TEXT,
-      email TEXT,
-      contacto TEXT,
-      activo INTEGER NOT NULL DEFAULT 1 CONSTRAINT ck_proveedores_activo CHECK (activo IN (0, 1)),
-      creado_el TEXT NOT NULL
-    );
-  `);
-
-  const pendientes = database
-    .prepare(
-      `SELECT id_mantenimiento, proveedor_externo FROM mantenimientos_equipos
-       WHERE tipo_taller = 'EXTERNO' AND id_proveedor IS NULL
-         AND proveedor_externo IS NOT NULL AND TRIM(proveedor_externo) <> ''`
-    )
-    .all() as Array<{ id_mantenimiento: number; proveedor_externo: string }>;
-  if (pendientes.length === 0) return;
-
-  const existentes = database.prepare('SELECT id_proveedor, nombre FROM proveedores_service').all() as Array<{
-    id_proveedor: number;
-    nombre: string;
-  }>;
-  const porNombre = new Map(existentes.map((p) => [normalizarProveedor(p.nombre), Number(p.id_proveedor)]));
-  const fecha = ahora.toISOString().slice(0, 19).replace('T', ' ');
-  const insert = database.prepare('INSERT INTO proveedores_service (nombre, activo, creado_el) VALUES (?, 1, ?)');
-  const link = database.prepare('UPDATE mantenimientos_equipos SET id_proveedor = ? WHERE id_mantenimiento = ?');
-  database.exec('BEGIN IMMEDIATE;');
-  try {
-    for (const o of pendientes) {
-      const nombre = o.proveedor_externo.trim().replace(/\s+/g, ' ');
-      const clave = normalizarProveedor(nombre);
-      let id = porNombre.get(clave);
-      if (!id) {
-        id = Number(insert.run(nombre, fecha).lastInsertRowid);
-        porNombre.set(clave, id);
-      }
-      link.run(id, o.id_mantenimiento);
-    }
-    database.exec('COMMIT;');
-  } catch (error) {
-    database.exec('ROLLBACK;');
-    throw error;
-  }
-  logger.info({ ordenes: pendientes.length }, '[DB] MNT-25: proveedores de texto libre migrados al catálogo.');
 }
 
 /** MNT-14 (#40): tipos de inconsistencia de datos. */
@@ -564,12 +498,10 @@ export class SqliteDatabase implements IDatabase {
     }
     ensureAuditSchema(this.db);
     ensureConfigSchema(this.db);
-    ensureRolesSchema(this.db);
     ensureMaintenanceSchema(this.db);
     ensureServiceDatesSchema(this.db);
     ensureAlertsSchema(this.db);
     ensureDataQualitySchema(this.db);
-    ensureProvidersSchema(this.db);
     regularizeWorkshopOrders(this.db);
 
     logger.info({ dbPath }, '[DB] Conectado exitosamente a SQLite con foreign_keys=ON');

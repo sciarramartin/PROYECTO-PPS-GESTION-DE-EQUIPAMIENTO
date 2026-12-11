@@ -200,9 +200,8 @@ export const openApiSpec = {
     '/api/movimientos': {
       get: {
         tags: ['Operación Guardia'],
-        summary: 'Reporte de movimientos por turno (DIURNO, NOCTURNO, FIN_DE_SEMANA), agrupado por usuario',
+        summary: 'Reporte de movimientos agrupado por usuario (quién registró cada salida y cada retorno)',
         parameters: [
-          { name: 'turno', in: 'query', schema: { type: 'string', enum: ['DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA'] } },
           { name: 'desde', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'hasta', in: 'query', schema: { type: 'string', format: 'date' } },
           { name: 'usuario_id', in: 'query', schema: { type: 'integer' } },
@@ -211,17 +210,17 @@ export const openApiSpec = {
       },
     },
     '/api/mantenimientos': {
-        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado —acepta "activas"—, tipo_taller, id_equipo, servicio, semaforo, antiguedad_min, remito, folio, serie; orden=antiguedad, más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller, semaforo, recordatorios_generados y turno_reporte' } } },
+        get: { tags: ['Mantenimiento'], summary: 'Listar órdenes (filtros estado —acepta "activas"—, id_equipo, servicio, semaforo, antiguedad_min, serie, taller; orden=antiguedad, más antiguas primero)', responses: { '200': { description: 'Órdenes con dias_en_taller, semaforo, recordatorios_generados y turno_reporte' } } },
     },
     '/api/mantenimientos/falla': {
         post: { tags: ['Mantenimiento'], summary: 'Reportar falla: crea la orden REPORTADA, bloquea el equipo y cierra el traslado activo', responses: { '201': { description: 'Orden creada' }, '404': { description: 'Equipo inexistente' }, '409': { description: 'Orden activa o equipo de baja' } } },
     },
     '/api/mantenimientos/{id}': {
         get: { tags: ['Mantenimiento'], summary: 'Detalle de una orden', responses: { '200': { description: 'Orden' }, '404': { description: 'No existe' } } },
-        patch: { tags: ['Mantenimiento'], summary: 'Datos complementarios (motivo de demora, remito, proveedor, reclamo, EN_REPARACION)', responses: { '200': { description: 'Orden actualizada' }, '409': { description: 'Orden cerrada o transición inválida' } } },
+        patch: { tags: ['Mantenimiento'], summary: 'Datos complementarios (motivo de demora, taller, contacto, reclamo, EN_REPARACION)', responses: { '200': { description: 'Orden actualizada' }, '409': { description: 'Orden cerrada o transición inválida' } } },
     },
     '/api/mantenimientos/{id}/derivar': {
-        post: { tags: ['Mantenimiento'], summary: 'Entrega al taller (REPORTADA -> ABIERTA) con folio del libro de actas; si es EXTERNO exige proveedor y remito 0000-00000000 (o motivo_excepcion_remito)', responses: { '200': { description: 'Orden ABIERTA' }, '400': { description: 'Datos faltantes o remito fuera de formato' }, '409': { description: 'Transición inválida' } } },
+        post: { tags: ['Mantenimiento'], summary: 'Entrega al taller (REPORTADA -> ABIERTA): nombre del taller (obligatorio), contacto y observación', responses: { '200': { description: 'Orden ABIERTA' }, '400': { description: 'Datos faltantes o remito fuera de formato' }, '409': { description: 'Transición inválida' } } },
     },
     '/api/mantenimientos/{id}/recibir': {
         post: { tags: ['Mantenimiento'], summary: 'Reingreso con verificación estricta de número de serie y resultado (-> CERRADA); serie_ilegible + motivo_excepcion_serie solo ADMIN', responses: { '200': { description: 'Orden CERRADA' }, '403': { description: 'Excepción de serie sin rol ADMIN' }, '409': { description: 'Serie distinta (SERIAL_MISMATCH: el intento se audita y la orden queda marcada con inconsistencia) o transición inválida' } } },
@@ -236,21 +235,10 @@ export const openApiSpec = {
           responses: { '200': { description: 'Reclamo registrado' }, '400': { description: 'Falta la nota' }, '409': { description: 'La orden no está en taller' } },
         },
     },
-    '/api/proveedores': {
-        get: { tags: ['Proveedores'], summary: 'MNT-25: catálogo de proveedores de service externo (activos; incluir_inactivos=1 para ADMIN)', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Proveedores con cantidad de órdenes' } } },
-        post: { tags: ['Proveedores'], summary: 'Alta de proveedor (ADMIN). Nombre único sin distinguir mayúsculas ni espacios', security: [{ BearerAuth: [] }], responses: { '201': { description: 'Creado' }, '409': { description: 'Nombre duplicado' } } },
-    },
-    '/api/proveedores/{id}': {
-        put: { tags: ['Proveedores'], summary: 'Edición de proveedor (ADMIN)', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Actualizado' } } },
-        delete: { tags: ['Proveedores'], summary: 'Eliminar un proveedor sin órdenes (ADMIN); con órdenes solo baja lógica', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Eliminado' }, '409': { description: 'Tiene órdenes: usar baja lógica' } } },
-    },
-    '/api/proveedores/{id}/estado': {
-        patch: { tags: ['Proveedores'], summary: 'Baja lógica o reactivación { activo }', security: [{ BearerAuth: [] }], responses: { '200': { description: 'Estado cambiado' } } },
-    },
     '/api/reportes/planilla-ministerial': {
         get: {
           tags: ['Reportes'],
-          summary: 'MNT-13: planilla para Regulación Sanitaria (servicio, equipo, marca, modelo, serie, tipo de mantenimiento, último service, condición, CUIT, observaciones con remito)',
+          summary: 'MNT-13: planilla para Regulación Sanitaria (servicio, equipo, marca, modelo, serie, tipo de mantenimiento, último service, condición, CUIT, observaciones con el taller)',
           security: [{ BearerAuth: [] }],
           parameters: [
             { name: 'formato', in: 'query', schema: { type: 'string', enum: ['json', 'xlsx'] } },
@@ -315,7 +303,7 @@ export const openApiSpec = {
             { name: 'limit', in: 'query', schema: { type: 'integer' } },
             { name: 'offset', in: 'query', schema: { type: 'integer' } },
           ],
-          responses: { '200': { description: 'Eventos con tipo, fecha, usuario, turno, origen, destino y detalle; total y reincidencia' } },
+          responses: { '200': { description: 'Eventos con tipo, fecha, usuario, origen, destino y detalle; total y reincidencia' } },
         },
     },
     '/api/equipos/{id}/mantenimientos': {

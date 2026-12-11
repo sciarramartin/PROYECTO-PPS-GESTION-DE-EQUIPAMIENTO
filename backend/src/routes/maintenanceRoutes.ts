@@ -12,7 +12,6 @@ router.use(authenticate);
 router.use(evaluateAlertsAfterWrite);
 
 router.get('/', requireRole(PERMISOS.MANTENIMIENTO_CONSULTAR), controller.list);
-router.get('/catalogo-fallas', controller.failureCatalog);
 router.post('/falla', requireRole(PERMISOS.MANTENIMIENTO_REPORTAR_FALLA), controller.reportFailure);
 router.get('/:id', requireRole(PERMISOS.MANTENIMIENTO_CONSULTAR), controller.getById);
 router.post('/:id/derivar', requireRole(PERMISOS.MANTENIMIENTO_DERIVAR), controller.derive);

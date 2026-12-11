@@ -10,7 +10,7 @@ import { UserRole } from '../models/types';
  * | Derivar a taller                         |   ✓   |      ✓       |           |         |
  * | Recibir del taller y cerrar la orden     |   ✓   |      ✓       |           |    ✓    |
  * | Consultar órdenes de mantenimiento       |   ✓   |      ✓       |     ✓     |    ✓    |
- * | Reportes de movimientos por turno        |   ✓   |      ✓       |           |         |
+ * | Reporte de movimientos por usuario       |   ✓   |      ✓       |           |         |
  * | Backoffice (equipos, ubicaciones, users) |   ✓   |              |           |         |
  *
  * Las acciones de mantenimiento se aplican en las rutas de MNT-02 (#28) y
@@ -18,7 +18,7 @@ import { UserRole } from '../models/types';
  */
 export const PERMISOS = {
   MOVIMIENTOS_REGISTRAR: ['ADMIN', 'SUPERVISOR_GENERAL', 'SUPERVISOR_AREA'],
-  MOVIMIENTOS_REPORTE_TURNOS: ['ADMIN', 'SUPERVISOR_GENERAL'],
+  MOVIMIENTOS_REPORTE: ['ADMIN', 'SUPERVISOR_GENERAL'],
   MANTENIMIENTO_REPORTAR_FALLA: ['ADMIN', 'SUPERVISOR_GENERAL', 'SUPERVISOR_AREA'],
   MANTENIMIENTO_DERIVAR: ['ADMIN', 'SUPERVISOR_GENERAL'],
   MANTENIMIENTO_RECIBIR_CERRAR: ['ADMIN', 'SUPERVISOR_GENERAL', 'TECNICO'],

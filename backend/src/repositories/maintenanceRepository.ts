@@ -1,5 +1,5 @@
 import { db } from '../config/database';
-import { MaintenanceOrder, MaintenanceStatus, WorkshopType } from '../models/types';
+import { MaintenanceOrder, MaintenanceStatus } from '../models/types';
 
 export interface MaintenanceOrderView extends MaintenanceOrder {
   numero_serie: string;
@@ -13,21 +13,17 @@ export interface MaintenanceOrderView extends MaintenanceOrder {
   nombre_usuario_entrego: string | null;
   nombre_usuario_recibio: string | null;
   nombre_ubicacion_origen: string | null;
-  nombre_libro_servicio: string | null;
 }
 
 export interface MaintenanceFilters {
   estados?: MaintenanceStatus[];
-  tipo_taller?: WorkshopType;
   id_equipo?: number;
-  /** MNT-05: búsqueda por remito, folio del acta o número de serie. */
-  remito?: string;
-  folio?: string;
+  /** Búsqueda por número de serie del equipo. */
   serie?: string;
+  /** Búsqueda por nombre del taller. */
+  taller?: string;
   /** MNT-08: servicio dueño del equipo. */
   deposito_id?: number;
-  /** MNT-25: proveedor del catálogo. */
-  id_proveedor?: number;
   limit?: number;
   offset?: number;
 }
@@ -36,9 +32,8 @@ export interface MaintenanceFilters {
 export type MaintenanceWritable = Partial<Omit<MaintenanceOrder, 'id_mantenimiento' | 'id_equipo'>>;
 
 const WRITABLE: Array<keyof MaintenanceWritable> = [
-  'estado_orden', 'criticidad', 'tipo_mantenimiento', 'falla_codigo', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
-  'ubicacion_origen_id', 'tipo_taller', 'id_proveedor', 'proveedor_externo', 'numero_remito_externo',
-  'motivo_excepcion_remito', 'libro_servicio_id', 'numero_acta_papel', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
+  'estado_orden', 'tipo_mantenimiento', 'falla_declarada', 'fecha_reporte', 'usuario_reporta_id',
+  'ubicacion_origen_id', 'proveedor_externo', 'taller_contacto', 'fecha_envio', 'usuario_entrego_id', 'motivo_demora',
   'fecha_ultimo_recordatorio', 'fecha_reclamo', 'nota_reclamo', 'fecha_devolucion', 'numero_serie_devuelto',
   'inconsistencia_serie', 'serie_intento_fallido', 'fecha_inconsistencia', 'motivo_excepcion_serie',
   'usuario_recibio_id', 'resultado', 'fecha_cierre', 'observaciones',
@@ -61,8 +56,7 @@ export class MaintenanceRepository {
       ur.nombre AS nombre_usuario_reporta,
       ue.nombre AS nombre_usuario_entrego,
       urc.nombre AS nombre_usuario_recibio,
-      uo.nombre AS nombre_ubicacion_origen,
-      ul.nombre AS nombre_libro_servicio
+      uo.nombre AS nombre_ubicacion_origen
     FROM mantenimientos_equipos m
     INNER JOIN equipos_biomedicos e ON e.id_equipo = m.id_equipo
     INNER JOIN articulos a ON a.articulo = e.articulo_id
@@ -71,7 +65,6 @@ export class MaintenanceRepository {
     LEFT JOIN usuarios ue ON ue.id_usuarios = m.usuario_entrego_id
     LEFT JOIN usuarios urc ON urc.id_usuarios = m.usuario_recibio_id
     LEFT JOIN ubicaciones uo ON uo.id_ubicacion = m.ubicacion_origen_id
-    LEFT JOIN ubicaciones ul ON ul.id_ubicacion = m.libro_servicio_id
   `;
 
   findById(id: number): MaintenanceOrderView | null {
@@ -94,29 +87,17 @@ export class MaintenanceRepository {
       where.push(`m.estado_orden IN (${filters.estados.map(() => '?').join(', ')})`);
       params.push(...filters.estados);
     }
-    if (filters.tipo_taller) {
-      where.push('m.tipo_taller = ?');
-      params.push(filters.tipo_taller);
-    }
     if (filters.id_equipo) {
       where.push('m.id_equipo = ?');
       params.push(filters.id_equipo);
-    }
-    if (filters.id_proveedor) {
-      where.push('m.id_proveedor = ?');
-      params.push(filters.id_proveedor);
     }
     if (filters.deposito_id) {
       where.push('e.deposito_propietario_id = ?');
       params.push(filters.deposito_id);
     }
-    if (filters.remito) {
-      where.push('UPPER(m.numero_remito_externo) LIKE ?');
-      params.push(`%${filters.remito.toUpperCase()}%`);
-    }
-    if (filters.folio) {
-      where.push('UPPER(m.numero_acta_papel) LIKE ?');
-      params.push(`%${filters.folio.toUpperCase()}%`);
+    if (filters.taller) {
+      where.push('UPPER(m.proveedor_externo) LIKE ?');
+      params.push(`%${filters.taller.toUpperCase()}%`);
     }
     if (filters.serie) {
       where.push('UPPER(e.numero_serie) LIKE ?');
@@ -133,9 +114,7 @@ export class MaintenanceRepository {
   insert(data: {
     id_equipo: number;
     estado_orden: MaintenanceStatus;
-    criticidad: string | null;
     tipo_mantenimiento?: string;
-    falla_codigo: string | null;
     falla_declarada: string;
     fecha_reporte: string;
     usuario_reporta_id: number;
@@ -144,11 +123,11 @@ export class MaintenanceRepository {
   }): number {
     const res = db.execute(
       `INSERT INTO mantenimientos_equipos (
-        id_equipo, estado_orden, criticidad, tipo_mantenimiento, falla_codigo, falla_declarada,
+        id_equipo, estado_orden, tipo_mantenimiento, falla_declarada,
         fecha_reporte, usuario_reporta_id, ubicacion_origen_id, observaciones
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        data.id_equipo, data.estado_orden, data.criticidad, data.tipo_mantenimiento ?? 'CORRECTIVO', data.falla_codigo, data.falla_declarada,
+        data.id_equipo, data.estado_orden, data.tipo_mantenimiento ?? 'CORRECTIVO', data.falla_declarada,
         data.fecha_reporte, data.usuario_reporta_id, data.ubicacion_origen_id, data.observaciones,
       ]
     );

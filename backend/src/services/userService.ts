@@ -2,22 +2,10 @@ import bcrypt from 'bcryptjs';
 import { db } from '../config/database';
 import { UserRepository } from '../repositories/userRepository';
 import { AuditRepository } from '../repositories/auditRepository';
-import { AuthUser, TurnoAsignado, UserRole } from '../models/types';
+import { AuthUser, UserRole } from '../models/types';
 import { BadRequestError, ConflictError, NotFoundError } from '../errors/AppError';
 
 const VALID_ROLES: UserRole[] = ['ADMIN', 'SUPERVISOR_GENERAL', 'SUPERVISOR_AREA', 'TECNICO'];
-const VALID_TURNOS: TurnoAsignado[] = ['DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA', 'ROTATIVO'];
-
-/** '' o null limpian el turno; undefined lo deja como está. */
-function parseTurno(value: unknown): TurnoAsignado | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === null || value === '') return null;
-  const t = String(value).toUpperCase() as TurnoAsignado;
-  if (!VALID_TURNOS.includes(t)) {
-    throw BadRequestError(`Turno inválido. Permitidos: ${VALID_TURNOS.join(', ')}`);
-  }
-  return t;
-}
 
 export class UserService {
   private repo = new UserRepository();
@@ -28,7 +16,7 @@ export class UserService {
   }
 
   async createUser(
-    dto: { login_name: string; password: string; nombre: string; email?: string | null; rol: UserRole; turno_asignado?: string | null },
+    dto: { login_name: string; password: string; nombre: string; email?: string | null; rol: UserRole },
     actor?: AuthUser,
     correlationId?: string
   ): Promise<AuthUser> {
@@ -45,7 +33,6 @@ export class UserService {
       throw BadRequestError(`Rol inválido. Permitidos: ${VALID_ROLES.join(', ')}`);
     }
 
-    const turno = parseTurno(dto.turno_asignado);
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
     return db.transaction(() => {
@@ -55,7 +42,6 @@ export class UserService {
         nombre: dto.nombre,
         email: dto.email,
         rol: dto.rol,
-        turno_asignado: turno ?? null,
       });
 
       this.auditRepo.log({
@@ -75,7 +61,7 @@ export class UserService {
 
   async updateUser(
     id: number,
-    dto: { nombre?: string; email?: string | null; rol?: UserRole; password?: string; turno_asignado?: string | null },
+    dto: { nombre?: string; email?: string | null; rol?: UserRole; password?: string },
     actor?: AuthUser,
     correlationId?: string
   ): Promise<AuthUser> {
@@ -86,7 +72,6 @@ export class UserService {
       throw BadRequestError('La nueva contraseña debe tener al menos 4 caracteres.');
     }
 
-    const turno = parseTurno(dto.turno_asignado);
     const passwordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
 
     return db.transaction(() => {
@@ -103,7 +88,6 @@ export class UserService {
         nombre: dto.nombre,
         email: dto.email,
         rol: dto.rol,
-        turno_asignado: turno,
         passwordHash,
       });
 

@@ -2,40 +2,27 @@ import { MovementRepository } from '../repositories/movementRepository';
 import { Movement, CreateLoanDTO, CreateReturnDTO } from '../models/types';
 import { ConfigService } from './configService';
 import { BadRequestError } from '../errors/AppError';
-import { calcularTurno, Turno, TURNOS } from '../utils/turno';
 
-export interface ShiftReportFilters {
-  turno?: Turno;
+export interface MovementReportFilters {
   desde?: string;
   hasta?: string;
   usuario_id?: number;
 }
 
-export interface ShiftReportEvent {
+export interface MovementReportEvent {
   tipo: 'SALIDA' | 'RETORNO';
   fecha: string;
-  turno: Turno;
   usuario_id: number | null;
   nombre_usuario: string | null;
   movimiento: Movement;
 }
 
-export interface ShiftReportGroup {
+export interface MovementReportGroup {
   usuario_id: number | null;
   nombre_usuario: string;
   salidas: number;
   retornos: number;
   total: number;
-}
-
-/** Agrega el turno calculado a un movimiento. */
-export function withTurno(m: Movement): Movement {
-  const diurno = new ConfigService().getDayShiftMinutes();
-  return {
-    ...m,
-    turno_salida: calcularTurno(m.fecha_salida, undefined, diurno),
-    turno_retorno: calcularTurno(m.fecha_retorno_real, undefined, diurno),
-  };
 }
 
 export class MovementService {
@@ -50,7 +37,7 @@ export class MovementService {
       throw new Error('La ubicación de destino es obligatoria.');
     }
 
-    return withTurno(this.repository.createLoan(dto));
+    return this.repository.createLoan(dto);
   }
 
   registerReturn(dto: CreateReturnDTO): Movement {
@@ -63,52 +50,46 @@ export class MovementService {
       );
     }
 
-    return withTurno(this.repository.createReturn(dto));
+    return this.repository.createReturn(dto);
   }
 
   getActiveMovements(): Movement[] {
-    return this.repository.findAllActive().map(withTurno);
+    return this.repository.findAllActive();
   }
 
   getHistory(id_equipo?: number, limit = 50): Movement[] {
-    return this.repository.findHistory(id_equipo, limit).map(withTurno);
+    return this.repository.findHistory(id_equipo, limit);
   }
 
   getActiveLoanByEquipment(id_equipo: number): Movement | null {
-    const m = this.repository.findActiveByEquipmentId(id_equipo);
-    return m ? withTurno(m) : null;
+    return this.repository.findActiveByEquipmentId(id_equipo);
   }
 
   /**
-   * Reporte por turno (MNT-03): cada salida y cada retorno es un evento con su
-   * turno y su usuario. Se filtra en el servicio porque el turno es derivado.
+   * Reporte de movimientos por usuario (MNT-03): cada salida y cada retorno es
+   * un evento con su usuario, para saber quién registró qué en un período.
    */
-  getShiftReport(filters: ShiftReportFilters): { eventos: ShiftReportEvent[]; por_usuario: ShiftReportGroup[] } {
-    if (filters.turno && !TURNOS.includes(filters.turno)) {
-      throw BadRequestError(`Turno inválido. Permitidos: ${TURNOS.join(', ')}`);
-    }
+  getUserReport(filters: MovementReportFilters): { eventos: MovementReportEvent[]; por_usuario: MovementReportGroup[] } {
     const desde = normalizeBound(filters.desde, false);
     const hasta = normalizeBound(filters.hasta, true);
     const movimientos = this.repository.findInRange(desde, hasta, filters.usuario_id);
 
-    const eventos: ShiftReportEvent[] = [];
-    for (const raw of movimientos) {
-      const m = withTurno(raw);
-      const candidatos: ShiftReportEvent[] = [];
-      if (m.fecha_salida && m.turno_salida && m.usuario_envia_id) {
+    const eventos: MovementReportEvent[] = [];
+    for (const m of movimientos) {
+      const candidatos: MovementReportEvent[] = [];
+      if (m.fecha_salida && m.usuario_envia_id) {
         candidatos.push({
-          tipo: 'SALIDA', fecha: m.fecha_salida, turno: m.turno_salida,
+          tipo: 'SALIDA', fecha: m.fecha_salida,
           usuario_id: m.usuario_envia_id ?? null, nombre_usuario: m.nombre_usuario_envia ?? null, movimiento: m,
         });
       }
-      if (m.fecha_retorno_real && m.turno_retorno) {
+      if (m.fecha_retorno_real) {
         candidatos.push({
-          tipo: 'RETORNO', fecha: m.fecha_retorno_real, turno: m.turno_retorno,
+          tipo: 'RETORNO', fecha: m.fecha_retorno_real,
           usuario_id: m.usuario_recibe_id ?? null, nombre_usuario: m.nombre_usuario_recibe ?? null, movimiento: m,
         });
       }
       for (const ev of candidatos) {
-        if (filters.turno && ev.turno !== filters.turno) continue;
         if (desde && ev.fecha < desde) continue;
         if (hasta && ev.fecha > hasta) continue;
         if (filters.usuario_id && ev.usuario_id !== filters.usuario_id) continue;
@@ -117,7 +98,7 @@ export class MovementService {
     }
     eventos.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
 
-    const grupos = new Map<string, ShiftReportGroup>();
+    const grupos = new Map<string, MovementReportGroup>();
     for (const ev of eventos) {
       const key = String(ev.usuario_id ?? 'sin-usuario');
       const g = grupos.get(key) || {

@@ -1,34 +1,23 @@
 import { Request, Response, NextFunction } from 'express';
-import { MaintenanceService, FALLAS_CATALOGO } from '../services/maintenanceService';
+import { MaintenanceService } from '../services/maintenanceService';
 import { EquipmentService } from '../services/equipmentService';
 
 /** MNT-02 (#28): API REST de órdenes de mantenimiento. */
 export class MaintenanceController {
   private service = new MaintenanceService();
 
-  failureCatalog = (_req: Request, res: Response): void => {
-    res.json({
-      success: true,
-      data: Object.entries(FALLAS_CATALOGO).map(([codigo, v]) => ({ codigo, ...v })),
-    });
-  };
-
   list = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { estado, tipo_taller, id_equipo, remito, folio, serie, antiguedad_min, semaforo, servicio, orden, limit, offset, id_proveedor } =
-        req.query;
+      const { estado, id_equipo, serie, taller, antiguedad_min, semaforo, servicio, orden, limit, offset } = req.query;
       const data = this.service.list({
         estado: estado ? String(estado) : undefined,
-        tipo_taller: tipo_taller ? String(tipo_taller) : undefined,
         id_equipo: id_equipo ? Number(id_equipo) : undefined,
-        remito: remito ? String(remito) : undefined,
-        folio: folio ? String(folio) : undefined,
         serie: serie ? String(serie) : undefined,
+        taller: taller ? String(taller) : undefined,
         antiguedad_min: antiguedad_min !== undefined ? Number(antiguedad_min) : undefined,
         semaforo: semaforo ? String(semaforo) : undefined,
         deposito_id: servicio ? Number(servicio) : undefined,
         orden: orden ? String(orden) : undefined,
-        id_proveedor: id_proveedor ? Number(id_proveedor) : undefined,
         limit: limit ? Number(limit) : undefined,
         offset: offset ? Number(offset) : undefined,
       });
@@ -74,7 +63,7 @@ export class MaintenanceController {
   derive = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const data = this.service.derive(Number(req.params.id), req.body || {}, req.user, req.correlationId);
-      res.json({ success: true, message: `Orden #${data.id_mantenimiento} derivada a taller ${data.tipo_taller}.`, data });
+      res.json({ success: true, message: `Orden #${data.id_mantenimiento} derivada al taller ${data.proveedor_externo}.`, data });
     } catch (error) {
       next(error);
     }

@@ -35,7 +35,6 @@ export class EquipmentRepository {
       e.fecha_baja,
       mo.id_mantenimiento AS orden_activa_id,
       mo.estado_orden AS orden_activa_estado,
-      mo.criticidad AS orden_activa_criticidad,
       mo.falla_declarada AS orden_activa_falla,
       mo.inconsistencia_serie AS orden_activa_inconsistencia,
       e.ultimo_service_fecha,

@@ -232,7 +232,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(after.body.data.estado_operativo).toBe('DISPONIBLE');
   });
 
-  it('MNT-03: el movimiento queda a nombre del usuario autenticado, con turno, aunque el cuerpo diga otro usuario', async () => {
+  it('MNT-03: el movimiento queda a nombre del usuario autenticado aunque el cuerpo diga otro usuario', async () => {
     const supArea = await request(app).post('/api/auth/login').send({ login_name: 'sup_uti', password: '1234' });
     const areaToken = supArea.body.data.token;
     const areaId = supArea.body.data.user.id_usuarios;
@@ -246,7 +246,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8, usuario_id: 1 });
     expect(loan.status).toBe(201);
     expect(loan.body.data.usuario_envia_id).toBe(areaId);
-    expect(['DIURNO', 'NOCTURNO', 'FIN_DE_SEMANA']).toContain(loan.body.data.turno_salida);
+    expect(loan.body.data).not.toHaveProperty('turno_salida');
 
     const ret = await request(app)
       .post('/api/movimientos/retorno')
@@ -255,42 +255,25 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(ret.status).toBe(200);
     expect(ret.body.data.usuario_recibe_id).toBe(2);
     expect(ret.body.data.usuario_envia_id).toBe(areaId);
-    expect(ret.body.data.turno_retorno).toBeTruthy();
+    expect(ret.body.data).not.toHaveProperty('turno_retorno');
 
-    // Reporte por turno agrupable por usuario
-    const turno = loan.body.data.turno_salida;
+    // Reporte por usuario: quién registró cada salida y cada retorno (sin turnos)
     const hoy = new Date().toISOString().slice(0, 10);
-    const rep = await request(app)
-      .get(`/api/movimientos?turno=${turno}&desde=${hoy}&hasta=${hoy}`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    const rep = await request(app).get(`/api/movimientos?desde=${hoy}&hasta=${hoy}`).set('Authorization', `Bearer ${adminToken}`);
     expect(rep.status).toBe(200);
-    expect(rep.body.data.eventos.every((e: any) => e.turno === turno)).toBe(true);
+    expect(rep.body.data.eventos.every((e: any) => !('turno' in e))).toBe(true);
     const grupoArea = rep.body.data.por_usuario.find((g: any) => g.usuario_id === areaId);
     expect(grupoArea.salidas).toBeGreaterThanOrEqual(1);
-
-    const invalido = await request(app).get('/api/movimientos?turno=TARDE').set('Authorization', `Bearer ${adminToken}`);
-    expect(invalido.status).toBe(400);
   });
 
-  it('MNT-03: el Backoffice crea supervisores con turno asignado', async () => {
+  it('MNT-03: el Backoffice crea supervisores sin concepto de turno', async () => {
     const res = await request(app)
       .post('/api/usuarios')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ login_name: 'sup_noche_test', password: '1234', nombre: 'Supervisor Nocturno', rol: 'SUPERVISOR_GENERAL', turno_asignado: 'NOCTURNO' });
     expect(res.status).toBe(201);
-    expect(res.body.data.turno_asignado).toBe('NOCTURNO');
-
-    const upd = await request(app)
-      .put(`/api/usuarios/${res.body.data.id_usuarios}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ turno_asignado: 'FIN_DE_SEMANA' });
-    expect(upd.body.data.turno_asignado).toBe('FIN_DE_SEMANA');
-
-    const bad = await request(app)
-      .put(`/api/usuarios/${res.body.data.id_usuarios}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ turno_asignado: 'TARDE' });
-    expect(bad.status).toBe(400);
+    expect(res.body.data.rol).toBe('SUPERVISOR_GENERAL');
+    expect(res.body.data).not.toHaveProperty('turno_asignado');
   });
 
   it('MNT-01: la base existente queda migrada y el Tablero sigue mostrando los equipos en taller', async () => {
@@ -319,9 +302,14 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(claves).toEqual(
       expect.arrayContaining([
         'LT8_MINUTOS', 'TALLER_RECORDATORIO_DIAS', 'TALLER_LIMITE_DIAS', 'RETENCION_AVISO_HORAS',
-        'RETENCION_CRITICA_HORAS', 'SERVICE_AVISO_DIAS', 'TURNO_DIURNO_DESDE', 'TURNO_DIURNO_HASTA',
+        'RETENCION_CRITICA_HORAS', 'SERVICE_AVISO_DIAS',
       ])
     );
+    // Sin turnos y sin valor por defecto para el aviso de service
+    expect(claves.filter((c: string) => c.startsWith('TURNO_'))).toHaveLength(0);
+    const servicio = all.body.data.find((i: any) => i.clave === 'SERVICE_AVISO_DIAS');
+    expect(servicio.valor).toBeNull();
+    expect(servicio.opcional).toBe(true);
 
     const ok = await request(app)
       .put('/api/configuracion/TALLER_LIMITE_DIAS')
@@ -351,11 +339,24 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ valor: 'quince' });
     expect(texto.status).toBe(400);
-    const hora = await request(app)
-      .put('/api/configuracion/TURNO_DIURNO_DESDE')
+    // Un parámetro obligatorio no se puede vaciar; el opcional sí
+    const vacioObligatorio = await request(app)
+      .put('/api/configuracion/LT8_MINUTOS')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ valor: '7am' });
-    expect(hora.status).toBe(400);
+      .send({ valor: '' });
+    expect(vacioObligatorio.status).toBe(400);
+    const activaServicio = await request(app)
+      .put('/api/configuracion/SERVICE_AVISO_DIAS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: 20 });
+    expect(activaServicio.status).toBe(200);
+    expect(activaServicio.body.data.valor).toBe(20);
+    const vaciaServicio = await request(app)
+      .put('/api/configuracion/SERVICE_AVISO_DIAS')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ valor: '' });
+    expect(vaciaServicio.status).toBe(200);
+    expect(vaciaServicio.body.data.valor).toBeNull();
     const cruzado = await request(app)
       .put('/api/configuracion/RETENCION_AVISO_HORAS')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -392,14 +393,14 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(tecFalla.status).toBe(403);
 
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA_PRESION', falla_declarada: 'Alarma de oclusión permanente', criticidad: 'CRITICA' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Alarma de oclusión permanente' });
     expect(falla.status).toBe(201);
     const orden = falla.body.data;
     expect(orden.estado_orden).toBe('REPORTADA');
     expect(orden.usuario_reporta_id).toBe(2);
-    expect(orden.tipo_taller).toBeNull();
+    expect(orden.proveedor_externo).toBeNull();
     expect(orden.ubicacion_origen_id).toBe(8);
-    expect(orden.turno_reporte).toBeTruthy();
+    expect(orden).not.toHaveProperty('turno_reporte');
 
     const eqDespues = await request(app).get(`/api/equipos/${eq.id_equipo}`);
     expect(eqDespues.body.data.estado_operativo).toBe('EN_MANTENIMIENTO');
@@ -429,18 +430,17 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
 
     // Derivar: validaciones y permisos
     const sinActa = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'INTERNO', libro_servicio_id: 1 });
-    expect(sinActa.status).toBe(400);
+      .send({ taller_contacto: '351 000-0000' });
+    expect(sinActa.status).toBe(400); // falta el nombre del taller
     const tecDeriva = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(tecToken))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 1', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
     expect(tecDeriva.status).toBe(403);
-    const externoSinProveedor = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'EXTERNO', numero_acta_papel: 'Folio 1', libro_servicio_id: 1 });
-    expect(externoSinProveedor.status).toBe(400);
 
     const derivada = await request(app).post(`/api/mantenimientos/${orden.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: '0001-00000012', numero_acta_papel: 'Folio 12', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Service Oficial', taller_contacto: 'Ing. Pérez 351 111-2222' });
     expect(derivada.status).toBe(200);
+    expect(derivada.body.data.proveedor_externo).toBe('Service Oficial');
+    expect(derivada.body.data.taller_contacto).toBe('Ing. Pérez 351 111-2222');
     expect(derivada.body.data.estado_orden).toBe('ABIERTA');
     expect(derivada.body.data.usuario_entrego_id).toBe(2);
     expect(derivada.body.data.fecha_envio).toBeTruthy();
@@ -456,9 +456,9 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(anularTarde.status).toBe(409);
 
     // Filtros del listado
-    const lista = await request(app).get('/api/mantenimientos?estado=EN_REPARACION&tipo_taller=EXTERNO').set(auth(tecToken));
+    const lista = await request(app).get('/api/mantenimientos?estado=EN_REPARACION&taller=oficial').set(auth(tecToken));
     expect(lista.status).toBe(200);
-    expect(lista.body.data.every((o: any) => o.estado_orden === 'EN_REPARACION' && o.tipo_taller === 'EXTERNO')).toBe(true);
+    expect(lista.body.data.every((o: any) => o.estado_orden === 'EN_REPARACION' && /oficial/i.test(o.proveedor_externo))).toBe(true);
     expect(lista.body.data.some((o: any) => o.id_mantenimiento === orden.id_mantenimiento)).toBe(true);
     const viejas = await request(app).get('/api/mantenimientos?estado=EN_REPARACION&antiguedad_min=3').set(auth(tecToken));
     expect(viejas.body.data.some((o: any) => o.id_mantenimiento === orden.id_mantenimiento)).toBe(false);
@@ -514,7 +514,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       throw new Error('Falla simulada');
     });
     const fallida = await request(app).post(`/api/mantenimientos/${f2.body.data.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 3', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
     spy.mockRestore();
     expect(fallida.status).toBe(500);
     const tras = await request(app).get(`/api/mantenimientos/${f2.body.data.id_mantenimiento}`).set(auth(guardiaToken));
@@ -532,30 +532,24 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     await request(app).patch(`/api/equipos/${eqB.id_equipo}/reactivar`).set(auth(adminToken)).send({});
   });
 
-  it('MNT-04: reporte rápido con catálogo, criticidad por defecto, bloqueo con mensaje e insignia', async () => {
+  it('MNT-04: reporte rápido con observación libre, bloqueo con mensaje e insignia', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
     const eq = disp.body.data[0];
 
-    const sinTexto = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'OTRA' });
+    const sinTexto = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken)).send({ id_equipo: eq.id_equipo });
     expect(sinTexto.status).toBe(400);
-    const codigoMalo = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'HUMO' });
-    expect(codigoMalo.status).toBe(400);
 
     const antes = await request(app).get('/api/dashboard/resumen');
     const rep = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'ALARMA_PRESION' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'No alarma de presión' });
     expect(rep.status).toBe(201);
-    expect(rep.body.data.criticidad).toBe('CRITICA');
     expect(rep.body.data.falla_declarada).toBe('No alarma de presión');
     expect(rep.body.equipo.estado_operativo).toBe('EN_MANTENIMIENTO');
     expect(rep.body.equipo.orden_activa_id).toBe(rep.body.data.id_mantenimiento);
-    expect(rep.body.equipo.orden_activa_criticidad).toBe('CRITICA');
 
     const despues = await request(app).get('/api/dashboard/resumen');
-    expect(despues.body.data.fallas_criticas).toBe(antes.body.data.fallas_criticas + 1);
+    expect(despues.body.data.fallas_reportadas).toBe(antes.body.data.fallas_reportadas + 1);
 
     const prestamo = await request(app).post('/api/movimientos/prestamo').set(auth(guardiaToken))
       .send({ id_equipo: eq.id_equipo, ubicacion_destino_id: 8 });
@@ -563,61 +557,44 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(prestamo.body.code).toBe('EQUIPMENT_IN_MAINTENANCE');
     expect(prestamo.body.message).toContain(`#${rep.body.data.id_mantenimiento}`);
 
-    const normal = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: disp.body.data[1].id_equipo, falla_codigo: 'BATERIA' });
-    expect(normal.body.data.criticidad).toBe('NORMAL');
-
-    for (const id of [rep.body.data.id_mantenimiento, normal.body.data.id_mantenimiento]) {
-      await request(app).post(`/api/mantenimientos/${id}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
-    }
+    await request(app).post(`/api/mantenimientos/${rep.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
   });
 
-  it('MNT-05: derivación interna/externa con remito oficial, búsqueda y services anteriores', async () => {
+  it('MNT-05: derivación al taller con nombre y contacto, búsqueda y services anteriores', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const disp = await request(app).get('/api/equipos?estado=DISPONIBLE');
     const [eq, eq2] = disp.body.data;
     const derivar = (id: number, body: any) =>
       request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken)).send(body);
 
-    // Interno: el remito es opcional
     const a = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'DISPLAY' });
-    const interna = await derivar(a.body.data.id_mantenimiento, { tipo_taller: 'INTERNO', numero_acta_papel: 'F-501', libro_servicio_id: 1 });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Falla de prueba' });
+    const sinNombre = await derivar(a.body.data.id_mantenimiento, { taller_contacto: '351 000-0000' });
+    expect(sinNombre.status).toBe(400);
+    const interna = await derivar(a.body.data.id_mantenimiento, { taller_nombre: 'Taller de prueba' });
     expect(interna.status).toBe(200);
     expect(interna.body.data.estado_orden).toBe('ABIERTA');
-    expect(interna.body.data.numero_remito_externo).toBeNull();
-    // Doble derivación -> 409
-    const doble = await derivar(a.body.data.id_mantenimiento, { tipo_taller: 'INTERNO', numero_acta_papel: 'F-501', libro_servicio_id: 1 });
+    expect(interna.body.data.taller_contacto).toBeNull(); // el contacto es opcional
+    const doble = await derivar(a.body.data.id_mantenimiento, { taller_nombre: 'Taller de prueba' });
     expect(doble.status).toBe(409);
     const cerrada = await request(app).post(`/api/mantenimientos/${a.body.data.id_mantenimiento}/recibir`).set(auth(guardiaToken))
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
     expect(cerrada.status).toBe(200);
 
-    // Externo: remito obligatorio y con formato oficial (o excepción con motivo)
     const b = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'BATERIA' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Falla de prueba' });
     const idB = b.body.data.id_mantenimiento;
-    const base = { tipo_taller: 'EXTERNO', proveedor_externo: 'Proveedor X', numero_acta_papel: 'F-502', libro_servicio_id: 1 };
-    const sinRemito = await derivar(idB, base);
-    expect(sinRemito.status).toBe(400);
-    expect(sinRemito.body.detail || sinRemito.body.message).toMatch(/remito/i);
-    const malo = await derivar(idB, { ...base, numero_remito_externo: '12-34' });
-    expect(malo.status).toBe(400);
-    const excepcion = await derivar(idB, { ...base, numero_remito_externo: '12-34', motivo_excepcion_remito: 'Remito manual del proveedor' });
-    expect(excepcion.status).toBe(200);
-    expect(excepcion.body.data.motivo_excepcion_remito).toBe('Remito manual del proveedor');
+    const ok = await derivar(idB, { taller_nombre: 'Proveedor X', taller_contacto: 'contacto@proveedorx.test', observaciones: 'Llevó el cable de red' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data).toMatchObject({ proveedor_externo: 'Proveedor X', taller_contacto: 'contacto@proveedorx.test' });
 
     const c = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq2.id_equipo, falla_codigo: 'NO_ENCIENDE' });
-    const ok = await derivar(c.body.data.id_mantenimiento, { ...base, numero_remito_externo: '0007-00004321', numero_acta_papel: 'F-777' });
-    expect(ok.status).toBe(200);
-    expect(ok.body.data.motivo_excepcion_remito).toBeNull();
+      .send({ id_equipo: eq2.id_equipo, falla_declarada: 'Falla de prueba' });
+    await derivar(c.body.data.id_mantenimiento, { taller_nombre: 'Otro Taller' });
 
-    // Búsqueda por remito, folio y serie
-    const porRemito = await request(app).get('/api/mantenimientos?remito=0007-00004321').set(auth(guardiaToken));
-    expect(porRemito.body.data.map((o: any) => o.id_mantenimiento)).toEqual([c.body.data.id_mantenimiento]);
-    const porFolio = await request(app).get('/api/mantenimientos?folio=f-777').set(auth(guardiaToken));
-    expect(porFolio.body.data.map((o: any) => o.id_mantenimiento)).toEqual([c.body.data.id_mantenimiento]);
+    // Búsqueda por taller y por serie
+    const porTaller = await request(app).get('/api/mantenimientos?taller=proveedor%20x').set(auth(guardiaToken));
+    expect(porTaller.body.data.map((o: any) => o.id_mantenimiento)).toEqual([idB]);
     const porSerie = await request(app).get(`/api/mantenimientos?serie=${encodeURIComponent(eq.numero_serie)}`).set(auth(guardiaToken));
     expect(porSerie.body.data.every((o: any) => o.numero_serie === eq.numero_serie)).toBe(true);
     expect(porSerie.body.data.length).toBeGreaterThanOrEqual(2);
@@ -628,7 +605,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
 
     // Auditoría de la derivación
     const audit = await request(app).get('/api/auditoria?entidad=mantenimientos_equipos').set(auth(adminToken));
-    expect(audit.body.data.some((r: any) => Number(r.entidad_id) === idB && /Derivación a taller EXTERNO/.test(r.motivo))).toBe(true);
+    expect(audit.body.data.some((r: any) => Number(r.entidad_id) === idB && /Derivación al taller Proveedor X/.test(r.motivo))).toBe(true);
 
     for (const id of [idB, c.body.data.id_mantenimiento]) {
       await request(app).post(`/api/mantenimientos/${id}/anular`).set(auth(guardiaToken)).send({ motivo: 'fin de test' });
@@ -643,9 +620,9 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     const [eqA, eqB, eqC] = disp.body.data;
     const abrir = async (idEquipo: number) => {
       const f = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-        .send({ id_equipo: idEquipo, falla_codigo: 'NO_ENCIENDE' });
+        .send({ id_equipo: idEquipo, falla_declarada: 'Falla de prueba' });
       await request(app).post(`/api/mantenimientos/${f.body.data.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-        .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'F-900', libro_servicio_id: 1 });
+        .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
       return f.body.data.id_mantenimiento as number;
     };
     const recibir = (id: number, token: string, body: any) =>
@@ -781,7 +758,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
   it('MNT-08: pantalla Taller con semáforo por antigüedad, recordatorios, reclamos y contador en el Tablero', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const { db } = await import('../src/config/database');
-    const { nowDbTimestamp } = await import('../src/utils/turno');
+    const { nowDbTimestamp } = await import('../src/utils/tiempo');
     const haceDias = (d: number) => nowDbTimestamp(new Date(Date.now() - d * 86400000 - 3600000));
 
     // Listado de activas, más antiguas primero, con semáforo calculado
@@ -800,7 +777,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     // Orden derivada hace 14 días: ámbar y dos recordatorios (7 y 14)
     const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[2];
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'DISPLAY' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Falla de prueba' });
     expect(falla.status).toBe(201);
     const id = falla.body.data.id_mantenimiento;
 
@@ -809,7 +786,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(reclamoAntes.status).toBe(409);
 
     const derivada = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 34', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
     expect(derivada.status).toBe(200);
     expect(derivada.body.data.semaforo).toBe('VERDE');
 
@@ -871,10 +848,10 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ id_equipo: id, desinfeccion_realizada: true });
     expect(retorno.status).toBe(200);
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: id, falla_codigo: 'NO_ENCIENDE' });
+      .send({ id_equipo: id, falla_declarada: 'Falla de prueba' });
     const idOrden = falla.body.data.id_mantenimiento;
     await request(app).post(`/api/mantenimientos/${idOrden}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 35', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
     const recibido = await request(app).post(`/api/mantenimientos/${idOrden}/recibir`).set(auth(guardiaToken))
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
     expect(recibido.status).toBe(200);
@@ -893,7 +870,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(devolucion.lt8).toBe('CUMPLIDO');
     expect(devolucion.usuario).toBeTruthy();
     for (const e of hist.body.data) {
-      expect(e).toHaveProperty('turno');
+      expect(e).not.toHaveProperty('turno');
       expect(e).toHaveProperty('origen');
       expect(e).toHaveProperty('destino');
       expect(typeof e.detalle).toBe('string');
@@ -922,7 +899,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(hist.body.reincidencia.ingresos_12m).toBeGreaterThanOrEqual(1);
     await request(app).put('/api/configuracion/TALLER_REINCIDENCIA_INGRESOS').set(auth(adminToken)).send({ valor: 2 });
     const otra = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: id, falla_codigo: 'BATERIA' });
+      .send({ id_equipo: id, falla_declarada: 'Falla de prueba' });
     expect(otra.status).toBe(201);
     const ficha = (await request(app).get(`/api/equipos/${id}`)).body.data;
     expect(ficha.ingresos_taller_12m).toBe(hist.body.reincidencia.ingresos_12m + 1);
@@ -936,7 +913,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
   it('MNT-10: ciclo de vida de las alertas (retención, taller, lectura y resolución automática)', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const { db } = await import('../src/config/database');
-    const { nowDbTimestamp } = await import('../src/utils/turno');
+    const { nowDbTimestamp } = await import('../src/utils/tiempo');
     const haceHoras = (h: number) => nowDbTimestamp(new Date(Date.now() - h * 3600000));
     const supArea = (await request(app).post('/api/auth/login').send({ login_name: 'sup_uti', password: '1234' })).body.data.token;
     const alertas = async (token: string, q = '') => (await request(app).get(`/api/alertas${q}`).set(auth(token))).body;
@@ -984,10 +961,10 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     // Taller: a los 15 días, dos recordatorios y el límite; solo para ADMIN
     const eq2 = disponibles[5];
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq2.id_equipo, falla_codigo: 'DISPLAY' });
+      .send({ id_equipo: eq2.id_equipo, falla_declarada: 'Falla de prueba' });
     const idOrden = falla.body.data.id_mantenimiento;
     await request(app).post(`/api/mantenimientos/${idOrden}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 36', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
     db.execute('UPDATE mantenimientos_equipos SET fecha_envio = ? WHERE id_mantenimiento = ?', [haceHoras(15 * 24 + 1), idOrden]);
     const deOrden = (await alertas(adminToken)).data.filter((a: any) => a.id_mantenimiento === idOrden);
     expect(deOrden.map((a: any) => a.tipo).sort()).toEqual(['TALLER_LIMITE', 'TALLER_RECORDATORIO_7D', 'TALLER_RECORDATORIO_7D']);
@@ -1040,7 +1017,11 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
       .send({ tipo_ultimo_mantenimiento: 'MAGICO' })).status).toBe(400);
 
-    // Service vencido: alerta SERVICE_PROXIMO crítica para ADMIN
+    // Sin intervalo configurado no hay aviso de service; al configurarlo, el vencido alerta como crítico
+    const sinAviso = (await request(app).get('/api/alertas').set(auth(adminToken))).body.data
+      .find((a: any) => a.tipo === 'SERVICE_PROXIMO' && a.id_equipo === eq.id_equipo);
+    expect(sinAviso).toBeUndefined();
+    await request(app).put('/api/configuracion/SERVICE_AVISO_DIAS').set(auth(adminToken)).send({ valor: 30 });
     const vencida = (await request(app).get('/api/alertas').set(auth(adminToken))).body.data
       .find((a: any) => a.tipo === 'SERVICE_PROXIMO' && a.id_equipo === eq.id_equipo);
     expect(vencida?.severidad).toBe('CRITICA');
@@ -1053,7 +1034,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(prev.body.data.falla_declarada).toBe('Service preventivo programado');
     const id = prev.body.data.id_mantenimiento;
     await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'INTERNO', numero_acta_papel: 'Folio 37', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Taller de prueba', taller_contacto: '351 000-0000' });
     const futura = await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO', fecha_service: '2999-01-01' });
     expect(futura.status).toBe(400);
@@ -1072,7 +1053,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
 
     // Una falla nace CORRECTIVO
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'NO_ENCIENDE' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Falla de prueba' });
     expect(falla.body.data.tipo_mantenimiento).toBe('CORRECTIVO');
     await request(app).post(`/api/mantenimientos/${falla.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken))
       .send({ motivo: 'Carga de prueba' });
@@ -1120,17 +1101,17 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(tablero.habilitacion).toEqual({ habilitados: hab.length, en_tramite: tram.length, total: todos.length });
   });
 
-  it('MNT-13: planilla ministerial en JSON y Excel con remito de los equipos en service externo', async () => {
+  it('MNT-13: planilla ministerial en JSON y Excel con el taller de los equipos en service', async () => {
     const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
     const zlib = await import('node:zlib');
     const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[7];
 
     // Equipo en service externo con remito
     const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'NO_ENCIENDE' });
+      .send({ id_equipo: eq.id_equipo, falla_declarada: 'Falla de prueba' });
     const id = falla.body.data.id_mantenimiento;
     const der = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'EXTERNO', proveedor_externo: 'Service Oficial', numero_remito_externo: '0002-00003939', numero_acta_papel: 'Folio 39', libro_servicio_id: 1 });
+      .send({ taller_nombre: 'Service Oficial', taller_contacto: '351 222-3333' });
     expect(der.status).toBe(200);
 
     expect((await request(app).get('/api/reportes/planilla-ministerial')).status).toBe(401);
@@ -1141,8 +1122,8 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     const activos = (await request(app).get('/api/equipos')).body.data;
     expect(json.body.count).toBe(activos.length);
     const fila = json.body.data.find((f: any) => f.numero_serie === eq.numero_serie);
-    expect(fila.observaciones).toContain('0002-00003939');
-    expect(fila.observaciones).toContain('service externo');
+    expect(fila.observaciones).toContain('Service Oficial');
+    expect(fila.observaciones).toContain('351 222-3333');
     for (const k of ['servicio', 'equipo', 'marca', 'modelo', 'numero_serie', 'tipo_mantenimiento', 'fecha_ultimo_service', 'condicion', 'cuit_propietario']) {
       expect(fila).toHaveProperty(k);
     }
@@ -1180,7 +1161,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     }
     expect(hoja).toContain('N° de serie');
     expect(hoja).toContain(eq.numero_serie);
-    expect(hoja).toContain('0002-00003939');
+    expect(hoja).toContain('Service Oficial');
 
     await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
@@ -1228,78 +1209,6 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
 
     // La eliminación de un equipo sin historial arrastra sus revisiones de calidad
     expect((await request(app).delete(`/api/equipos/${idFicticio}`).set(auth(adminToken))).status).toBe(200);
-  });
-
-  it('MNT-25: catálogo de proveedores (ABM, baja lógica, derivación y migración del texto libre)', async () => {
-    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
-    const { db, ensureProvidersSchema } = await import('../src/config/database');
-
-    // ABM con nombre único normalizado
-    expect((await request(app).post('/api/proveedores').set(auth(guardiaToken)).send({ nombre: 'Tecme S.A.' })).status).toBe(403);
-    const alta = await request(app).post('/api/proveedores').set(auth(adminToken))
-      .send({ nombre: 'Tecme  S.A.', cuit: '30-12345678-9', telefono: '351 555-0000', email: 'service@tecme.com.ar', contacto: 'Mesa de service' });
-    expect(alta.status).toBe(201);
-    const idTecme = alta.body.data.id_proveedor;
-    expect(alta.body.data.nombre).toBe('Tecme S.A.');
-    expect((await request(app).post('/api/proveedores').set(auth(adminToken)).send({ nombre: 'tecme s.a.' })).status).toBe(409);
-    expect((await request(app).post('/api/proveedores').set(auth(adminToken)).send({ nombre: 'Otro', cuit: '123' })).status).toBe(400);
-    const edit = await request(app).put(`/api/proveedores/${idTecme}`).set(auth(adminToken)).send({ contacto: 'Ing. Pérez' });
-    expect(edit.body.data.contacto).toBe('Ing. Pérez');
-    // Lectura para roles operativos
-    expect((await request(app).get('/api/proveedores').set(auth(guardiaToken))).body.data.some((p: any) => p.id_proveedor === idTecme)).toBe(true);
-
-    // Derivación eligiendo del catálogo
-    const eq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[8];
-    const falla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: eq.id_equipo, falla_codigo: 'DISPLAY' });
-    const id = falla.body.data.id_mantenimiento;
-    const der = await request(app).post(`/api/mantenimientos/${id}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'EXTERNO', id_proveedor: idTecme, numero_remito_externo: '0005-00005151', numero_acta_papel: 'Folio 51', libro_servicio_id: 1 });
-    expect(der.status).toBe(200);
-    expect(der.body.data).toMatchObject({ id_proveedor: idTecme, proveedor_externo: 'Tecme S.A.' });
-    const porProveedor = (await request(app).get(`/api/mantenimientos?id_proveedor=${idTecme}`).set(auth(guardiaToken))).body.data;
-    expect(porProveedor.map((o: any) => o.id_mantenimiento)).toEqual([id]);
-
-    // Con órdenes no se elimina: solo baja lógica, y no se puede elegir dado de baja
-    const del = await request(app).delete(`/api/proveedores/${idTecme}`).set(auth(adminToken));
-    expect(del.status).toBe(409);
-    expect(del.body.code).toBe('HISTORY_EXISTS');
-    const baja = await request(app).patch(`/api/proveedores/${idTecme}/estado`).set(auth(adminToken)).send({ activo: false });
-    expect(baja.body.data.activo).toBe(false);
-    expect((await request(app).get('/api/proveedores').set(auth(guardiaToken))).body.data.some((p: any) => p.id_proveedor === idTecme)).toBe(false);
-    expect((await request(app).get('/api/proveedores?incluir_inactivos=1').set(auth(adminToken))).body.data.some((p: any) => p.id_proveedor === idTecme)).toBe(true);
-    const otroEq = (await request(app).get('/api/equipos?estado=DISPONIBLE')).body.data[8];
-    const otraFalla = await request(app).post('/api/mantenimientos/falla').set(auth(guardiaToken))
-      .send({ id_equipo: otroEq.id_equipo, falla_codigo: 'DISPLAY' });
-    const conInactivo = await request(app).post(`/api/mantenimientos/${otraFalla.body.data.id_mantenimiento}/derivar`).set(auth(guardiaToken))
-      .send({ tipo_taller: 'EXTERNO', id_proveedor: idTecme, numero_remito_externo: '0005-00005152', numero_acta_papel: 'Folio 52', libro_servicio_id: 1 });
-    expect(conInactivo.status).toBe(409);
-    await request(app).post(`/api/mantenimientos/${otraFalla.body.data.id_mantenimiento}/anular`).set(auth(guardiaToken)).send({ motivo: 'Prueba' });
-    // La orden histórica conserva su proveedor
-    expect((await request(app).get(`/api/mantenimientos/${id}`).set(auth(guardiaToken))).body.data.proveedor_externo).toBe('Tecme S.A.');
-
-    // Un proveedor sin órdenes sí se elimina
-    const sinOrdenes = await request(app).post('/api/proveedores').set(auth(adminToken)).send({ nombre: 'Proveedor sin órdenes' });
-    expect((await request(app).delete(`/api/proveedores/${sinOrdenes.body.data.id_proveedor}`).set(auth(adminToken))).status).toBe(200);
-
-    // Migración del texto libre: agrupa por nombre normalizado
-    const { DatabaseSync } = await import('node:sqlite');
-    db.execute("UPDATE mantenimientos_equipos SET id_proveedor = NULL, proveedor_externo = '  leistung   service ' WHERE id_mantenimiento = ?", [id]);
-    const conn = new DatabaseSync(tempDbPath);
-    try {
-      ensureProvidersSchema(conn);
-      ensureProvidersSchema(conn); // idempotente
-    } finally {
-      conn.close();
-    }
-    const migrada = db.queryOne<{ id_proveedor: number; nombre: string }>(
-      'SELECT m.id_proveedor, p.nombre FROM mantenimientos_equipos m JOIN proveedores_service p ON p.id_proveedor = m.id_proveedor WHERE m.id_mantenimiento = ?',
-      [id]
-    );
-    expect(migrada?.nombre).toBe('leistung service');
-    expect(db.query("SELECT id_proveedor FROM proveedores_service WHERE LOWER(nombre) = 'leistung service'").length).toBe(1);
-    await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
-      .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });
   });
 
   it('ABM Ubicaciones, Artículos y Usuarios respeta reglas de integridad y registra Auditoría', async () => {

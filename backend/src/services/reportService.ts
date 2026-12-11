@@ -1,6 +1,6 @@
 import { PlanillaRow, ReportRepository } from '../repositories/reportRepository';
 import { BadRequestError, NotFoundError } from '../errors/AppError';
-import { nowDbTimestamp } from '../utils/turno';
+import { nowDbTimestamp } from '../utils/tiempo';
 import { buildXlsx } from '../utils/xlsx';
 
 /**
@@ -65,14 +65,11 @@ const fechaAr = (iso: string | null) => {
   return y && m && d ? `${d}/${m}/${y}` : iso;
 };
 
-/** Observación de la planilla: remito vigente si el equipo está ausente por service. */
+/** Observación de la planilla: taller y contacto si el equipo está ausente por service. */
 export function observacionPlanilla(r: PlanillaRow): string {
   if (r.estado_operativo === 'DE_BAJA') return `Dado de baja${r.motivo_baja ? `: ${r.motivo_baja}` : ''}`;
   if (r.orden_estado === 'ABIERTA' || r.orden_estado === 'EN_REPARACION') {
-    if (r.tipo_taller === 'EXTERNO') {
-      return `Ausente por service externo${r.proveedor_externo ? ` (${r.proveedor_externo})` : ''}. Remito ${r.numero_remito_externo ?? 'sin número'}`;
-    }
-    return `En taller interno${r.numero_acta_papel ? ` (folio ${r.numero_acta_papel})` : ''}`;
+    return `En taller${r.proveedor_externo ? `: ${r.proveedor_externo}` : ''}${r.taller_contacto ? ` (${r.taller_contacto})` : ''}`;
   }
   if (r.orden_estado === 'REPORTADA') return 'Fuera de servicio por falla reportada';
   if (r.estado_operativo === 'EN_MANTENIMIENTO') return 'Fuera de servicio (pendiente de baja)';

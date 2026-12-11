@@ -74,11 +74,10 @@ export class MovementController {
     }
   };
 
-  getShiftReport = (req: Request, res: Response, next: NextFunction): void => {
+  getUserReport = (req: Request, res: Response, next: NextFunction): void => {
     try {
-      const { turno, desde, hasta, usuario_id } = req.query;
-      const report = this.service.getShiftReport({
-        turno: turno ? (String(turno).toUpperCase() as any) : undefined,
+      const { desde, hasta, usuario_id } = req.query;
+      const report = this.service.getUserReport({
         desde: desde ? String(desde) : undefined,
         hasta: hasta ? String(hasta) : undefined,
         usuario_id: usuario_id ? Number(usuario_id) : undefined,
