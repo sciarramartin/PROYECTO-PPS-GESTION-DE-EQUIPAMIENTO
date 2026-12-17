@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -10,10 +11,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * reclamo → recepción con serie distinta (bloqueada) → recepción correcta;
  * y un segundo equipo por taller interno que termina irreparable y en baja.
  */
-const sourceDb = path.resolve(__dirname, '../../database/clinica_biomedico.sqlite');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpvs-circuito-'));
 const tempDbPath = path.join(tempDir, 'circuito.sqlite');
-fs.copyFileSync(sourceDb, tempDbPath);
+// Base limpia armada con el script de datos de ejemplo: las pruebas no dependen de los datos reales de la clínica.
+execFileSync(process.execPath, [path.resolve(__dirname, '../scripts/seed.mjs'), '--force'], {
+  env: { ...process.env, DB_PATH: tempDbPath },
+  stdio: 'ignore',
+});
 process.env.DB_PATH = tempDbPath;
 process.env.NODE_ENV = 'test';
 

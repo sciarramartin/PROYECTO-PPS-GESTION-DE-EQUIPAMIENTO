@@ -1,14 +1,18 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import request from 'supertest';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 
-const sourceDb = path.resolve(__dirname, '../../database/clinica_biomedico.sqlite');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cpvs-test-'));
 const tempDbPath = path.join(tempDir, 'test_clinica.sqlite');
 
-fs.copyFileSync(sourceDb, tempDbPath);
+// Base limpia armada con el script de datos de ejemplo: las pruebas no dependen de los datos reales de la clínica.
+execFileSync(process.execPath, [path.resolve(__dirname, '../scripts/seed.mjs'), '--force'], {
+  env: { ...process.env, DB_PATH: tempDbPath },
+  stdio: 'ignore',
+});
 process.env.DB_PATH = tempDbPath;
 process.env.NODE_ENV = 'test';
 
@@ -1256,6 +1260,14 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ articulo_id: 4001, numero_serie: 'S/N 01', deposito_propietario_id: 1 });
     expect(alta.status).toBe(201);
     const idFicticio = alta.body.data.id_equipo;
+    // Equipos con etiquetas de prueba (numeración fuera de rango): el test los crea, no depende de datos reales
+    const idsAtipicos: number[] = [];
+    for (const [i, sticker] of ['R-033333', 'R-10000'].entries()) {
+      const a = await request(app).post('/api/equipos').set(auth(adminToken))
+        .send({ articulo_id: 2001, numero_serie: `CALIDAD-ATIPICO-${i}`, numero_sticker: sticker, deposito_propietario_id: 1 });
+      expect(a.status).toBe(201);
+      idsAtipicos.push(a.body.data.id_equipo);
+    }
 
     const rep = await request(app).get('/api/reportes/calidad-datos').set(auth(adminToken));
     expect(rep.status).toBe(200);
@@ -1289,6 +1301,9 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
 
     // La eliminación de un equipo sin historial arrastra sus revisiones de calidad
     expect((await request(app).delete(`/api/equipos/${idFicticio}`).set(auth(adminToken))).status).toBe(200);
+    for (const id of idsAtipicos) {
+      expect((await request(app).delete(`/api/equipos/${id}`).set(auth(adminToken))).status).toBe(200);
+    }
   });
 
   it('El Backoffice muestra qué puede hacer cada rol (solo ADMIN)', async () => {
