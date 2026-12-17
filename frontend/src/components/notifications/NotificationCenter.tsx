@@ -1,16 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useEscapeKey } from '../common/useEscapeKey';
-import {
-  X, 
-  Bell, 
-  CheckCheck, 
-  AlertTriangle, 
-  Clock, 
-  ShieldCheck, 
-  Zap, 
-  Smartphone, 
-  ArrowRight,
-} from 'lucide-react';
+import { ArrowLeft, Bell, CheckCheck, AlertTriangle, Info, CheckCircle2, Smartphone, ShieldCheck } from 'lucide-react';
 import { AppNotification } from '../../types';
 
 interface NotificationCenterProps {
@@ -23,6 +13,19 @@ interface NotificationCenterProps {
   permissionStatus: NotificationPermission | 'unsupported';
 }
 
+type Filtro = 'TODAS' | 'URGENTES';
+
+const ESTILO_TIPO: Record<AppNotification['type'], { circulo: string; icono: React.ReactNode }> = {
+  ALERT: { circulo: 'bg-rose-100 text-rose-700', icono: <AlertTriangle className="w-5 h-5" /> },
+  WARNING: { circulo: 'bg-amber-100 text-amber-800', icono: <AlertTriangle className="w-5 h-5" /> },
+  SUCCESS: { circulo: 'bg-emerald-100 text-emerald-800', icono: <CheckCircle2 className="w-5 h-5" /> },
+  INFO: { circulo: 'bg-blue-100 text-cpvs-blue', icono: <Info className="w-5 h-5" /> },
+};
+
+/**
+ * Notificaciones a pantalla completa, con filas como en una red social: círculo de color, título,
+ * mensaje corto, hora y un punto azul en las que no se leyeron. Tocar una fila lleva a su acción.
+ */
 export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   isOpen,
   onClose,
@@ -30,154 +33,137 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
   onNotificationClick,
   onMarkAllAsRead,
   onRequestPushPermission,
-  permissionStatus
+  permissionStatus,
 }) => {
+  const [filtro, setFiltro] = useState<Filtro>('TODAS');
   useEscapeKey(isOpen, onClose);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFiltro('TODAS');
+    const previo = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previo;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const sinLeer = notifications.filter((n) => !n.read).length;
+  const urgentes = notifications.filter((n) => n.type === 'ALERT').length;
+  const visibles = filtro === 'URGENTES' ? notifications.filter((n) => n.type === 'ALERT') : notifications;
+  const nuevas = visibles.filter((n) => !n.read);
+  const anteriores = visibles.filter((n) => n.read);
+
+  const fila = (notif: AppNotification) => {
+    const estilo = ESTILO_TIPO[notif.type] ?? ESTILO_TIPO.INFO;
+    return (
+      <li key={notif.id}>
+        <button
+          type="button"
+          onClick={() => onNotificationClick(notif)}
+          className={`w-full text-left flex items-start gap-3 px-4 py-3.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-cpvs-blue ${
+            notif.read ? 'bg-white hover:bg-slate-50' : 'bg-blue-50/70 hover:bg-blue-50'
+          }`}
+        >
+          <span className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${estilo.circulo}`}>{estilo.icono}</span>
+          <span className="flex-1 min-w-0">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className={`text-sm leading-snug text-slate-900 ${notif.read ? 'font-semibold' : 'font-bold'}`}>{notif.title}</span>
+              <span className="shrink-0 text-xs text-slate-500">{notif.timestamp}</span>
+            </span>
+            <span className="mt-0.5 block text-[13px] text-slate-600 leading-snug line-clamp-2">{notif.message}</span>
+          </span>
+          {!notif.read && <span aria-label="Sin leer" className="shrink-0 mt-2 w-2.5 h-2.5 rounded-full bg-cpvs-blue" />}
+        </button>
+      </li>
+    );
+  };
+
+  const seccion = (titulo: string, items: AppNotification[]) =>
+    items.length === 0 ? null : (
+      <section aria-label={titulo}>
+        <h3 className="px-4 pt-4 pb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">{titulo}</h3>
+        <ul className="divide-y divide-slate-100 border-y border-slate-100">{items.map(fila)}</ul>
+      </section>
+    );
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Centro de alertas hospitalarias" className="fixed inset-0 z-50 flex items-start justify-end p-2 sm:p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div 
-        className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] animate-in slide-in-from-right-4 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-cpvs-navy to-cpvs-blue p-4 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-white/10 flex items-center justify-center">
-              <Bell className="w-4 h-4 text-cpvs-cyan" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold tracking-tight">Centro de Alertas Hospitalarias</h3>
-                {unreadCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono font-bold text-[11px]">
-                    {unreadCount} nuevas
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-300">Guardia 24/7 y stock crítico en tiempo real</p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Barra de Controles y Estado Push */}
-        <div className="p-3 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between text-xs">
-          {permissionStatus === 'granted' ? (
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px]">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Push Activo en este móvil
-            </span>
-          ) : (
+    <div role="dialog" aria-modal="true" aria-label="Notificaciones" className="fixed inset-0 z-50 bg-slate-100 overflow-y-auto">
+      <div className="mx-auto w-full max-w-xl min-h-full bg-white shadow-xl flex flex-col">
+        <header className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200">
+          <div className="flex items-center gap-2 px-2 py-2.5">
             <button
-              onClick={onRequestPushPermission}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-cpvs-blue hover:underline cursor-pointer"
+              type="button"
+              onClick={onClose}
+              aria-label="Volver"
+              className="p-2 rounded-full text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>Activar Notificaciones en Celular</span>
+              <ArrowLeft className="w-5 h-5" />
             </button>
-          )}
-
-          <div className="flex items-center gap-2">
-            {unreadCount > 0 && (
+            <h2 className="flex-1 text-lg font-bold text-slate-900">Notificaciones</h2>
+            {sinLeer > 0 && (
               <button
+                type="button"
                 onClick={onMarkAllAsRead}
-                className="text-slate-500 hover:text-slate-800 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-cpvs-blue hover:bg-blue-50 cursor-pointer"
               >
-                <CheckCheck className="w-3.5 h-3.5" />
-                <span>Leídas</span>
+                <CheckCheck className="w-4 h-4" />
+                Marcar todas como leídas
               </button>
             )}
           </div>
-        </div>
-
-        {/* Lista de Notificaciones */}
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-2 space-y-1">
-          {notifications.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 space-y-2">
-              <ShieldCheck className="w-10 h-10 text-emerald-500 mx-auto" />
-              <p className="text-xs font-bold text-slate-700">Sin alertas pendientes de guardia</p>
-              <p className="text-[11px] text-slate-400">Todos los equipos y stocks operan con normalidad.</p>
-            </div>
-          ) : (
-            notifications.map((notif) => (
-              <div
-                key={notif.id}
-                onClick={() => onNotificationClick(notif)}
-                className={`p-3 rounded-xl transition-all cursor-pointer flex flex-col gap-2 ${
-                  !notif.read 
-                    ? 'bg-blue-50/70 border border-blue-200/80 shadow-2xs' 
-                    : 'bg-white hover:bg-slate-50 border border-transparent'
+          <div role="tablist" aria-label="Filtro de notificaciones" className="flex">
+            {(
+              [
+                ['TODAS', 'Todas', notifications.length],
+                ['URGENTES', 'Urgentes', urgentes],
+              ] as const
+            ).map(([valor, texto, cantidad]) => (
+              <button
+                key={valor}
+                type="button"
+                role="tab"
+                aria-selected={filtro === valor}
+                onClick={() => setFiltro(valor)}
+                className={`flex-1 py-2.5 text-sm font-bold border-b-2 cursor-pointer transition-colors ${
+                  filtro === valor ? 'border-cpvs-blue text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className={`p-1.5 rounded-lg ${
-                      notif.type === 'ALERT'
-                        ? 'bg-rose-100 text-rose-700'
-                        : notif.type === 'WARNING'
-                        ? 'bg-amber-100 text-amber-800'
-                        : notif.type === 'SUCCESS'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-blue-100 text-cpvs-blue'
-                    }`}>
-                      {notif.type === 'WARNING' || notif.type === 'ALERT' ? (
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5" />
-                      )}
-                    </span>
-                    <h4 className="text-xs font-bold text-slate-900 leading-tight">
-                      {notif.title}
-                    </h4>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                    {notif.timestamp}
-                  </span>
-                </div>
+                {texto}
+                <span className="ml-1.5 text-xs font-semibold text-slate-400">{cantidad}</span>
+              </button>
+            ))}
+          </div>
+        </header>
 
-                <p className="text-[11px] text-slate-600 leading-relaxed pl-7">
-                  {notif.message}
-                </p>
-
-                {/* Botón de Acción en Fila */}
-                <div className="pl-7 pt-1 flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-cpvs-blue hover:text-blue-700">
-                    <span>
-                      {notif.actionType === 'OPEN_RETURN' ? 'Proceder a Reingreso' :
-                       notif.actionType === 'OPEN_LOAN' ? 'Asignar Equipo para Cubrir Guardia' :
-                       notif.actionType === 'VIEW_EQUIPMENT' ? 'Ver Ficha del Equipo' :
-                       notif.actionPayload?.tab === 'taller' ? 'Abrir pantalla Taller' :
-                       notif.actionPayload?.tab === 'equipos' ? 'Ver Inventario' :
-                       'Ir a Traslados'}
-                    </span>
-                    <ArrowRight className="w-3 h-3" />
-                  </span>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400">
-          <span>Clínica Privada Vélez Sarsfield • Alertas 24/7</span>
+        {permissionStatus !== 'granted' && permissionStatus !== 'unsupported' && (
           <button
-            onClick={onClose}
-            className="font-bold text-slate-700 hover:text-slate-900 cursor-pointer"
+            type="button"
+            onClick={onRequestPushPermission}
+            className="mx-4 mt-3 inline-flex items-center gap-2 self-start px-3 py-1.5 rounded-full bg-slate-100 text-xs font-bold text-cpvs-blue hover:bg-slate-200 cursor-pointer"
           >
-            Cerrar
+            <Smartphone className="w-4 h-4" />
+            Activar avisos en el celular
           </button>
+        )}
+
+        <div className="flex-1 pb-8">
+          {visibles.length === 0 ? (
+            <div className="py-24 px-6 text-center text-slate-500">
+              {filtro === 'URGENTES' ? <ShieldCheck className="w-12 h-12 text-emerald-500 mx-auto" /> : <Bell className="w-12 h-12 text-slate-300 mx-auto" />}
+              <p className="mt-3 text-sm font-bold text-slate-800">
+                {filtro === 'URGENTES' ? 'No hay alertas urgentes' : 'No hay notificaciones'}
+              </p>
+              <p className="mt-1 text-xs">Cuando haya algo para revisar, va a aparecer acá.</p>
+            </div>
+          ) : (
+            <>
+              {seccion('Nuevas', nuevas)}
+              {seccion(nuevas.length > 0 ? 'Anteriores' : 'Leídas', anteriores)}
+            </>
+          )}
         </div>
       </div>
     </div>
