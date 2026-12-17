@@ -383,8 +383,8 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
               <col className="w-[11%]" />
               <col className="w-[10%]" />
               <col className="w-[7%]" />
-              <col className="w-[22%]" />
-              <col className="w-[7%]" />
+              <col className="w-[14%]" />
+              <col className="w-[15%]" />
               <col className="w-[15%]" />
             </colgroup>
             <thead className="bg-slate-50 text-slate-600 text-left">
@@ -429,10 +429,17 @@ export const WorkshopView: React.FC<WorkshopViewProps> = ({
                       <Recordatorio o={o} />
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-slate-700 break-words">
-                    {o.motivo_demora || <span className="text-slate-400">—</span>}
+                  <td className="px-3 py-2 text-slate-700 [overflow-wrap:anywhere]">
+                    {o.motivo_demora ? (
+                      <span className="block line-clamp-3" title={o.motivo_demora}>{o.motivo_demora}</span>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
                     {o.fecha_reclamo && (
-                      <p className="text-[11px] text-slate-500 mt-1">
+                      <p
+                        className="text-[11px] text-slate-500 mt-1 line-clamp-3"
+                        title={`Reclamo ${formatDate(o.fecha_reclamo)}${o.nota_reclamo ? `: ${o.nota_reclamo}` : ''}`}
+                      >
                         Reclamo {formatDate(o.fecha_reclamo)}
                         {o.nota_reclamo ? `: ${o.nota_reclamo}` : ''}
                       </p>
