@@ -1198,6 +1198,11 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
       .send({ taller_nombre: 'Service Oficial', taller_contacto: '351 222-3333' });
     expect(der.status).toBe(200);
 
+    // La ficha técnica alimenta la planilla: denominación, marca, modelo, mantenimiento y observaciones
+    const ficha = await request(app).put(`/api/equipos/${eq.id_equipo}`).set(auth(adminToken))
+      .send({ marca: 'MarcaPrueba', modelo: 'M-1', denominacion_oficial: 'Equipo oficial de prueba', mantenimiento_tipo: 'EXTERNO', observaciones: 'Nota oficial' });
+    expect(ficha.status).toBe(200);
+
     expect((await request(app).get('/api/reportes/planilla-ministerial')).status).toBe(401);
     const t0 = Date.now();
     const json = await request(app).get('/api/reportes/planilla-ministerial?formato=json').set(auth(adminToken));
@@ -1206,9 +1211,12 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     const activos = (await request(app).get('/api/equipos')).body.data;
     expect(json.body.count).toBe(activos.length);
     const fila = json.body.data.find((f: any) => f.numero_serie === eq.numero_serie);
-    expect(fila.observaciones).toContain('Service Oficial');
-    expect(fila.observaciones).toContain('351 222-3333');
-    for (const k of ['servicio', 'equipo', 'marca', 'modelo', 'numero_serie', 'tipo_mantenimiento', 'fecha_ultimo_service', 'condicion', 'cuit_propietario']) {
+    // El taller y su contacto son de uso interno: no van en las observaciones de la planilla oficial
+    expect(fila.estado_actual).toContain('Service Oficial');
+    expect(fila.estado_actual).toContain('351 222-3333');
+    expect(fila.observaciones).not.toContain('Service Oficial');
+    expect(fila).toMatchObject({ equipo: 'Equipo oficial de prueba', marca: 'MarcaPrueba', modelo: 'M-1', mantenimiento: 'Externo', observaciones: 'Nota oficial' });
+    for (const k of ['servicio', 'equipo', 'marca', 'modelo', 'numero_serie', 'mantenimiento', 'persona', 'fecha_ultimo_service', 'cuit_propietario']) {
       expect(fila).toHaveProperty(k);
     }
 
@@ -1221,7 +1229,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await request(app).get('/api/reportes/planilla-ministerial?formato=pdf').set(auth(adminToken))).status).toBe(400);
 
     // Excel: paquete .xlsx válido con la hoja y los datos
-    const xlsx = await request(app).get('/api/reportes/planilla-ministerial?formato=xlsx').set(auth(adminToken))
+    const xlsx = await request(app).get('/api/reportes/planilla-ministerial?formato=xlsx&expediente=EX-2026-77&localidad=Cordoba&director=Dr.%20Prueba').set(auth(adminToken))
       .buffer(true).parse((res, cb) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
@@ -1245,7 +1253,13 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     }
     expect(hoja).toContain('N° de serie');
     expect(hoja).toContain(eq.numero_serie);
-    expect(hoja).toContain('Service Oficial');
+    expect(hoja).toContain('Mantenimiento (Interno / Externo)');
+    expect(hoja).toContain('Servicio: ');
+    expect(hoja).toContain('EX-2026-77');
+    expect(hoja).toContain('Declaración jurada');
+    expect(hoja).toContain('Dr. Prueba');
+    expect(hoja).toContain('Nota oficial');
+    expect(hoja).not.toContain('Service Oficial');
 
     await request(app).post(`/api/mantenimientos/${id}/recibir`).set(auth(guardiaToken))
       .send({ numero_serie_verificado: eq.numero_serie, resultado: 'REPARADO' });

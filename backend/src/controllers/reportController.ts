@@ -8,6 +8,7 @@ export class ReportController {
   planilla = (req: Request, res: Response, next: NextFunction): void => {
     try {
       const { formato, servicio, sede, incluir_bajas } = req.query;
+      const texto = (v: unknown) => (typeof v === 'string' ? v.slice(0, 120) : undefined);
       const fmt = formato ? String(formato).toLowerCase() : 'json';
       if (fmt !== 'json' && fmt !== 'xlsx') {
         res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Formato inválido. Permitidos: json, xlsx.' });
@@ -19,7 +20,13 @@ export class ReportController {
         incluir_bajas: incluir_bajas === '1' || incluir_bajas === 'true',
       });
       if (fmt === 'xlsx') {
-        const buf = this.service.planillaXlsx(items);
+        const buf = this.service.planillaXlsx(items, {
+          expediente: texto(req.query.expediente),
+          localidad: texto(req.query.localidad),
+          director: texto(req.query.director),
+          matricula: texto(req.query.matricula),
+          cargo: texto(req.query.cargo),
+        });
         const fecha = new Date().toISOString().slice(0, 10);
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', `attachment; filename="planilla-ministerial-${fecha}.xlsx"`);

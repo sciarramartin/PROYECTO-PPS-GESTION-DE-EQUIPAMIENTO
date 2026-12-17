@@ -416,7 +416,22 @@ export interface PlanillaItem {
   propietario: string;
   cuit_propietario: string;
   habilitado: string;
+  /** Interno / Externo / No requiere. */
+  mantenimiento: string;
+  /** Persona física o jurídica titular (equipos no propios). */
+  persona: string;
   observaciones: string;
+  /** Uso interno: taller, falla o baja. No sale en la planilla oficial. */
+  estado_actual: string;
+}
+
+/** Datos de la cabecera y del pie firmado de la planilla. */
+export interface CabeceraPlanilla {
+  expediente: string;
+  localidad: string;
+  director: string;
+  matricula: string;
+  cargo: string;
 }
 
 /** MNT-14 (#40): calidad de datos. */

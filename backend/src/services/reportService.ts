@@ -41,7 +41,42 @@ export interface PlanillaItem {
   propietario: string;
   cuit_propietario: string;
   habilitado: string;
+  /** Interno / Externo / No requiere (dato del equipo, como pide el formulario). */
+  mantenimiento: string;
+  /** Persona física o jurídica titular, solo si el equipo no es propio. */
+  persona: string;
+  /** Observación del equipo cargada en su ficha. */
   observaciones: string;
+  /** Uso interno: taller, falla o baja. No sale en la planilla oficial. */
+  estado_actual: string;
+}
+
+/** Columnas del formulario oficial (el servicio es el título de cada grupo). */
+const COLUMNAS_OFICIALES: Array<{ clave: keyof PlanillaItem; titulo: string; ancho: number }> = [
+  { clave: 'equipo', titulo: 'Equipo', ancho: 30 },
+  { clave: 'marca', titulo: 'Marca', ancho: 16 },
+  { clave: 'modelo', titulo: 'Modelo', ancho: 22 },
+  { clave: 'numero_serie', titulo: 'N° de serie', ancho: 18 },
+  { clave: 'mantenimiento', titulo: 'Mantenimiento (Interno / Externo)', ancho: 18 },
+  { clave: 'fecha_ultimo_service', titulo: 'Fecha del último mantenimiento', ancho: 16 },
+  { clave: 'persona', titulo: 'Persona física o jurídica', ancho: 26 },
+  { clave: 'cuit_propietario', titulo: 'CUIT', ancho: 15 },
+];
+
+/** Columnas de la planilla oficial; "Habilitación" y "Observaciones" solo salen si algún equipo las necesita. */
+export function columnasPlanilla(items: PlanillaItem[]) {
+  const cols = [...COLUMNAS_OFICIALES];
+  if (items.some((i) => i.habilitado !== 'Sí')) cols.push({ clave: 'habilitado', titulo: 'Habilitación', ancho: 13 });
+  if (items.some((i) => i.observaciones)) cols.push({ clave: 'observaciones', titulo: 'Observaciones', ancho: 36 });
+  return cols;
+}
+
+export interface CabeceraPlanilla {
+  expediente?: string;
+  localidad?: string;
+  director?: string;
+  matricula?: string;
+  cargo?: string;
 }
 
 export const PLANILLA_COLUMNAS: Array<{ clave: keyof PlanillaItem; titulo: string; ancho: number }> = [
@@ -233,9 +268,9 @@ export class ReportService {
         return {
           servicio: r.nombre_servicio,
           sede: r.nombre_sede ?? '',
-          equipo: r.familia ?? r.categoria,
-          marca,
-          modelo,
+          equipo: r.denominacion_oficial || (r.familia ?? r.categoria),
+          marca: r.marca || marca,
+          modelo: r.modelo || modelo,
           numero_serie: r.numero_serie,
           sticker: r.numero_sticker ?? '',
           tipo_mantenimiento: r.tipo_ultimo_mantenimiento === 'PREVENTIVO' ? 'Preventivo' : r.tipo_ultimo_mantenimiento === 'CORRECTIVO' ? 'Correctivo' : '',
@@ -244,18 +279,52 @@ export class ReportService {
           propietario: propio ? 'Clínica Privada Vélez Sarsfield' : r.propietario_tercero ?? '',
           cuit_propietario: propio ? '' : r.cuit_tercero ?? '',
           habilitado: r.habilitado_ministerio === 1 ? 'Sí' : 'En trámite',
-          observaciones: observacionPlanilla(r),
+          mantenimiento: r.mantenimiento_tipo === 'INTERNO' ? 'Interno' : r.mantenimiento_tipo === 'EXTERNO' ? 'Externo' : r.mantenimiento_tipo === 'NO_REQUIERE' ? 'No requiere' : '',
+          persona: propio ? '' : r.propietario_tercero ?? '',
+          observaciones: r.observaciones ?? '',
+          estado_actual: observacionPlanilla(r),
         };
       });
   }
 
   /** MNT-13: la misma planilla como Excel (.xlsx). */
-  planillaXlsx(items: PlanillaItem[]): Buffer {
+  planillaXlsx(items: PlanillaItem[], cabecera: CabeceraPlanilla = {}): Buffer {
+    const cols = columnasPlanilla(items);
+    const rows: Array<Array<string | number>> = [];
+    const filasNegrita = new Set<number>();
+    let servicioActual: string | null = null;
+    for (const i of items) {
+      if (i.servicio !== servicioActual) {
+        servicioActual = i.servicio;
+        filasNegrita.add(rows.length);
+        rows.push([`Servicio: ${i.servicio}`, ...cols.slice(1).map(() => '')]);
+      }
+      rows.push(cols.map((c) => i[c.clave]));
+    }
+    const hoy = fechaAr(nowDbTimestamp());
+    const dato = (etiqueta: string, v?: string) => `${etiqueta}: ${v?.trim() || '..................................'}`;
     return buildXlsx(
-      'Planilla ministerial',
-      PLANILLA_COLUMNAS.map((c) => c.titulo),
-      items.map((i) => PLANILLA_COLUMNAS.map((c) => i[c.clave])),
-      PLANILLA_COLUMNAS.map((c) => c.ancho)
+      'Planilla de equipamiento',
+      cols.map((c) => c.titulo),
+      rows,
+      cols.map((c) => c.ancho),
+      {
+        antes: [
+          ['Planilla de equipamiento biomédico — Dirección General de Regulación Sanitaria'],
+          [`Establecimiento: Clínica Privada Vélez Sarsfield · ${dato('Localidad', cabecera.localidad)}`],
+          [`${dato('Expediente N°', cabecera.expediente)} · Fecha: ${hoy} · ${items.length} equipos cargados en el sistema`],
+          [],
+        ],
+        despues: [
+          [],
+          ['Declaración jurada: los datos consignados son correctos y reflejan el equipamiento del establecimiento.'],
+          [],
+          [dato('Firma', '')],
+          [dato('Aclaración', cabecera.director)],
+          [`${dato('Matrícula', cabecera.matricula)} · ${dato('Cargo', cabecera.cargo || 'Director médico')}`],
+        ],
+        filasNegrita,
+      }
     );
   }
 

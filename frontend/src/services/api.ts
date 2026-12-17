@@ -32,6 +32,7 @@ import {
   OperationalAlert,
   HabilitacionReport,
   PlanillaItem,
+  CabeceraPlanilla,
   DataQualityReport,
   ReportFailureDTO,
   DeriveDTO,
@@ -100,8 +101,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return json as T;
 }
 
-function planillaQuery(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }, formato: 'json' | 'xlsx'): string {
+function planillaQuery(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }, formato: 'json' | 'xlsx', cabecera?: Partial<CabeceraPlanilla>): string {
   const p = new URLSearchParams({ formato });
+  for (const [k, v] of Object.entries(cabecera ?? {})) if (v && v.trim()) p.append(k, v.trim());
   if (f.servicio) p.append('servicio', String(f.servicio));
   if (f.sede) p.append('sede', String(f.sede));
   if (f.incluir_bajas) p.append('incluir_bajas', '1');
@@ -461,9 +463,9 @@ export const api = {
   },
 
   /** Descarga el Excel generado en el servidor (con la sesión del usuario). */
-  async downloadPlanillaXlsx(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }): Promise<Blob> {
+  async downloadPlanillaXlsx(f: { servicio?: number; sede?: number; incluir_bajas?: boolean }, cabecera?: Partial<CabeceraPlanilla>): Promise<Blob> {
     const token = getStoredToken();
-    const res = await fetch(`${API_BASE_URL}/reportes/planilla-ministerial?${planillaQuery(f, 'xlsx')}`, {
+    const res = await fetch(`${API_BASE_URL}/reportes/planilla-ministerial?${planillaQuery(f, 'xlsx', cabecera)}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!res.ok) {

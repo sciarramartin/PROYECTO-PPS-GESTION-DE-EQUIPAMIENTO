@@ -29,7 +29,16 @@ function colName(i: number): string {
   return s;
 }
 
-function sheetXml(headers: string[], rows: Cell[][], widths: number[]): string {
+export interface XlsxOpciones {
+  /** Filas sobre el encabezado (título y datos del establecimiento), en negrita. */
+  antes?: Cell[][];
+  /** Filas debajo de los datos (pie con firma). */
+  despues?: Cell[][];
+  /** Posiciones (en `rows`) de las filas que van en negrita, como el título de cada servicio. */
+  filasNegrita?: Set<number>;
+}
+
+function sheetXml(headers: string[], rows: Cell[][], widths: number[], op: XlsxOpciones = {}): string {
   const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
   const cell = (v: Cell, ref: string, style = 0) => {
     const s = style ? ` s="${style}"` : '';
@@ -37,14 +46,17 @@ function sheetXml(headers: string[], rows: Cell[][], widths: number[]): string {
     if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}"${s}><v>${v}</v></c>`;
     return `<c r="${ref}" t="inlineStr"${s}><is><t xml:space="preserve">${xmlEscape(String(v))}</t></is></c>`;
   };
-  const all = [headers as Cell[], ...rows];
+  const antes = op.antes ?? [];
+  const filaEncabezado = antes.length;
+  const all = [...antes, headers as Cell[], ...rows, ...(op.despues ?? [])];
+  const negrita = (ri: number) => ri <= filaEncabezado || (op.filasNegrita?.has(ri - filaEncabezado - 1) ?? false);
   const body = all
-    .map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, `${colName(ci)}${ri + 1}`, ri === 0 ? 1 : 0)).join('')}</row>`)
+    .map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, `${colName(ci)}${ri + 1}`, negrita(ri) && ri < filaEncabezado + 1 + rows.length ? 1 : 0)).join('')}</row>`)
     .join('');
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${filaEncabezado + 1}" topLeftCell="A${filaEncabezado + 2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
     `<cols>${cols}</cols><sheetData>${body}</sheetData>` +
     '</worksheet>'
   );
@@ -114,7 +126,7 @@ function zip(files: Array<{ name: string; data: Buffer }>): Buffer {
   return Buffer.concat([...locals, centralBuf, end]);
 }
 
-export function buildXlsx(sheetName: string, headers: string[], rows: Cell[][], widths?: number[]): Buffer {
+export function buildXlsx(sheetName: string, headers: string[], rows: Cell[][], widths?: number[], opciones?: XlsxOpciones): Buffer {
   const w = widths ?? headers.map(() => 18);
   const safeName = xmlEscape(sheetName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
   const files = [
@@ -156,7 +168,7 @@ export function buildXlsx(sheetName: string, headers: string[], rows: Cell[][], 
         '</Relationships>',
     },
     { name: 'xl/styles.xml', data: STYLES },
-    { name: 'xl/worksheets/sheet1.xml', data: sheetXml(headers, rows, w) },
+    { name: 'xl/worksheets/sheet1.xml', data: sheetXml(headers, rows, w, opciones) },
   ];
   return zip(files.map((f) => ({ name: f.name, data: Buffer.from(f.data, 'utf8') })));
 }

@@ -31,6 +31,11 @@ export interface PlanillaRow {
   orden_id: number | null;
   proveedor_externo: string | null;
   taller_contacto: string | null;
+  marca: string | null;
+  modelo: string | null;
+  denominacion_oficial: string | null;
+  mantenimiento_tipo: string | null;
+  observaciones: string | null;
 }
 
 export interface QualityEquipmentRow {
@@ -106,7 +111,7 @@ export class ReportRepository {
                 e.numero_serie, e.numero_sticker, e.estado_operativo, e.habilitado_ministerio, e.es_propio,
                 e.propietario_tercero, e.cuit_tercero, e.tipo_ultimo_mantenimiento, e.ultimo_service_fecha, e.motivo_baja,
                 mo.estado_orden AS orden_estado, mo.id_mantenimiento AS orden_id, mo.proveedor_externo,
-                mo.taller_contacto
+                mo.taller_contacto, e.marca, e.modelo, e.denominacion_oficial, e.mantenimiento_tipo, e.observaciones
          FROM equipos_biomedicos e
          INNER JOIN articulos a ON a.articulo = e.articulo_id
          INNER JOIN depositos d ON d.id_depositos = e.deposito_propietario_id
