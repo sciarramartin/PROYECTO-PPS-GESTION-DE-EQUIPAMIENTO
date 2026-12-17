@@ -53,3 +53,7 @@ Cada pregunta indica qué hace hoy el sistema, para que pueda responder sobre al
 3. ¿Los permisos por rol (administración, supervisor general, supervisor de área, técnico) son los correctos? ¿Hace falta dar permisos distintos a personas del mismo rol?
 4. Retención en sala: se avisa a las 48 horas y se marca crítica a las 72. ¿Son los tiempos correctos?
 5. Protocolo LT8: el tiempo de contacto de 15 minutos ya fue confirmado.
+
+## 6. Datos de las planillas de Excel
+
+Salen de comparar las planillas de Alejandra y el formulario oficial del Ministerio con el sistema. Las preguntas completas (sobre mantenimiento Interno o Externo, fecha del último mantenimiento, declaración jurada, equipos que no se encuentran y capacidad de los servicios) están en [plan-datos-planillas-excel.md](plan-datos-planillas-excel.md), sección 9.
