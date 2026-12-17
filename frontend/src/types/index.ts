@@ -425,13 +425,10 @@ export interface PlanillaItem {
   estado_actual: string;
 }
 
-/** Datos de la cabecera y del pie firmado de la planilla. */
+/** Datos de la cabecera de la planilla. */
 export interface CabeceraPlanilla {
   expediente: string;
   localidad: string;
-  director: string;
-  matricula: string;
-  cargo: string;
 }
 
 /** MNT-14 (#40): calidad de datos. */

@@ -43,7 +43,7 @@ const agruparPorServicio = (filas: PlanillaItem[]): Array<{ servicio: string; it
 
 const PREVIEW = 40;
 const CLAVE_CABECERA = 'cpvs.planilla.cabecera';
-const CABECERA_VACIA: CabeceraPlanilla = { expediente: '', localidad: '', director: '', matricula: '', cargo: 'Director médico' };
+const CABECERA_VACIA: CabeceraPlanilla = { expediente: '', localidad: '' };
 
 const leerCabecera = (): CabeceraPlanilla => {
   try {
@@ -67,8 +67,7 @@ const descargar = (blob: Blob, nombre: string) => {
 
 /**
  * MNT-13 (#39): exportación de la planilla para Regulación Sanitaria, igual al formulario oficial:
- * cabecera con expediente y localidad, equipos agrupados por servicio y pie con declaración jurada y
- * firma. Excel generado en el servidor y PDF armado en el navegador con jsPDF (carga bajo demanda).
+ * cabecera con expediente y localidad y equipos agrupados por servicio. Excel generado en el servidor y PDF armado en el navegador con jsPDF (carga bajo demanda).
  */
 export const PlanillaMinisterialModal: React.FC<PlanillaMinisterialModalProps> = ({ isOpen, onClose }) => {
   const [meta, setMeta] = useState<EquipmentMeta | null>(null);
@@ -226,20 +225,6 @@ export const PlanillaMinisterialModal: React.FC<PlanillaMinisterialModalProps> =
         }
       }
 
-      // Pie: declaración jurada y firma del director médico (junta en la misma página).
-      if (y + 38 > pageH - margin - 4) y = nuevaPagina();
-      y += 8;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.text('Declaración jurada: los datos consignados son correctos y reflejan el equipamiento del establecimiento.', margin, y);
-      y += 16;
-      doc.setDrawColor(100, 116, 139);
-      doc.line(margin, y, margin + 70, y);
-      doc.line(margin + 90, y, margin + 160, y);
-      doc.setFontSize(7.5);
-      doc.text('Firma', margin, y + 4);
-      doc.text(`Aclaración: ${linea(cabecera.director)}`, margin + 90, y + 4);
-      doc.text(`Matrícula: ${linea(cabecera.matricula)} · Cargo: ${cabecera.cargo.trim() || 'Director médico'}`, margin + 90, y + 8);
       pie();
       doc.save(`planilla-ministerial-${fecha}.pdf`);
     } catch (err) {
@@ -270,7 +255,7 @@ export const PlanillaMinisterialModal: React.FC<PlanillaMinisterialModalProps> =
             <h3 className="text-sm font-bold flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4" /> Planilla para Regulación Sanitaria
             </h3>
-            <p className="text-[11px] text-blue-100">Igual al formulario oficial: equipos agrupados por servicio, con cabecera y firma.</p>
+            <p className="text-[11px] text-blue-100">Igual al formulario oficial: equipos agrupados por servicio, con cabecera.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
             <X className="w-4 h-4" />
@@ -319,8 +304,8 @@ export const PlanillaMinisterialModal: React.FC<PlanillaMinisterialModalProps> =
             </div>
           </div>
 
-          <fieldset className="grid grid-cols-1 sm:grid-cols-5 gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3">
-            <legend className="px-1 text-[11px] font-bold text-slate-700">Cabecera y firma (se recuerdan para la próxima vez)</legend>
+          <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <legend className="px-1 text-[11px] font-bold text-slate-700">Cabecera (se recuerda para la próxima vez)</legend>
             <label className="text-[11px] font-bold text-slate-700">
               Expediente N°
               <input type="text" maxLength={120} value={cabecera.expediente} onChange={(e) => cambiarCabecera('expediente', e.target.value)} className={inputClass} />
@@ -328,18 +313,6 @@ export const PlanillaMinisterialModal: React.FC<PlanillaMinisterialModalProps> =
             <label className="text-[11px] font-bold text-slate-700">
               Localidad
               <input type="text" maxLength={120} value={cabecera.localidad} onChange={(e) => cambiarCabecera('localidad', e.target.value)} className={inputClass} />
-            </label>
-            <label className="text-[11px] font-bold text-slate-700">
-              Aclaración (director)
-              <input type="text" maxLength={120} value={cabecera.director} onChange={(e) => cambiarCabecera('director', e.target.value)} className={inputClass} />
-            </label>
-            <label className="text-[11px] font-bold text-slate-700">
-              Matrícula
-              <input type="text" maxLength={120} value={cabecera.matricula} onChange={(e) => cambiarCabecera('matricula', e.target.value)} className={inputClass} />
-            </label>
-            <label className="text-[11px] font-bold text-slate-700">
-              Cargo
-              <input type="text" maxLength={120} value={cabecera.cargo} onChange={(e) => cambiarCabecera('cargo', e.target.value)} className={inputClass} />
             </label>
           </fieldset>
         </div>

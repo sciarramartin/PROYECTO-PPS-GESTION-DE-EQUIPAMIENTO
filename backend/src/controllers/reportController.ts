@@ -23,9 +23,6 @@ export class ReportController {
         const buf = this.service.planillaXlsx(items, {
           expediente: texto(req.query.expediente),
           localidad: texto(req.query.localidad),
-          director: texto(req.query.director),
-          matricula: texto(req.query.matricula),
-          cargo: texto(req.query.cargo),
         });
         const fecha = new Date().toISOString().slice(0, 10);
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

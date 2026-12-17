@@ -32,8 +32,6 @@ function colName(i: number): string {
 export interface XlsxOpciones {
   /** Filas sobre el encabezado (título y datos del establecimiento), en negrita. */
   antes?: Cell[][];
-  /** Filas debajo de los datos (pie con firma). */
-  despues?: Cell[][];
   /** Posiciones (en `rows`) de las filas que van en negrita, como el título de cada servicio. */
   filasNegrita?: Set<number>;
 }
@@ -48,7 +46,7 @@ function sheetXml(headers: string[], rows: Cell[][], widths: number[], op: XlsxO
   };
   const antes = op.antes ?? [];
   const filaEncabezado = antes.length;
-  const all = [...antes, headers as Cell[], ...rows, ...(op.despues ?? [])];
+  const all = [...antes, headers as Cell[], ...rows];
   const negrita = (ri: number) => ri <= filaEncabezado || (op.filasNegrita?.has(ri - filaEncabezado - 1) ?? false);
   const body = all
     .map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, `${colName(ci)}${ri + 1}`, negrita(ri) && ri < filaEncabezado + 1 + rows.length ? 1 : 0)).join('')}</row>`)

@@ -74,9 +74,6 @@ export function columnasPlanilla(items: PlanillaItem[]) {
 export interface CabeceraPlanilla {
   expediente?: string;
   localidad?: string;
-  director?: string;
-  matricula?: string;
-  cargo?: string;
 }
 
 export const PLANILLA_COLUMNAS: Array<{ clave: keyof PlanillaItem; titulo: string; ancho: number }> = [
@@ -314,14 +311,6 @@ export class ReportService {
           [`Establecimiento: Clínica Privada Vélez Sarsfield · ${dato('Localidad', cabecera.localidad)}`],
           [`${dato('Expediente N°', cabecera.expediente)} · Fecha: ${hoy} · ${items.length} equipos cargados en el sistema`],
           [],
-        ],
-        despues: [
-          [],
-          ['Declaración jurada: los datos consignados son correctos y reflejan el equipamiento del establecimiento.'],
-          [],
-          [dato('Firma', '')],
-          [dato('Aclaración', cabecera.director)],
-          [`${dato('Matrícula', cabecera.matricula)} · ${dato('Cargo', cabecera.cargo || 'Director médico')}`],
         ],
         filasNegrita,
       }

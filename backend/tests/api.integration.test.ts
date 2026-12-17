@@ -1229,7 +1229,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect((await request(app).get('/api/reportes/planilla-ministerial?formato=pdf').set(auth(adminToken))).status).toBe(400);
 
     // Excel: paquete .xlsx válido con la hoja y los datos
-    const xlsx = await request(app).get('/api/reportes/planilla-ministerial?formato=xlsx&expediente=EX-2026-77&localidad=Cordoba&director=Dr.%20Prueba').set(auth(adminToken))
+    const xlsx = await request(app).get('/api/reportes/planilla-ministerial?formato=xlsx&expediente=EX-2026-77&localidad=Cordoba').set(auth(adminToken))
       .buffer(true).parse((res, cb) => {
         const chunks: Buffer[] = [];
         res.on('data', (c: Buffer) => chunks.push(c));
@@ -1256,8 +1256,7 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     expect(hoja).toContain('Mantenimiento (Interno / Externo)');
     expect(hoja).toContain('Servicio: ');
     expect(hoja).toContain('EX-2026-77');
-    expect(hoja).toContain('Declaración jurada');
-    expect(hoja).toContain('Dr. Prueba');
+    expect(hoja).not.toContain('Declaración jurada');
     expect(hoja).toContain('Nota oficial');
     expect(hoja).not.toContain('Service Oficial');
 
