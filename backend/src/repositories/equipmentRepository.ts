@@ -41,6 +41,11 @@ export class EquipmentRepository {
       e.proximo_service_fecha,
       e.tipo_ultimo_mantenimiento,
       e.frecuencia_service_dias,
+      e.marca,
+      e.modelo,
+      e.denominacion_oficial,
+      e.mantenimiento_tipo,
+      e.observaciones,
       e.creado_el,
       e.actualizado_el
     FROM equipos_biomedicos e
@@ -332,6 +337,26 @@ export class EquipmentRepository {
         ahora,
         id,
       ]
+    );
+  }
+
+  /** Ficha técnica (marca, modelo, denominación, mantenimiento, observaciones): la valida y normaliza el servicio. */
+  updateFichaData(
+    id: number,
+    data: {
+      marca: string | null;
+      modelo: string | null;
+      denominacion_oficial: string | null;
+      mantenimiento_tipo: string | null;
+      observaciones: string | null;
+    },
+    ahora: string
+  ): void {
+    db.execute(
+      `UPDATE equipos_biomedicos
+       SET marca = ?, modelo = ?, denominacion_oficial = ?, mantenimiento_tipo = ?, observaciones = ?, actualizado_el = ?
+       WHERE id_equipo = ?`,
+      [data.marca, data.modelo, data.denominacion_oficial, data.mantenimiento_tipo, data.observaciones, ahora, id]
     );
   }
 

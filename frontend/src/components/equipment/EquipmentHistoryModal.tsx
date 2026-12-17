@@ -1,6 +1,6 @@
 import React from 'react';
 import { X, History as HistoryIcon } from 'lucide-react';
-import { Equipment } from '../../types';
+import { Equipment, MANTENIMIENTO_TIPO_LABEL } from '../../types';
 import { useEscapeKey } from '../common/useEscapeKey';
 import { EquipmentHistoryTimeline } from './EquipmentHistoryTimeline';
 
@@ -8,6 +8,30 @@ interface EquipmentHistoryModalProps {
   equipment: Equipment | null;
   onClose: () => void;
 }
+
+/** Datos de la ficha técnica; solo se muestran los que tienen valor. */
+const FichaDatos: React.FC<{ equipment: Equipment }> = ({ equipment }) => {
+  const filas: Array<[string, string]> = [];
+  if (equipment.denominacion_oficial) filas.push(['Denominación oficial', equipment.denominacion_oficial]);
+  if (equipment.marca) filas.push(['Marca', equipment.marca]);
+  if (equipment.modelo) filas.push(['Modelo', equipment.modelo]);
+  if (equipment.mantenimiento_tipo) filas.push(['Mantenimiento', MANTENIMIENTO_TIPO_LABEL[equipment.mantenimiento_tipo]]);
+  if (equipment.observaciones) filas.push(['Observaciones', equipment.observaciones]);
+  if (filas.length === 0) return null;
+  return (
+    <section aria-label="Datos del equipo" className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+      <h4 className="text-xs font-bold text-slate-700 mb-2">Datos del equipo</h4>
+      <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5 text-xs">
+        {filas.map(([k, v]) => (
+          <React.Fragment key={k}>
+            <dt className="font-semibold text-slate-500">{k}</dt>
+            <dd className="text-slate-800 break-words whitespace-pre-line">{v}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </section>
+  );
+};
 
 /** MNT-09 (#35): historial del equipo desde el Inventario (cualquier rol con sesión). */
 export const EquipmentHistoryModal: React.FC<EquipmentHistoryModalProps> = ({ equipment, onClose }) => {
@@ -39,7 +63,8 @@ export const EquipmentHistoryModal: React.FC<EquipmentHistoryModalProps> = ({ eq
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <FichaDatos equipment={equipment} />
           <EquipmentHistoryTimeline idEquipo={equipment.id_equipo} />
         </div>
       </div>

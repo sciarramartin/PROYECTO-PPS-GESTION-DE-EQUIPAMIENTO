@@ -339,6 +339,26 @@ export function ensureServiceDatesSchema(database: DatabaseSync): void {
 }
 
 /**
+ * Datos de la ficha técnica del equipo que pide el formulario del Ministerio: marca, modelo, denominación
+ * oficial, quién hace el mantenimiento (interno, externo o no requiere) y observaciones. Todos opcionales.
+ * Idempotente.
+ */
+export function ensureTechnicalSheetSchema(database: DatabaseSync): void {
+  const cols = database.prepare("PRAGMA table_info('equipos_biomedicos')").all() as Array<{ name: string }>;
+  if (cols.length === 0) return;
+  const names = new Set(cols.map((c) => c.name));
+  if (!names.has('marca')) database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN marca TEXT;');
+  if (!names.has('modelo')) database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN modelo TEXT;');
+  if (!names.has('denominacion_oficial')) database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN denominacion_oficial TEXT;');
+  if (!names.has('observaciones')) database.exec('ALTER TABLE equipos_biomedicos ADD COLUMN observaciones TEXT;');
+  if (!names.has('mantenimiento_tipo')) {
+    database.exec(
+      "ALTER TABLE equipos_biomedicos ADD COLUMN mantenimiento_tipo TEXT CONSTRAINT ck_equipos_mantenimiento_tipo CHECK (mantenimiento_tipo IS NULL OR mantenimiento_tipo IN ('INTERNO', 'EXTERNO', 'NO_REQUIERE'));"
+    );
+  }
+}
+
+/**
  * Estado "Esperando taller" (PENDIENTE_TALLER): el equipo tiene la falla reportada y está en algún lugar
  * hasta que se lo entrega al taller. Antes figuraba como "En Taller". Ajusta la restricción de la tabla
  * de equipos (sin reconstruirla, con el procedimiento de SQLite para ampliar un CHECK) y pasa a este
@@ -559,6 +579,7 @@ export class SqliteDatabase implements IDatabase {
     ensureMaintenanceSchema(this.db);
     ensureEquipmentStates(this.db);
     ensureServiceDatesSchema(this.db);
+    ensureTechnicalSheetSchema(this.db);
     ensureAlertsSchema(this.db);
     ensureDataQualitySchema(this.db);
     regularizeWorkshopOrders(this.db);

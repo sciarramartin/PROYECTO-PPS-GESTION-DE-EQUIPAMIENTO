@@ -1306,6 +1306,32 @@ describe('CPVS Biomédico API & Backoffice Integration Tests', () => {
     }
   });
 
+  it('Ficha técnica: marca, modelo, denominación, mantenimiento y observaciones se guardan, validan y limpian', async () => {
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    const alta = await request(app).post('/api/equipos').set(auth).send({
+      articulo_id: 2001, numero_serie: 'FICHA-TEC-001', deposito_propietario_id: 1,
+      marca: '  Dräger ', modelo: 'Evita V300', denominacion_oficial: 'Respirador mecánico volumétrico', mantenimiento_tipo: 'externo', observaciones: 'Lleva filtro nuevo',
+    });
+    expect(alta.status).toBe(201);
+    const id = alta.body.data.id_equipo;
+    expect(alta.body.data).toMatchObject({ marca: 'Dräger', modelo: 'Evita V300', mantenimiento_tipo: 'EXTERNO', observaciones: 'Lleva filtro nuevo' });
+
+    // Un valor inválido se rechaza y no cambia nada
+    const mal = await request(app).put(`/api/equipos/${id}`).set(auth).send({ mantenimiento_tipo: 'A_VECES' });
+    expect(mal.status).toBe(400);
+
+    // Editar un solo dato conserva los demás; texto vacío lo borra
+    const edit = await request(app).put(`/api/equipos/${id}`).set(auth).send({ modelo: 'Evita V500', observaciones: '   ' });
+    expect(edit.status).toBe(200);
+    expect(edit.body.data).toMatchObject({ marca: 'Dräger', modelo: 'Evita V500', mantenimiento_tipo: 'EXTERNO', observaciones: null });
+
+    // Se ve al consultar el equipo
+    const uno = await request(app).get(`/api/equipos/${id}`).set(auth);
+    expect(uno.body.data.denominacion_oficial).toBe('Respirador mecánico volumétrico');
+
+    expect((await request(app).delete(`/api/equipos/${id}`).set(auth)).status).toBe(200);
+  });
+
   it('El Backoffice muestra qué puede hacer cada rol (solo ADMIN)', async () => {
     expect((await request(app).get('/api/usuarios/roles').set('Authorization', `Bearer ${guardiaToken}`)).status).toBe(403);
     const res = await request(app).get('/api/usuarios/roles').set('Authorization', `Bearer ${adminToken}`);

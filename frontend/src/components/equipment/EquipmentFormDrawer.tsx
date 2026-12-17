@@ -12,7 +12,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { api } from '../../services/api';
-import { Equipment, EquipmentMeta, EstadoOperativo, MaintenanceType } from '../../types';
+import { Equipment, EquipmentMeta, EstadoOperativo, MaintenanceType, MantenimientoTipo } from '../../types';
 import { EquipmentHistoryTimeline } from './EquipmentHistoryTimeline';
 
 interface EquipmentFormDrawerProps {
@@ -61,6 +61,12 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
   const [proximoService, setProximoService] = useState('');
   const [tipoUltimo, setTipoUltimo] = useState<'' | MaintenanceType>('');
   const [frecuencia, setFrecuencia] = useState('');
+  // Ficha técnica (formulario del Ministerio)
+  const [marca, setMarca] = useState('');
+  const [modelo, setModelo] = useState('');
+  const [denominacion, setDenominacion] = useState('');
+  const [mantenimientoTipo, setMantenimientoTipo] = useState<'' | MantenimientoTipo>('');
+  const [observaciones, setObservaciones] = useState('');
   const [saving, setSaving] = useState(false);
   // MNT-09: pestañas Ficha / Historial al editar
   const [vista, setVista] = useState<'FICHA' | 'HISTORIAL'>('FICHA');
@@ -103,6 +109,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
       setProximoService(equipment.proximo_service_fecha?.slice(0, 10) || '');
       setTipoUltimo(equipment.tipo_ultimo_mantenimiento || '');
       setFrecuencia(equipment.frecuencia_service_dias ? String(equipment.frecuencia_service_dias) : '');
+      setMarca(equipment.marca || '');
+      setModelo(equipment.modelo || '');
+      setDenominacion(equipment.denominacion_oficial || '');
+      setMantenimientoTipo(equipment.mantenimiento_tipo || '');
+      setObservaciones(equipment.observaciones || '');
       setHabilitadoMinisterio(Boolean(equipment.habilitado_ministerio));
       setEsPropio(Boolean(equipment.es_propio));
       setPropietarioTercero(equipment.propietario_tercero || '');
@@ -118,6 +129,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
       setProximoService('');
       setTipoUltimo('');
       setFrecuencia('');
+      setMarca('');
+      setModelo('');
+      setDenominacion('');
+      setMantenimientoTipo('');
+      setObservaciones('');
       setHabilitadoMinisterio(true);
       setEsPropio(true);
       setPropietarioTercero('');
@@ -156,6 +172,11 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
         ultimo_service_fecha: ultimoService || null,
         tipo_ultimo_mantenimiento: tipoUltimo || null,
         frecuencia_service_dias: frecuencia ? Number(frecuencia) : null,
+        marca: marca.trim() || null,
+        modelo: modelo.trim() || null,
+        denominacion_oficial: denominacion.trim() || null,
+        mantenimiento_tipo: mantenimientoTipo || null,
+        observaciones: observaciones.trim() || null,
         ...(frecuencia ? {} : { proximo_service_fecha: proximoService || null }),
         habilitado_ministerio: habilitadoMinisterio,
         es_propio: esPropio,
@@ -421,6 +442,67 @@ export const EquipmentFormDrawer: React.FC<EquipmentFormDrawerProps> = ({
                 </div>
               );
             })()}
+
+            {/* Datos del equipo que pide el formulario del Ministerio */}
+            <fieldset className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <legend className="px-1 text-xs font-bold text-slate-700">Datos del equipo (opcionales)</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Marca
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={marca}
+                    onChange={(e) => setMarca(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Modelo
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={modelo}
+                    onChange={(e) => setModelo(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700 sm:col-span-2">
+                  Denominación oficial
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={denominacion}
+                    onChange={(e) => setDenominacion(e.target.value)}
+                    placeholder="Como figura en el formulario del Ministerio"
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700">
+                  Mantenimiento
+                  <select
+                    value={mantenimientoTipo}
+                    onChange={(e) => setMantenimientoTipo(e.target.value as '' | MantenimientoTipo)}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  >
+                    <option value="">Sin dato</option>
+                    <option value="INTERNO">Interno</option>
+                    <option value="EXTERNO">Externo</option>
+                    <option value="NO_REQUIERE">No requiere</option>
+                  </select>
+                </label>
+                <label className="block text-[11px] font-bold text-slate-700 sm:col-span-2">
+                  Observaciones
+                  <textarea
+                    rows={2}
+                    maxLength={1000}
+                    value={observaciones}
+                    onChange={(e) => setObservaciones(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                  />
+                </label>
+              </div>
+            </fieldset>
 
             {/* MNT-11: último y próximo service */}
             <fieldset className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">

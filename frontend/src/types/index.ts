@@ -40,7 +40,22 @@ export interface Equipment {
   proximo_service_fecha?: string | null;
   tipo_ultimo_mantenimiento?: MaintenanceType | null;
   frecuencia_service_dias?: number | null;
+  /** Ficha técnica (formulario del Ministerio). */
+  marca?: string | null;
+  modelo?: string | null;
+  denominacion_oficial?: string | null;
+  mantenimiento_tipo?: MantenimientoTipo | null;
+  observaciones?: string | null;
 }
+
+/** Quién hace el mantenimiento del equipo. */
+export type MantenimientoTipo = 'INTERNO' | 'EXTERNO' | 'NO_REQUIERE';
+
+export const MANTENIMIENTO_TIPO_LABEL: Record<MantenimientoTipo, string> = {
+  INTERNO: 'Interno',
+  EXTERNO: 'Externo',
+  NO_REQUIERE: 'No requiere',
+};
 
 export interface EquipmentMeta {
   articulos: Array<{ articulo: number; nombre: string }>;
@@ -62,6 +77,11 @@ export interface CreateEquipmentDTO {
   proximo_service_fecha?: string | null;
   tipo_ultimo_mantenimiento?: MaintenanceType | null;
   frecuencia_service_dias?: number | null;
+  marca?: string | null;
+  modelo?: string | null;
+  denominacion_oficial?: string | null;
+  mantenimiento_tipo?: MantenimientoTipo | null;
+  observaciones?: string | null;
   propietario_tercero?: string | null;
   cuit_tercero?: string | null;
 }

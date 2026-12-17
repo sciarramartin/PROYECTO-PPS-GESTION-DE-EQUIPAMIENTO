@@ -34,6 +34,12 @@ export interface Equipment {
   proximo_service_fecha?: string | null;
   tipo_ultimo_mantenimiento?: MaintenanceType | null;
   frecuencia_service_dias?: number | null;
+  /** Ficha técnica (formulario del Ministerio). */
+  marca?: string | null;
+  modelo?: string | null;
+  denominacion_oficial?: string | null;
+  mantenimiento_tipo?: MantenimientoTipo | null;
+  observaciones?: string | null;
   /** MNT-09 (#35): ingresos a taller en los últimos 12 meses y marca de reincidencia. */
   ingresos_taller_12m?: number;
   reincidente?: boolean;
@@ -58,7 +64,15 @@ export interface CreateEquipmentDTO {
   proximo_service_fecha?: string | null;
   tipo_ultimo_mantenimiento?: MaintenanceType | null;
   frecuencia_service_dias?: number | null;
+  marca?: string | null;
+  modelo?: string | null;
+  denominacion_oficial?: string | null;
+  mantenimiento_tipo?: MantenimientoTipo | null;
+  observaciones?: string | null;
 }
+
+/** Quién hace el mantenimiento del equipo según el formulario del Ministerio. */
+export type MantenimientoTipo = 'INTERNO' | 'EXTERNO' | 'NO_REQUIERE';
 
 /** MNT-11 (#37): tipo de mantenimiento. */
 export type MaintenanceType = 'PREVENTIVO' | 'CORRECTIVO';

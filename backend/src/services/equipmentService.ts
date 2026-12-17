@@ -10,6 +10,51 @@ import { nowDbTimestamp } from '../utils/tiempo';
 const TIPOS_MANT = ['PREVENTIVO', 'CORRECTIVO'];
 const CAMPOS_SERVICE = ['ultimo_service_fecha', 'proximo_service_fecha', 'tipo_ultimo_mantenimiento', 'frecuencia_service_dias'] as const;
 
+const MANTENIMIENTOS = ['INTERNO', 'EXTERNO', 'NO_REQUIERE'];
+const CAMPOS_FICHA = ['marca', 'modelo', 'denominacion_oficial', 'mantenimiento_tipo', 'observaciones'] as const;
+const LARGO_FICHA: Record<string, number> = { marca: 80, modelo: 80, denominacion_oficial: 200, observaciones: 1000 };
+
+/**
+ * Valida y normaliza los datos de la ficha técnica (marca, modelo, denominación oficial, mantenimiento y
+ * observaciones). Texto vacío equivale a "sin dato". Devuelve null si el DTO no trae ninguno.
+ */
+export function normalizarFicha(
+  dto: Partial<Record<(typeof CAMPOS_FICHA)[number], unknown>>,
+  actual?: Partial<Equipment> | null
+): {
+  marca: string | null;
+  modelo: string | null;
+  denominacion_oficial: string | null;
+  mantenimiento_tipo: string | null;
+  observaciones: string | null;
+} | null {
+  if (!CAMPOS_FICHA.some((k) => dto[k] !== undefined)) return null;
+  const valor = (k: (typeof CAMPOS_FICHA)[number]): string | null => {
+    const v = dto[k] !== undefined ? dto[k] : actual?.[k];
+    if (v === null || v === undefined) return null;
+    const t = String(v).trim();
+    if (!t) return null;
+    if (k === 'mantenimiento_tipo') {
+      const m = t.toUpperCase();
+      if (!MANTENIMIENTOS.includes(m)) {
+        throw BadRequestError('El mantenimiento debe ser Interno, Externo o No requiere.', { field: k });
+      }
+      return m;
+    }
+    if (t.length > LARGO_FICHA[k]) {
+      throw BadRequestError(`El texto es demasiado largo (máximo ${LARGO_FICHA[k]} caracteres).`, { field: k });
+    }
+    return t;
+  };
+  return {
+    marca: valor('marca'),
+    modelo: valor('modelo'),
+    denominacion_oficial: valor('denominacion_oficial'),
+    mantenimiento_tipo: valor('mantenimiento_tipo'),
+    observaciones: valor('observaciones'),
+  };
+}
+
 /**
  * MNT-11 (#37): valida la carga manual de fechas de service y calcula el
  * próximo si hay frecuencia y no se indicó a mano. Devuelve null si el DTO
@@ -161,9 +206,14 @@ export class EquipmentService {
     }
 
     const service = normalizarService(dto as unknown as Record<string, unknown>);
+    const ficha = normalizarFicha(dto as unknown as Record<string, unknown>);
 
     return db.transaction(() => {
       let created = this.repo.create({ ...dto, estado_operativo: 'DISPONIBLE' });
+      if (ficha) {
+        this.repo.updateFichaData(created.id_equipo, ficha, nowDbTimestamp());
+        created = this.repo.findById(created.id_equipo)!;
+      }
       if (service) {
         this.repo.updateServiceData(created.id_equipo, service, nowDbTimestamp());
         created = this.repo.findById(created.id_equipo)!;
@@ -210,7 +260,12 @@ export class EquipmentService {
         }
       }
       const service = normalizarService(datos as unknown as Record<string, unknown>, before);
+      const ficha = normalizarFicha(datos as unknown as Record<string, unknown>, before);
       let updated = this.repo.update(id, datos);
+      if (ficha) {
+        this.repo.updateFichaData(id, ficha, nowDbTimestamp());
+        updated = this.repo.findById(id)!;
+      }
       if (service) {
         this.repo.updateServiceData(id, service, nowDbTimestamp());
         updated = this.repo.findById(id)!;
