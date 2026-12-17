@@ -6,13 +6,13 @@ export interface TourStep {
   title: string;
   description: string;
   selector: string;
-  ensureTab?: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin' | 'ayuda';
+  ensureTab?: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'admin' | 'ayuda';
 }
 
 interface GuidedTourOverlayProps {
   isOpen: boolean;
   onClose: () => void;
-  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin' | 'ayuda') => void;
+  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'admin' | 'ayuda') => void;
 }
 
 const TOUR_STEPS: TourStep[] = [
@@ -36,7 +36,7 @@ const TOUR_STEPS: TourStep[] = [
     id: 'step-nav',
     title: '3. Módulos de la aplicación',
     description:
-      'Cambiá entre Tablero (stock), Inventario (equipos y stickers QR), Traslados (reingresos y limpieza LT8), Taller (equipos en reparación con su semáforo de días) y Sectores (camas y salas).',
+      'Cambiá entre Tablero (stock), Inventario (equipos y stickers QR), Traslados (reingresos y limpieza LT8), Taller (equipos en reparación con su semáforo de días).',
     selector: '[data-tour="tour-nav-desktop"], [data-tour="tour-nav-mobile"]',
     ensureTab: 'dashboard'
   },

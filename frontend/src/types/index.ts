@@ -339,7 +339,7 @@ export interface AppNotification {
   /** MNT-10: alerta operativa del backend que originó la notificación. */
   alertId?: number;
   actionPayload?: {
-    tab?: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin';
+    tab?: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'admin';
     equipmentId?: number;
     equipmentCode?: string;
     locationName?: string;

@@ -3,7 +3,6 @@ import { Navbar, AppTab } from './components/layout/Navbar';
 import { MetricCards } from './components/dashboard/MetricCards';
 import { ServiceStockBreakdownView } from './components/dashboard/ServiceStockBreakdown';
 import { EquipmentTable } from './components/equipment/EquipmentTable';
-import { LocationList } from './components/locations/LocationList';
 import { MovementsView } from './components/movements/MovementsView';
 import { Footer } from './components/layout/Footer';
 import { LoanModal } from './components/movements/LoanModal';
@@ -39,7 +38,6 @@ const TAB_ROUTES: Record<AppTab, string> = {
   equipos: 'inventario',
   traslados: 'traslados',
   taller: 'taller',
-  ubicaciones: 'sectores',
   admin: 'admin',
   ayuda: 'ayuda',
 };
@@ -49,7 +47,6 @@ const TAB_TITLES: Record<AppTab, string> = {
   equipos: 'Inventario de Equipos Biomédicos',
   traslados: 'Traslados y Préstamos a Salas',
   taller: 'Equipos en Taller',
-  ubicaciones: 'Catálogo de Sectores y Camas',
   admin: 'Administración Backoffice',
   ayuda: 'Manual, Preguntas Frecuentes y Ayuda',
 };
@@ -637,7 +634,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Si la carga inicial falló no hay datos que mostrar: nada de "0 equipos" ni "todos libres" */}
-        {error && !summary && ['dashboard', 'equipos', 'ubicaciones'].includes(activeTab) && (
+        {error && !summary && ['dashboard', 'equipos'].includes(activeTab) && (
           <ErrorState variant="panel" message={error} onRetry={loadData} retrying={loading} />
         )}
 
@@ -715,31 +712,6 @@ export const App: React.FC = () => {
               loadData();
             }}
           />
-        )}
-
-        {/* Vista: Ubicaciones Unificadas (US-04) */}
-        {activeTab === 'ubicaciones' && !(error && !summary) && (
-          <div className="space-y-4">
-            <LocationList 
-              locations={locations} 
-              onSelectLocation={(loc) => {
-                setSearchQuery(loc.nombre);
-                setActiveTab('equipos');
-              }}
-              onAssignToLocation={(loc) => {
-                handleOpenLoan(undefined, loc.id_ubicacion);
-              }}
-              isAdmin={currentUser?.rol === 'ADMIN'}
-              onOpenCreateLocation={() => {
-                setEditingLocation(null);
-                setIsLocationModalOpen(true);
-              }}
-              onOpenEditLocation={(loc) => {
-                setEditingLocation(loc);
-                setIsLocationModalOpen(true);
-              }}
-            />
-          </div>
         )}
 
         {/* Vista: Hub Backoffice Unificado (US-23, solo ADMIN) */}

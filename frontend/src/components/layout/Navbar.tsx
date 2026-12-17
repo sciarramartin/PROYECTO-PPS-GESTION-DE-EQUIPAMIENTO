@@ -1,8 +1,8 @@
 import React from 'react';
-import { Activity, User, Search, Building2, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck, HelpCircle, Wrench } from 'lucide-react';
+import { Activity, User, Search, Monitor, ArrowLeftRight, Bell, LogIn, LogOut, ShieldCheck, HelpCircle, Wrench } from 'lucide-react';
 import { AuthUser } from '../../types';
 
-export type AppTab = 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin' | 'ayuda';
+export type AppTab = 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'admin' | 'ayuda';
 
 interface NavbarProps {
   activeTab: AppTab;
@@ -30,7 +30,6 @@ const NAV_ITEMS: NavItem[] = [
   { tab: 'equipos', label: 'Inventario', icon: Monitor },
   { tab: 'traslados', label: 'Traslados', icon: ArrowLeftRight },
   { tab: 'taller', label: 'Taller', icon: Wrench },
-  { tab: 'ubicaciones', label: 'Sectores', icon: Building2 },
   { tab: 'admin', label: 'Admin', icon: ShieldCheck, adminOnly: true },
 ];
 

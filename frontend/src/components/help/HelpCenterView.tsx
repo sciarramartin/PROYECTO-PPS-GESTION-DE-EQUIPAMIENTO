@@ -10,7 +10,6 @@ import {
   ChevronUp,
   Monitor,
   ArrowLeftRight,
-  Building2,
   Bell,
   Printer,
   ShieldCheck,
@@ -29,7 +28,7 @@ import { useLt8Minutes } from '../common/useSystemConfig';
 import { canPromptInstall, isStandalone, onInstallAvailability, promptInstall } from '../../services/pwaInstall';
 
 interface HelpCenterViewProps {
-  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'ubicaciones' | 'admin') => void;
+  onNavigateTab: (tab: 'dashboard' | 'equipos' | 'traslados' | 'taller' | 'admin') => void;
   onOpenLoan: () => void;
   onOpenScanner: () => void;
   onOpenNotifications: () => void;
@@ -194,7 +193,7 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
         category: 'Uso diario',
         question: '¿Necesito iniciar sesión para consultar dónde está un equipo?',
         answer:
-          'No. Cualquier integrante de guardia puede consultar el Tablero, el Inventario y los Sectores. Para registrar préstamos, devoluciones y fallas, ver la pantalla Taller, el historial de un equipo y las alertas necesitás iniciar sesión con tu usuario; crear o editar equipos, ubicaciones, tipos y sedes es solo para la administración.',
+          'No. Cualquier integrante de guardia puede consultar el Tablero y el Inventario. Para registrar préstamos, devoluciones y fallas, ver la pantalla Taller, el historial de un equipo y las alertas necesitás iniciar sesión con tu usuario; crear o editar equipos, ubicaciones, tipos y sedes es solo para la administración.',
         actionLabel: 'Abrir pantalla de Ingreso',
         onAction: onOpenLogin
       },
@@ -257,13 +256,6 @@ export const HelpCenterView: React.FC<HelpCenterViewProps> = ({
       icon: Wrench,
       color: 'bg-orange-50 text-orange-800 border-orange-200',
       onClick: () => onNavigateTab('taller')
-    },
-    {
-      title: 'Sectores y Camas',
-      desc: 'Ver qué hay en cada habitación',
-      icon: Building2,
-      color: 'bg-cyan-50 text-cyan-800 border-cyan-200',
-      onClick: () => onNavigateTab('ubicaciones')
     },
     {
       title: 'Alertas de Guardia',
