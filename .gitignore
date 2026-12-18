@@ -52,3 +52,6 @@ yarn-error.log*
 
 # Material de relevamiento con terceros (transcripciones de audio): no se publica
 docs/issues/mantenimiento/_privado/
+
+# Paquete para llevar la base y el .env a otra PC (datos reales y secretos)
+traslado/
