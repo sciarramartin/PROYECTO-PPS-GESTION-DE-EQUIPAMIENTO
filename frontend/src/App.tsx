@@ -507,12 +507,8 @@ export const App: React.FC = () => {
     setIsWorkshopReturnOpen(true);
   };
 
-  const handleWorkshopReturnSuccess = (message: string, resultado: string, opciones?: { irATraslado: boolean }) => {
+  const handleWorkshopReturnSuccess = (message: string, resultado: string) => {
     showToast(resultado === 'REPARADO' ? 'success' : 'warning', 'Recepción desde taller', message);
-    // El equipo ya quedó disponible y todavía en el taller: el traslado se abre ENSEGUIDA, una sola vez, para elegir
-    // a dónde se lo lleva. No se espera la recarga de datos (con red lenta tardaba y el formulario aparecía
-    // de nuevo cuando ya se lo había asignado a mano).
-    if (opciones?.irATraslado && workshopReturnEquipment) handleOpenLoan(workshopReturnEquipment);
     loadData();
   };
 
@@ -876,7 +872,6 @@ export const App: React.FC = () => {
         equipment={workshopReturnEquipment}
         locationList={locations}
         equipmentList={equipment}
-        puedeTrasladar={!!currentUser && canRegisterMovements}
         onSuccess={handleWorkshopReturnSuccess}
         isAuthenticated={!!currentUser}
         isAdmin={currentUser?.rol === 'ADMIN'}

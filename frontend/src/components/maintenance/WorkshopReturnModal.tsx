@@ -14,10 +14,7 @@ interface WorkshopReturnModalProps {
   locationList?: Location[];
   /** Para reconocer si lo escaneado es la etiqueta de otro equipo. */
   equipmentList?: Equipment[];
-  /** El usuario puede registrar traslados (ofrece llevar el equipo recibido a una sala). */
-  puedeTrasladar?: boolean;
-  /** irATraslado: abrir el formulario de traslado con este equipo ya elegido. */
-  onSuccess: (message: string, resultado: MaintenanceResult, opciones?: { irATraslado: boolean }) => void;
+  onSuccess: (message: string, resultado: MaintenanceResult) => void;
   isAuthenticated: boolean;
   /** Solo ADMIN puede usar la excepción por serie ilegible. */
   isAdmin: boolean;
@@ -42,7 +39,6 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   equipment,
   locationList = [],
   equipmentList = [],
-  puedeTrasladar = false,
   onSuccess,
   isAuthenticated,
   isAdmin,
@@ -56,7 +52,6 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
   const [destinoId, setDestinoId] = useState<number | ''>('');
   // Equipo confirmado con la etiqueta QR (alcanza, no hace falta la serie)
   const [verificadoEtiqueta, setVerificadoEtiqueta] = useState<string | null>(null);
-  const [despues, setDespues] = useState<'traslado' | 'dejar'>('dejar');
   const [resultado, setResultado] = useState<MaintenanceResult>('REPARADO');
   const [observaciones, setObservaciones] = useState('');
   // MNT-11: tipo de mantenimiento realizado y fecha del service
@@ -76,7 +71,6 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
       setEscaneando(false);
       setLectura(null);
       setVerificadoEtiqueta(null);
-      setDespues(puedeTrasladar ? 'traslado' : 'dejar');
       setDestinoId('');
       setResultado('REPARADO');
       setObservaciones('');
@@ -161,22 +155,18 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
         resultado,
         ...(tipoMant ? { tipo_mantenimiento: tipoMant } : {}),
         fecha_service: fechaService || undefined,
-        ...(resultado === 'REPARADO' && despues === 'traslado' ? { mantener_ubicacion: true } : {}),
-        ...(resultado === 'REPARADO' && despues === 'dejar' && destinoId ? { ubicacion_destino_id: Number(destinoId) } : {}),
+        ...(resultado === 'REPARADO' && destinoId ? { ubicacion_destino_id: Number(destinoId) } : {}),
         observaciones: observaciones.trim() || null,
         ...(ilegible ? { serie_ilegible: true, motivo_excepcion_serie: motivoIlegible.trim() } : {}),
       });
       const code = formatEquipmentCode(equipment.numero_sticker);
       onSuccess(
         resultado === 'REPARADO'
-          ? despues === 'traslado'
-            ? `${equipment.nombre_articulo} (${code}) recibido del taller. Elegí a dónde se lo lleva.`
-            : `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE${
-                destinoId ? ` en ${locationList.find((l) => l.id_ubicacion === destinoId)?.nombre ?? 'la ubicación elegida'}` : ' en su servicio'
-              }.`
+          ? `${equipment.nombre_articulo} (${code}) recibido del taller y DISPONIBLE${
+              destinoId ? ` en ${locationList.find((l) => l.id_ubicacion === destinoId)?.nombre ?? 'la ubicación elegida'}` : ' en su servicio'
+            }.`
           : `${equipment.nombre_articulo} (${code}) recibido como IRREPARABLE: queda fuera de servicio hasta la baja patrimonial.`,
-        resultado,
-        { irATraslado: resultado === 'REPARADO' && despues === 'traslado' }
+        resultado
       );
       onClose();
     } catch (err: any) {
@@ -403,60 +393,29 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
           )}
 
           {resultado === 'REPARADO' && (
-            <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" /> ¿Qué hacés con el equipo ahora?
+            <label className="text-[11px] font-bold text-slate-700 block">
+              <span className="flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" /> ¿A dónde va el equipo?
               </span>
-              <div className="space-y-1.5" role="radiogroup" aria-label="Qué hacer con el equipo recibido">
-                {puedeTrasladar && (
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={despues === 'traslado'}
-                    onClick={() => setDespues('traslado')}
-                    className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
-                      despues === 'traslado' ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/20' : 'border-slate-200 bg-white'
-                    }`}
-                  >
-                    <span className="block text-xs font-bold text-slate-800">Llevarlo ahora a una sala o cama</span>
-                    <span className="block text-[11px] text-slate-500">
-                      Se abre el formulario de traslado: sale del taller y queda en el historial de traslados.
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={despues === 'dejar'}
-                  onClick={() => setDespues('dejar')}
-                  className={`w-full text-left p-2.5 rounded-xl border cursor-pointer ${
-                    despues === 'dejar' ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/20' : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <span className="block text-xs font-bold text-slate-800">Dejarlo en un lugar por ahora</span>
-                  <span className="block text-[11px] text-slate-500">Queda disponible ahí hasta que lo asignes a una sala o paciente.</span>
-                </button>
-              </div>
-              {despues === 'dejar' && (
-                <select
-                  id="recibir-destino"
-                  aria-label="Lugar donde queda el equipo"
-                  value={destinoId}
-                  onChange={(e) => setDestinoId(e.target.value ? Number(e.target.value) : '')}
-                  className={`${inputCls} cursor-pointer`}
-                >
-                  <option value="">En su servicio base ({equipment.nombre_servicio_propietario})</option>
-                  {locationList
-                    .filter((l) => l.activo)
-                    .sort((a, b) => a.nombre.localeCompare(b.nombre))
-                    .map((l) => (
-                      <option key={l.id_ubicacion} value={l.id_ubicacion}>
-                        {l.nombre}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </div>
+              <select
+                id="recibir-destino"
+                aria-label="Lugar donde queda el equipo"
+                value={destinoId}
+                onChange={(e) => setDestinoId(e.target.value ? Number(e.target.value) : '')}
+                className={`${inputCls} mt-1 cursor-pointer`}
+              >
+                <option value="">En su servicio base ({equipment.nombre_servicio_propietario})</option>
+                {locationList
+                  .filter((l) => l.activo)
+                  .sort((a, b) => a.nombre.localeCompare(b.nombre))
+                  .map((l) => (
+                    <option key={l.id_ubicacion} value={l.id_ubicacion}>
+                      {l.nombre}
+                    </option>
+                  ))}
+              </select>
+              <span className="block text-[10px] font-normal text-slate-500 mt-1">Queda disponible en ese lugar apenas se verifica la etiqueta o la serie.</span>
+            </label>
           )}
 
           {resultado === 'REPARADO' && (
