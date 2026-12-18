@@ -181,7 +181,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* Buscador Rápido Desktop (US-06) */}
-            <div data-tour="tour-search-desktop" className="flex-1 max-w-xs xl:max-w-md hidden md:block min-w-0 mx-1 lg:mx-4">
+            <div data-tour="tour-search-desktop" className="flex-1 max-w-xs xl:max-w-md hidden xl:block min-w-0 mx-1 lg:mx-4">
               <div className="relative">
                 <input
                   type="search"
@@ -227,6 +227,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => setActiveTab(tab)}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={label}
+                    title={label}
                     className={`px-2.5 lg:px-3 py-1.5 min-h-[36px] rounded-lg text-xs lg:text-sm font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       active
                         ? isAdminTab
@@ -238,7 +240,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${active && isAdminTab ? '' : 'text-cpvs-blue'}`} />
-                    <span>{label}</span>
+                    <span className="hidden lg:inline">{label}</span>
                   </button>
                 );
               })}
@@ -246,7 +248,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Buscador Rápido Mobile (Visible solo en smartphones) */}
-          <div data-tour="tour-search-mobile" className="pb-2.5 md:hidden">
+          <div data-tour="tour-search-mobile" className="pb-2.5 xl:hidden">
             <div className="relative">
               <input
                 type="search"
@@ -281,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label="Secciones principales (móvil)"
         data-tour="tour-nav-mobile"
         className={`md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl pt-1 px-1 grid ${
-          isAdmin ? 'grid-cols-6' : 'grid-cols-5'
+          items.length >= 5 ? 'grid-cols-5' : 'grid-cols-4'
         } items-center safe-bottom`}
       >
         {items.map(({ tab, label, icon: Icon }) => {
