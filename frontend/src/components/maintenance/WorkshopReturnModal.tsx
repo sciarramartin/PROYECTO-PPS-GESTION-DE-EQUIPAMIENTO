@@ -145,6 +145,8 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
       return setError('Escaneá la etiqueta QR del equipo o ingresá su número de serie.');
     }
 
+    if (resultado === 'REPARADO' && !destinoId) return setError('Elegí a dónde va el equipo.');
+
     try {
       setLoading(true);
       setError(null);
@@ -400,11 +402,12 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
               <select
                 id="recibir-destino"
                 aria-label="Lugar donde queda el equipo"
+                required
                 value={destinoId}
                 onChange={(e) => setDestinoId(e.target.value ? Number(e.target.value) : '')}
                 className={`${inputCls} mt-1 cursor-pointer`}
               >
-                <option value="">En su servicio base ({equipment.nombre_servicio_propietario})</option>
+                <option value="">Elegí el destino…</option>
                 {locationList
                   .filter((l) => l.activo)
                   .sort((a, b) => a.nombre.localeCompare(b.nombre))
@@ -496,7 +499,7 @@ export const WorkshopReturnModal: React.FC<WorkshopReturnModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (resultado === 'REPARADO' && !destinoId)}
               className="flex-1 px-4 py-2.5 min-h-[48px] text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:opacity-60 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <PackageCheck className="w-4 h-4" />
